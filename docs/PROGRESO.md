@@ -24,7 +24,7 @@ Fase actual: 08
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-- **Fase 07 · probar en el móvil la transcripción en vivo corregida** (ya está en el código, falta compilarla): con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO; grabando con el micrófono, la app no se bloquea y guarda el audio. Si se elige no gastar reserva, se prueba en la ventana del móvil de la fase 08.
+- **Fase 07 · probar en el móvil la transcripción en vivo corregida** (ya está en el código, falta compilarla): con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO; grabando con el micrófono, la app no se bloquea y guarda el audio. El usuario eligió la opción (b): va en la compilación de la fase 08 y se prueba en su ventana del móvil, junto con lo de la fase 08.
 - **Fase 07 · borrar en el móvil las 24 copias «Prueba NN» creadas por error** durante la prueba (ids 24–47, ≈90 MB): con la pantalla bloqueada, un toque cayó en Laboratorio › «Crear audios de prueba» (dos veces).
 
 ## Avisos para el usuario

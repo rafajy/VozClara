@@ -72,3 +72,15 @@
 06	fase	5	Instalación y prueba de humo	movil	3	0.4
 06	fase	6	Pruebas funcionales en el móvil	movil	6	2.5
 06	fase	7	Revisión del verificador e informe	revision	10	9.1
+07	fase	1	Planificación de la fase	dev	15	4.1
+07	fase	2.1	sherpa-onnx, VAD Silero, segmentador y whisper con audio_ctx	dev	8	2.6
+07	fase	2.2	Motor en vivo local (VAD + whisper, provisional/confirmado)	dev	8	0.5
+07	fase	2.3	Streaming en la nube: 6 protocolos WebSocket y proveedores.json	dev	10	1.9
+07	fase	2.4	Selector en vivo, ajustes, servicio de grabación y guardado VIVO	dev	7	1.8
+07	fase	2.5	UI: interruptor por modo, texto en vivo, modelo en Ajustes	dev	6	1.7
+07	fase	2.6	Tests unitarios (segmentador, protocolos, acumulador, selector)	dev	4	1.4
+07	fase	3	Verificación interna (compilar, tests, lint)	dev	25	1.9
+07	fase	4	Compilación del APK	dev	5	0.7
+07	fase	5	Instalación y prueba de humo	movil	3	0.3
+07	fase	6	Pruebas funcionales en el móvil	movil	8	7.2
+07	fase	7	Revisión del verificador e informe	revision	10	9.3
