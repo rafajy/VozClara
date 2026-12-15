@@ -24,6 +24,8 @@ Fase actual: 04
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
+- **Fase 03 · mini-reproductor igual en los tres modos:** en Simple, Medio y Avanzado debe ser como el de Avanzado (−10 s, pausa/continuar, +10 s, velocidad 0,5×–2× y ✕, en dos filas: nombre, insignia y tiempo arriba; botones debajo). Quitar la condición por modo en `reproductor/MiniReproductor.kt` y actualizar `docs/01_ESPECIFICACION.md` §2 y `docs/DECISIONES.md`. Probar en el móvil con el APK de la fase 04 en los tres modos.
+
 ## Avisos para el usuario
 (Claude Code anota aquí cualquier cosa que el usuario deba saber o hacer: móvil no detectado, funciones con alternativa, etc.)
 
