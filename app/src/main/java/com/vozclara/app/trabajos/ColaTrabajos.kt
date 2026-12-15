@@ -67,8 +67,31 @@ class ColaTrabajos @Inject constructor(
         return id
     }
 
+    /**
+     * Renderiza la versión tratada de un audio con su cadena actual. Un render nuevo sustituye al que hubiera en curso
+     * o en cola (REPLACE): siempre se renderiza la cadena entera, así que el anterior ya no sirve.
+     */
+    suspend fun encolarTratamiento(audioId: Long): String {
+        trabajos.cancelarActivos(audioId, Trabajo.TIPO_TRATAR)
+        val peticion = OneTimeWorkRequestBuilder<TratamientoWorker>()
+            .setInputData(workDataOf(TratamientoWorker.CLAVE_AUDIO to audioId))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .addTag(ETIQUETA).addTag(Trabajo.TIPO_TRATAR)
+            .build()
+        val id = peticion.id.toString()
+        trabajos.guardar(Trabajo(id = id, tipo = Trabajo.TIPO_TRATAR, audioId = audioId))
+        wm.enqueueUniqueWork("tratar_$audioId", androidx.work.ExistingWorkPolicy.REPLACE, peticion)
+        return id
+    }
+
     /** Turno de transcripción: solo un modelo grande en memoria a la vez; los demás esperan «En cola». */
     val turnoAsr = kotlinx.coroutines.sync.Mutex()
+
+    /** Cancela el render de un audio (en curso o en cola). */
+    suspend fun cancelarTratamiento(audioId: Long) {
+        trabajos.cancelarActivos(audioId, Trabajo.TIPO_TRATAR)
+        wm.cancelUniqueWork("tratar_$audioId")
+    }
 
     suspend fun cancelar(id: String) {
         val t = trabajos.obtener(id)

@@ -109,6 +109,7 @@ fun AppVozClara(
             null -> Unit
             Peticion.ABRIR_TEXTO -> { nav.irADestino(RutaTexto); alPeticionHecha() }
             Peticion.ABRIR_TRANSCRIBIR -> { nav.irADestino(RutaTranscripcion); alPeticionHecha() }
+            Peticion.ABRIR_TRATAR -> { nav.irADestino(RutaTratamiento); alPeticionHecha() }
             else -> { nav.irADestino(RutaCaptura); alPeticionHecha() }
         }
     }

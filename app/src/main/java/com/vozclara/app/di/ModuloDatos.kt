@@ -46,4 +46,7 @@ object ModuloDatos {
 
     @Provides
     fun usoDao(bd: BaseDatos): UsoDao = bd.usoDao()
+
+    @Provides
+    fun tratamientoDao(bd: BaseDatos): com.vozclara.app.datos.bd.TratamientoDao = bd.tratamientoDao()
 }

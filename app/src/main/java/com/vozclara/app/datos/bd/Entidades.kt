@@ -192,6 +192,8 @@ data class Trabajo(
         const val TIPO_TRANSCRIBIR = "TRANSCRIBIR"
         /** Reconocer hablantes sobre una transcripción ya hecha (fase 08). */
         const val TIPO_HABLANTES = "HABLANTES"
+        /** Generar la versión tratada (fase 10). */
+        const val TIPO_TRATAR = "TRATAR"
         const val EN_COLA = "EN_COLA"
         const val EN_CURSO = "EN_CURSO"
         const val HECHO = "HECHO"
@@ -255,3 +257,54 @@ data class UsoProveedor(
 
 /** Suma de uso en un periodo. */
 data class SumaUso(val peticiones: Int, val audioMs: Long, val tokens: Long)
+
+// ── Tratamiento de audio (fase 10) ──
+
+/**
+ * Una operación de la cadena de tratamiento de un audio (no destructivo). [tramoInicioMs]/[tramoFinMs] = null: todo
+ * el audio; si no, referidos a la línea de tiempo que resulta de las operaciones anteriores. [quitadosJson]: mapa de
+ * tiempos de las que cambian la duración (intervalos quitados, en ms de su entrada), lo rellena el render.
+ */
+@Entity(
+    tableName = "operacion_tratamiento",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class OperacionTratamiento(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    val orden: Int,
+    /** Herramienta (nombre de `Herramienta`). */
+    val tipo: String,
+    /** Lista de números (JSON) en el orden que espera el DSP. */
+    val parametrosJson: String,
+    /** Perfil o «Mejorar automáticamente» que la añadió (deshacer en grupo, fase 11). */
+    val grupoId: String? = null,
+    val tramoInicioMs: Long? = null,
+    val tramoFinMs: Long? = null,
+    val fundidoMs: Int = 20,
+    val cambiaDuracion: Boolean = false,
+    val activa: Boolean = true,
+    val creadaEn: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "") val quitadosJson: String = "",
+    /** Intensidad o resumen legible de los ajustes («Media», «−16 LUFS»…). */
+    @ColumnInfo(defaultValue = "") val detalle: String = "",
+)
+
+/** Versión tratada vigente de un audio: WAV renderizado con las operaciones activas cuya firma es [firmaCadena]. */
+@Entity(
+    tableName = "version_tratada",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class VersionTratada(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    /** Ruta relativa a `files/` (`audios/<id>/tratado_<firma>.wav`). */
+    val ruta: String,
+    val firmaCadena: String,
+    val duracionMs: Long,
+    val frecuencia: Int,
+    val canales: Int,
+    val creadaEn: Long = System.currentTimeMillis(),
+)

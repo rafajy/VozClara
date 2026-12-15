@@ -16,6 +16,8 @@ enum class Peticion {
     ABRIR_TEXTO,
     /** Abrir Transcribir (notificación de progreso o de error). */
     ABRIR_TRANSCRIBIR,
+    /** Abrir Tratar (notificación de progreso o de error del tratamiento). */
+    ABRIR_TRATAR,
 }
 
 @Singleton

@@ -34,6 +34,13 @@ interface AudioDao {
 
     @Query("SELECT * FROM audio WHERE id = :id")
     fun observar(id: Long): Flow<Audio?>
+
+    /** Selección y cabezal del editor de onda (en la línea de tiempo del original). */
+    @Query("UPDATE audio SET seleccionInicioMs = :inicio, seleccionFinMs = :fin WHERE id = :id")
+    suspend fun guardarSeleccion(id: Long, inicio: Long?, fin: Long?)
+
+    @Query("UPDATE audio SET cabezalMs = :ms WHERE id = :id")
+    suspend fun guardarCabezal(id: Long, ms: Long)
 }
 
 @Dao

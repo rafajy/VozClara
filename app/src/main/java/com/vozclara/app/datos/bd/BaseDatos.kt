@@ -10,7 +10,7 @@ import androidx.room.migration.Migration
 @Database(
     entities = [Audio::class, AudioFts::class, Marcador::class, Etiqueta::class, AudioEtiqueta::class, EstadoSimulado::class,
         Transcripcion::class, Segmento::class, SegmentoFts::class, Trabajo::class, UsoProveedor::class,
-        Hablante::class, VozConocida::class],
+        Hablante::class, VozConocida::class, OperacionTratamiento::class, VersionTratada::class],
     version = BaseDatos.VERSION,
     exportSchema = true,
     // v2 (fase 02): tabla `marcador`. Añadir tablas es seguro con migración automática (esquemas en app/schemas/).
@@ -18,7 +18,8 @@ import androidx.room.migration.Migration
     // v4 (fase 05): transcripcion, segmento (+FTS4) y trabajo (solo tablas nuevas).
     // v5 (fase 06): uso_proveedor (contador de uso de la nube; tabla nueva).
     // v6 (fase 08): hablante y voz_conocida (solo tablas nuevas).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    // v7 (fase 10): operacion_tratamiento y version_tratada (solo tablas nuevas).
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 @TypeConverters(Conversores::class)
 abstract class BaseDatos : RoomDatabase() {
@@ -29,9 +30,10 @@ abstract class BaseDatos : RoomDatabase() {
     abstract fun trabajoDao(): TrabajoDao
     abstract fun usoDao(): UsoDao
     abstract fun hablanteDao(): HablanteDao
+    abstract fun tratamientoDao(): TratamientoDao
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
         const val NOMBRE = "vozclara.db"
     }
 }

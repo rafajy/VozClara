@@ -45,6 +45,8 @@ data class EstadoReproductor(
     val duracionMs: Long,
     val reproduciendo: Boolean,
     val velocidad: Float,
+    /** URI del archivo que suena (la versión tratada cambia de archivo en cada render). */
+    val ruta: String = "",
 )
 
 /** Cálculos del reproductor sin dependencias de Android (probados en tests unitarios). */
@@ -132,17 +134,18 @@ class ControlReproductor @Inject constructor(
      * con el elemento: un `seekTo` justo después de cargarlo se perdía, porque el servicio resuelve el elemento
      * de forma asíncrona y lo coloca en 0 (Texto › tocar una frase con el audio sin cargar, fase 09).
      */
-    fun reproducir(audio: Audio, version: VersionAudio = VersionAudio.ORIGINAL, desdeMs: Long? = null) = conectar { c ->
+    fun reproducir(audio: Audio, version: VersionAudio = VersionAudio.ORIGINAL, desdeMs: Long? = null, archivo: java.io.File? = null) = conectar { c ->
         val actual = _estado.value
-        if (actual != null && actual.audioId == audio.id && actual.version == version) {
+        val uri = (archivo ?: archivos.absoluta(audio.rutaOriginal)).toUri()
+        if (actual != null && actual.audioId == audio.id && actual.version == version && actual.ruta == uri.toString()) {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             desdeMs?.let { c.seekTo(it.coerceAtLeast(0)) }
             c.play(); return@conectar
         }
-        val uri = archivos.absoluta(audio.rutaOriginal).toUri()
         val extras = Bundle().apply {
             putLong(EXTRA_DURACION, audio.duracionMs)
             putString(EXTRA_VERSION, version.name)
+            putString(EXTRA_RUTA, uri.toString())
         }
         val item = MediaItem.Builder()
             .setMediaId(audio.id.toString())
@@ -160,6 +163,14 @@ class ControlReproductor @Inject constructor(
         c.prepare()
         c.play()
     }
+
+    private var rapido = 0
+
+    /**
+     * Mientras el editor de onda está a la vista, la posición se refresca cada 40 ms (para parar al final de la
+     * selección y repetir el bucle con precisión); si no, 4 veces por segundo.
+     */
+    fun sondeoRapido(activo: Boolean) { rapido = (rapido + if (activo) 1 else -1).coerceAtLeast(0) }
 
     /** Pausa o continúa el audio cargado. */
     fun alternar() = conectar { c ->
@@ -207,12 +218,13 @@ class ControlReproductor @Inject constructor(
             duracionMs = LogicaReproductor.duracion(c.duration, extras?.getLong(EXTRA_DURACION) ?: 0),
             reproduciendo = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
             velocidad = c.playbackParameters.speed,
+            ruta = extras?.getString(EXTRA_RUTA) ?: item.requestMetadata.mediaUri?.toString().orEmpty(),
         )
         // Mientras suena, la posición se refresca 4 veces por segundo para la barra de progreso.
         if (c.isPlaying && sondeo?.isActive != true) {
             sondeo = ambito.launch {
                 while (isActive && controlador?.isPlaying == true) {
-                    delay(250)
+                    delay(if (rapido > 0) 40 else 250)
                     _estado.value = _estado.value?.copy(posicionMs = controlador?.currentPosition?.coerceAtLeast(0) ?: 0)
                 }
             }
@@ -222,5 +234,6 @@ class ControlReproductor @Inject constructor(
     private companion object {
         const val EXTRA_DURACION = "vozclara.duracion"
         const val EXTRA_VERSION = "vozclara.version"
+        const val EXTRA_RUTA = "vozclara.ruta"
     }
 }

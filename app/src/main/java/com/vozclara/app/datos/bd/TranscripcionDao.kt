@@ -193,6 +193,10 @@ interface TrabajoDao {
     @Query("SELECT * FROM trabajo WHERE estado IN ('EN_COLA','EN_CURSO') ORDER BY creadoEn")
     fun observarActivos(): Flow<List<Trabajo>>
 
+    /** Marca como cancelados los trabajos activos de un tipo para un audio (render sustituido o cancelado). */
+    @Query("UPDATE trabajo SET estado = 'CANCELADO', actualizadoEn = :ahora WHERE audioId = :audioId AND tipo = :tipo AND estado IN ('EN_COLA','EN_CURSO')")
+    suspend fun cancelarActivos(audioId: Long, tipo: String, ahora: Long = System.currentTimeMillis())
+
     /** Último trabajo de un tipo para un audio (activo o terminado). */
     @Query("SELECT * FROM trabajo WHERE audioId = :audioId AND tipo = :tipo ORDER BY creadoEn DESC LIMIT 1")
     fun observarUltimo(audioId: Long, tipo: String): Flow<Trabajo?>

@@ -125,7 +125,7 @@ class MotorVivoLocal(
         while (!cancelado) {
             val f = finales.poll(40, TimeUnit.MILLISECONDS)
             if (f != null) {
-                val segs = transcribir(f) ?: continue
+                val segs = transcribir(f, "definitivo") ?: continue
                 for (s in segs) acumulador.confirmar(s)
                 // Si el provisional era de este tramo, ya no vale.
                 acumulador.provisional("")
@@ -135,16 +135,16 @@ class MotorVivoLocal(
             if (terminando) break
             val p = provisional.getAndSet(null) ?: continue
             if (p.serie != segmentador.serieActual || finales.isNotEmpty()) continue
-            val segs = transcribir(p) ?: continue
+            val segs = transcribir(p, "provisional") ?: continue
             if (finales.isEmpty() && p.serie == segmentador.serieActual) {
                 acumulador.provisional(segs.joinToString(" ") { it.texto })
                 publicar()
-            }
+            } else if (BuildConfig.DEBUG) Log.d(TAG, "Provisional descartado: el tramo ya se cerró")
         }
     }
 
     /** Transcribe un tramo; null si falla. Prompt = estilo y vocabulario + el final del texto ya confirmado. */
-    private fun transcribir(t: TramoVoz): List<SegmentoAsr>? {
+    private fun transcribir(t: TramoVoz, tipo: String): List<SegmentoAsr>? {
         val c = ctx
         if (c == 0L || cancelado) return null
         // Un poco de silencio al final evita que whisper corte o repita la última palabra.
@@ -168,6 +168,8 @@ class MotorVivoLocal(
                 }
             }
         }
+        val t0 = System.currentTimeMillis()
+        if (BuildConfig.DEBUG) Log.d(TAG, "whisper ($tipo): empieza con ${t.duracionMs} ms de audio, audio_ctx $audioCtx, ${config.hilos} hilos")
         val r = try {
             Whisper.transcribir(c, pcm, config.hilos, 1, 0f, 0.6f, prompt, 0, audioCtx, true, oyenteW)
         } catch (e: Throwable) {
@@ -175,7 +177,7 @@ class MotorVivoLocal(
         }
         // Un fallo en un tramo no detiene el vivo: se registra y se sigue con el siguiente.
         if (r < 0) { Log.w(TAG, "whisper falló en un tramo ($r)"); return null }
-        if (BuildConfig.DEBUG) Log.d(TAG, "whisper: r=$r, ${salida.size} segmentos, ${salida.sumOf { it.texto.length }} caracteres")
+        if (BuildConfig.DEBUG) Log.d(TAG, "whisper ($tipo): r=$r en ${System.currentTimeMillis() - t0} ms, ${salida.size} segmentos, ${salida.sumOf { it.texto.length }} caracteres: ${salida.joinToString(" ") { it.texto }.take(80)}")
         return if (r == 1) null else salida
     }
 

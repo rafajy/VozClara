@@ -98,7 +98,7 @@ private fun TarjetaTrabajo(m: TrabajoMostrado, alCancelar: (() -> Unit)?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                stringResource(R.string.trabajo_titulo, stringResource(if (t.tipo == Trabajo.TIPO_HABLANTES) R.string.trabajo_tipo_hablantes else R.string.trabajo_tipo_transcribir), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
+                stringResource(R.string.trabajo_titulo, stringResource(when (t.tipo) { Trabajo.TIPO_HABLANTES -> R.string.trabajo_tipo_hablantes; Trabajo.TIPO_TRATAR -> R.string.trabajo_tipo_tratar; else -> R.string.trabajo_tipo_transcribir }), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
                 style = MaterialTheme.typography.titleMedium,
             )
             val estado = when (t.estado) {

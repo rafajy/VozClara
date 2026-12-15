@@ -30,7 +30,12 @@ add_library(vozclara_nativo SHARED
         jni_prueba.cpp
         jni_whisper.cpp
         jni_audio.cpp
-        dsp/remuestreador.cpp)
+        jni_dsp.cpp
+        dsp/remuestreador.cpp
+        dsp/fft.cpp
+        dsp/sonoridad.cpp
+        dsp/efectos.cpp
+        dsp/tramos.cpp)
 target_include_directories(vozclara_nativo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(vozclara_nativo PRIVATE -Wall -Wextra)
 find_library(log-lib log)

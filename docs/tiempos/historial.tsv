@@ -107,3 +107,15 @@
 09	fase	5	Instalación y prueba de humo	movil	3	0.3
 09	fase	6	Pruebas funcionales en el móvil	movil	10	5.2
 09	fase	7	Revisión del verificador e informe	revision	10	13.6
+10	fase	1	Planificación de la fase	dev	15	2.7
+10	fase	2.1	Motor DSP en C++ (filtros, dinámica, espectrales, LUFS, tramos, cambios de duración) y JNI	dev	25	7.4
+10	fase	2.2	Pruebas DSP en el PC (filtros, LUFS, notch, tramos, mapa)	dev	8	1.9
+10	fase	2.3	Datos: operaciones, versiones tratadas, mapa de tiempos (Room v7) y tests	dev	8	3.1
+10	fase	2.4	Render y análisis: TratamientoWorker, cadena, parámetros por intensidad	dev	12	1.6
+10	fase	2.5	EditorOnda: onda, zoom, cabezal rojo, selección, gestos, accesibilidad	dev	18	2.1
+10	fase	2.6	Pantalla Tratar por modos, original/tratado, textos	dev	15	4.1
+10	fase	3	Verificación interna (compilar, tests, lint)	dev	40	6.8
+10	fase	4	Compilación del APK	dev	10	0.4
+10	fase	5	Instalación y prueba de humo	movil	3	0.4
+10	fase	6	Pruebas funcionales en el móvil	movil	14	4.4
+10	fase	7	Revisión del verificador e informe	revision	10	10.4
