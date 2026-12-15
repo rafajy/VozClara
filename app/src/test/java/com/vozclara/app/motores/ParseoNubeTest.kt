@@ -29,6 +29,17 @@ class ParseoNubeTest {
         assertEquals(1, s.size); assertEquals(0L, s[0].inicioMs); assertEquals(4_000L, s[0].finMs)
     }
 
+    @Test fun openaiDiarizado() {
+        val r = """{"task":"transcribe","duration":4.2,"text":"Hola. Buenas.","segments":[
+            {"type":"transcript.text.segment","id":"seg_001","start":0.0,"end":1.5,"text":"Hola.","speaker":"A"},
+            {"type":"transcript.text.segment","id":"seg_002","start":1.8,"end":4.2,"text":"Buenas.","speaker":"B"}],
+            "usage":{"type":"duration","seconds":5}}"""
+        val s = ParseoNube.parsear("openai", r, 4_200)
+        assertEquals(listOf("Hola.", "Buenas."), s.map { it.texto })
+        assertEquals(listOf("A", "B"), s.map { it.hablante })
+        assertEquals(1_800L, s[1].inicioMs)
+    }
+
     @Test fun mistral() {
         val r = """{"model":"voxtral-mini-transcribe-3","text":"Uno. Dos.","language":null,"segments":[
             {"type":"transcription_segment","text":" Uno.","start":0.2,"end":1.0,"speaker_id":"speaker_1"},

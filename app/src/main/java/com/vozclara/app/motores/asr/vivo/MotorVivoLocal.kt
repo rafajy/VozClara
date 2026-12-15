@@ -65,7 +65,7 @@ class MotorVivoLocal(
 
     /** Hilo de alimentación: VAD y segmentación (rápidos); la ASR va en [hiloAsr]. */
     override fun enviar(pcm: FloatArray, n: Int) {
-        val d = detector ?: return
+        var d = detector ?: return
         if (terminando) return
         var i = 0
         while (i < n) {
@@ -75,7 +75,16 @@ class MotorVivoLocal(
             if (llenas == ventana.size) {
                 llenas = 0
                 val v = ventana.copyOf()
-                val p = d.probabilidad(v)
+                val p = try {
+                    d.probabilidad(v)
+                } catch (e: Exception) {
+                    // Si Silero falla (p. ej. el modelo no acepta la entrada), se sigue con el VAD por energía.
+                    if (d is VadEnergia) throw e
+                    Log.w(TAG, "Silero VAD falló; se cambia al VAD por energía", e)
+                    runCatching { d.liberar() }
+                    d = VadEnergia().also { detector = it }
+                    d.probabilidad(v)
+                }
                 if (p > maxProb) maxProb = p
                 // Diagnóstico (solo depuración): probabilidad máxima de voz cada 10 s.
                 if (BuildConfig.DEBUG && muestras - ultimoDiagnostico >= DetectorVoz.FRECUENCIA * 10L) {

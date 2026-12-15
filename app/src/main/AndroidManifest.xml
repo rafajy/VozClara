@@ -93,7 +93,7 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />
-        <!-- Compartir audios desde Gestión (solo la carpeta de audios). -->
+        <!-- Compartir audios desde Gestión (carpeta de audios) y textos exportados (cache/exportes). -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.archivos"

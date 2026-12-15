@@ -64,8 +64,15 @@ import com.vozclara.app.transcripcion.PantallaTranscripcion
 import com.vozclara.app.tratamiento.PantallaTratamiento
 import kotlinx.coroutines.launch
 
-/** Navega a uno de los 6 destinos principales conservando el estado de cada uno (pila con Inicio en la base). */
+/**
+ * Navega a uno de los 6 destinos principales conservando el estado de cada uno (pila con Inicio en la base).
+ * Antes quita las subpantallas abiertas encima (Ajustes y sus secciones, Búsqueda, Trabajos, Papelera): si no, quedaban
+ * guardadas en la pila del destino y al volver a él se restauraban (la barra inferior «no respondía» desde Laboratorio).
+ */
 fun NavHostController.irADestino(ruta: Any) {
+    while (previousBackStackEntry != null && currentBackStackEntry?.destination?.let { esPrincipal(it) } == false) {
+        if (!popBackStack()) break
+    }
     navigate(ruta) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -81,6 +88,8 @@ fun NavHostController.irAInicio() {
 }
 
 private fun NavDestination?.es(ruta: Any): Boolean = this?.hierarchy?.any { it.hasRoute(ruta::class) } == true
+
+private fun esPrincipal(d: NavDestination): Boolean = d.es(RutaInicio) || Destino.entries.any { d.es(it.ruta) }
 
 /** Esqueleto de la app: barra superior, contenido (NavHost), avisos y barra inferior de 6 destinos. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +147,7 @@ fun AppVozClara(
         destino.es(RutaPapelera) -> stringResource(R.string.destino_papelera)
         else -> Destino.entries.firstOrNull { destino.es(it.ruta) }?.let { stringResource(it.titulo) }.orEmpty()
     }
-    val principal = destino.es(RutaInicio) || Destino.entries.any { destino.es(it.ruta) }
+    val principal = destino?.let { esPrincipal(it) } ?: true
 
     CompositionLocalProvider(LocalAvisos provides avisos) {
         Scaffold(

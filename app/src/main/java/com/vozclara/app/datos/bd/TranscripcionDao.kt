@@ -69,6 +69,68 @@ interface TranscripcionDao {
     @Query("UPDATE transcripcion SET activa = 1, enCurso = 0, duracionProcesoMs = :duracionMs WHERE id = :id")
     suspend fun marcarTerminada(id: Long, duracionMs: Long)
 
+    // ── Pantalla Texto (fase 09) ──
+
+    /** Transcripciones terminadas de un audio (versiones), la más reciente primero. */
+    @Query("SELECT * FROM transcripcion WHERE audioId = :audioId AND enCurso = 0 ORDER BY creadaEn DESC")
+    fun observarVersiones(audioId: Long): Flow<List<Transcripcion>>
+
+    @Query("UPDATE transcripcion SET activa = 1 WHERE id = :id")
+    suspend fun marcarActiva(id: Long)
+
+    /** Cambia la versión que se muestra en Texto. */
+    @Transaction
+    suspend fun usarVersion(id: Long, audioId: Long) { desactivarTodas(audioId); marcarActiva(id) }
+
+    @Query("SELECT id FROM transcripcion WHERE audioId = :audioId AND enCurso = 0 AND id != :sin ORDER BY creadaEn DESC LIMIT 1")
+    suspend fun ultimaSalvo(audioId: Long, sin: Long): Long?
+
+    /** Borra una versión; si era la activa, pasa a serlo la más reciente de las demás. */
+    @Transaction
+    suspend fun borrarVersion(t: Transcripcion) {
+        borrar(t.id)
+        if (t.activa) ultimaSalvo(t.audioId, t.id)?.let { marcarActiva(it) }
+    }
+
+    @androidx.room.Update
+    suspend fun actualizarSegmentos(s: List<Segmento>)
+
+    @androidx.room.Update
+    suspend fun actualizarHablantes(h: List<Hablante>)
+
+    @Query("DELETE FROM segmento WHERE id IN (:ids)")
+    suspend fun borrarSegmentosPorId(ids: List<Long>)
+
+    @Query("DELETE FROM hablante WHERE id IN (:ids)")
+    suspend fun borrarHablantesPorId(ids: List<Long>)
+
+    /**
+     * Pasa una transcripción del contenido [antes] al [despues] (edición, deshacer, hablantes) escribiendo solo lo que
+     * cambia. Los ids se conservan (un estado anterior que vuelve con deshacer se reinserta con su id); los hablantes
+     * nuevos (id ≤ 0) reciben uno real y sus segmentos se enlazan con él.
+     */
+    @Transaction
+    suspend fun aplicarCambios(id: Long, antesHablantes: List<Hablante>, antesSegmentos: List<Segmento>, hablantes: List<Hablante>, segmentos: List<Segmento>) {
+        val hAntes = antesHablantes.associateBy { it.id }
+        val hDespues = hablantes.filter { it.id > 0 }.associateBy { it.id }
+        val mapa = HashMap<Long, Long>()
+        for (h in hablantes) {
+            when {
+                h.id <= 0 -> mapa[h.id] = insertarHablante(h.copy(id = 0, transcripcionId = id))
+                h.id !in hAntes -> insertarHablante(h.copy(transcripcionId = id))
+            }
+        }
+        actualizarHablantes(hablantes.filter { it.id > 0 && hAntes[it.id] != null && hAntes[it.id] != it })
+        val sAntes = antesSegmentos.associateBy { it.id }
+        val enlazados = segmentos.map { s -> s.hablanteId?.takeIf { it <= 0 }?.let { s.copy(hablanteId = mapa[it]) } ?: s }
+        val sDespues = enlazados.associateBy { it.id }
+        borrarSegmentosPorId(sAntes.keys.filter { it !in sDespues })
+        insertarSegmentos(enlazados.filter { it.id <= 0 || it.id !in sAntes }.map { it.copy(id = it.id.coerceAtLeast(0), transcripcionId = id) })
+        actualizarSegmentos(enlazados.filter { it.id > 0 && sAntes[it.id] != null && sAntes[it.id] != it })
+        // Los hablantes se borran al final: ningún segmento los usa ya.
+        borrarHablantesPorId(hAntes.keys.filter { it !in hDespues })
+    }
+
     /** Deja como activa la nueva transcripción (las anteriores quedan como versiones). */
     @Transaction
     suspend fun activar(id: Long, audioId: Long, duracionMs: Long) {

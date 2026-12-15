@@ -127,11 +127,16 @@ class ControlReproductor @Inject constructor(
         }, ContextCompat.getMainExecutor(contexto))
     }
 
-    /** Reproduce [audio] desde el principio, o continúa si ya es el cargado. */
-    fun reproducir(audio: Audio, version: VersionAudio = VersionAudio.ORIGINAL) = conectar { c ->
+    /**
+     * Reproduce [audio] desde el principio (o desde [desdeMs]), o continúa si ya es el cargado. La posición inicial va
+     * con el elemento: un `seekTo` justo después de cargarlo se perdía, porque el servicio resuelve el elemento
+     * de forma asíncrona y lo coloca en 0 (Texto › tocar una frase con el audio sin cargar, fase 09).
+     */
+    fun reproducir(audio: Audio, version: VersionAudio = VersionAudio.ORIGINAL, desdeMs: Long? = null) = conectar { c ->
         val actual = _estado.value
         if (actual != null && actual.audioId == audio.id && actual.version == version) {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            desdeMs?.let { c.seekTo(it.coerceAtLeast(0)) }
             c.play(); return@conectar
         }
         val uri = archivos.absoluta(audio.rutaOriginal).toUri()
@@ -151,7 +156,7 @@ class ControlReproductor @Inject constructor(
                     .build(),
             )
             .build()
-        c.setMediaItem(item)
+        c.setMediaItem(item, (desdeMs ?: 0L).coerceAtLeast(0))
         c.prepare()
         c.play()
     }

@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 09
+Fase actual: 10
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -10,9 +10,9 @@ Fase actual: 09
 | 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
 | 05 | Motor de audio nativo y transcripción local | hecha (c05) | Probada en el móvil: monologo.wav (39 s) con large‑v3‑turbo‑q5_0 en ≈60 s, texto en español correcto y puntuado; progreso, vista previa y notificación con Cancelar; cancelar conserva la transcripción anterior; descarga del modelo base con SHA‑256 OK; 0 cierres |
 | 06 | Transcripción en la nube | hecha (c06) | Probada en el móvil: sin claves «Nube» deshabilitada con explicación y botón al asistente; clave inválida de Groq → «Probar conexión» muestra 401 claro y la transcripción falla con «Groq rechazó la clave…»; clave de prueba borrada; 0 cierres. 10 proveedores verificados, 64 tests |
-| 07 | Transcripción en vivo | hecha (c07); texto en vivo **sin funcionar aún en el móvil** | c07 y c08: la grabación (también la simulada) se guarda, pero no sale texto en vivo. Causa encontrada tras la prueba de c08 (el VAD Silero v5 no recibía su contexto y nunca detectaba voz) y corregida en el código; se prueba con el APK de la fase 09 |
+| 07 | Transcripción en vivo | hecha (c07); texto en vivo **sin funcionar aún en el móvil** | c07–c08: no salía texto. c09: el arreglo de la fase 08 (pasar 576 muestras al VAD) era erróneo: el modelo pide 512 y el vivo se paraba al primer bloque. Vuelto a 512 (en el PC, con sherpa-onnx 2.0.4 y el mismo modelo, monologo.wav da voz en el 99 % de las ventanas); se prueba con el próximo APK mirando `adb logcat -s VozClaraVivo` |
 | 08 | Reconocimiento de hablantes | hecha (c08) | Probada en el móvil: «Falta la huella de voz» → descarga en la app; conversacion_3voces (Whisper Base, Equilibrada) → 3 hablantes en orden correcto (≈18 s); número 2 + «Reducir» + «Volver a reconocer» → 2 (≈14 s); voz conocida «Ana» guardada y reconocida por su nombre. Las 24 copias «Prueba NN» borradas. 16 tests nuevos (102 en total) |
-| 09 | Pantalla Texto completa y exportación | pendiente | |
+| 09 | Pantalla Texto completa y exportación | hecha (c09) | Probada en el móvil: los 6 formatos exportados y validados en el PC (DOCX abre en LibreOffice, PDF A4 1 página, SRT/VTT con tiempos ≤ 7 s y hablantes); tocar una frase con el audio cargado salta, resalta y sigue; barra inferior desde Laboratorio corregida. 2 fallos encontrados y corregidos en código (llegan en el próximo APK). 17 tests nuevos (119 en total) |
 | 10 | Editor de onda y tratamiento I (DSP clásico) | pendiente | |
 | 11 | Tratamiento de audio II (IA, perfiles, pre-escucha, registro) | pendiente | |
 | 12 | Resúmenes | pendiente | |
@@ -24,10 +24,9 @@ Fase actual: 09
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-- **Fase 07 · probar en el móvil la transcripción en vivo** con el APK de la fase 09: con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO. Si no sale, mirar `adb logcat -s VozClaraVivo` (en depuración registra la probabilidad del VAD cada 10 s, cada tramo y cada resultado de whisper).
-- **Fase 08 · probar en el móvil** (con el APK de la fase 09) que la primera palabra de cada turno («Ahora,», «Y…») ya va con su hablante, y que el nombre del hablante con su punto de color se lee bien en tema claro y oscuro.
-- **Fase 08 · OpenAI con diarización:** `gpt-4o-transcribe-diarize` (si sigue disponible) no está activado en `proveedores.json`. Comprobar su documentación actual e implementarlo (respuesta `diarized_json`) en la fase 09.
-- **Fase 08 · la barra inferior no respondió** estando en Ajustes › Laboratorio (hubo que pulsar «Volver» dos veces). Revisar la navegación desde las subpantallas de Ajustes en la fase 09.
+- **Fase 07 · probar en el móvil la transcripción en vivo** con el próximo APK (VAD con ventanas de 512 otra vez): con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO. Si no sale, mirar `adb logcat -s VozClaraVivo` (probabilidad del VAD cada 10 s, cada tramo y cada resultado de whisper).
+- **Fase 09 · probar en el móvil** que tocar una frase en Texto con el audio **sin cargar** empieza en esa frase (antes empezaba en 0:00; corregido en `ControlReproductor.reproducir(desdeMs)`).
+- **Fase 08 · probar en el móvil** que, tras «Volver a reconocer hablantes», la primera palabra de cada turno («Ahora,», «Y…») va con su hablante (la transcripción de prueba es anterior al arreglo y aún muestra «Ahora,» al final del turno de Carlos).
 
 ## Avisos para el usuario
 (Claude Code anota aquí cualquier cosa que el usuario deba saber o hacer: móvil no detectado, funciones con alternativa, etc.)
@@ -63,3 +62,7 @@ Fase actual: 09
 - **Fase 08 · mejoras hechas tras la prueba y la revisión, que llegarán en el APK de la fase 09** (sin gastar compilación): el cambio de hablante se ajusta al final de frase (antes la primera palabra de cada turno quedaba en el anterior); Ajustes › «Modelos de hablantes» ya abre la huella y las voces conocidas; si falla el reconocimiento de hablantes la transcripción **se guarda sin hablantes** y se avisa (antes se perdía entera); una copia a medias de «Volver a reconocer hablantes» ya no queda en la base de datos; el ajuste a frases no puede vaciar un turno; el nombre del hablante usa el color de texto (contraste AA) y su color va en la barra y en un punto; audios muy largos no agotan la memoria al agrupar; las voces conocidas solo se comparan con huellas del mismo modelo; causa del texto en vivo corregida (ver fase 07).
 - **Fase 08 · sin probar con cuentas reales:** los hablantes de los servicios de nube (Deepgram, AssemblyAI, Speechmatics, Gladia, Mistral, ElevenLabs, Gemini). Las voces conocidas solo se reconocen con el reconocimiento del móvil (con etiquetas de la nube, los hablantes salen como «Hablante N»).
 - **Fase 07 · consejo para las pruebas por cable:** HyperOS bloquea la pantalla enseguida y los toques por cable acaban donde no deben. Si puedes, sube el tiempo de pantalla mientras el móvil esté conectado.
+- **Fase 09 · pruébalo tú en Texto:** modo Medio: Buscar/Reemplazar, «Editar» (toca una frase para corregirla) con Deshacer/Rehacer, Tiempos, Exportar › Compartir y «Guardar como…», mantener pulsada una frase › marcador o nota. Modo Avanzado (menú ⋮): palabras dudosas, Versiones (usar, comparar, borrar), Estadísticas, y en el nombre de un hablante: color y «Unir con otro hablante»; mantener pulsada una frase › «Cambiar de hablante» / «Dividir el turno aquí».
+- **Fase 09 · OpenAI con hablantes** usa `gpt-4o-transcribe-diarize`, que OpenAI cerrará el 26-02-2027 (aún no hay sustituto con hablantes).
+- **Fase 09 · en el móvil queda** una grabación de prueba «Grabación 2026-12-15 21:08» (monólogo simulado, sin texto en vivo) y los 6 archivos de prueba en `Android/data/com.vozclara.app/files/exportes`.
+- **Fase 09 · mejoras hechas tras la prueba y la revisión, que llegarán en el APK de la fase 10** (sin gastar compilación): tocar una frase con el audio sin cargar empieza en esa frase; VAD del vivo con 512 muestras y paso automático al VAD por energía si falla; cada corrección solo reescribe lo que cambia y Deshacer guarda 20 estados (transcripciones largas sin agotar memoria); guardar una voz conocida ya no choca con la edición; Deshacer se reinicia al cambiar de versión; «Comparar» no agota la memoria; en Simple no quedan «Editar» ni las marcas de tiempo; barra de Texto con «Hablantes» y ⋮ siempre visibles (las marcas de tiempo, en ⋮); TalkBack con acciones por frase; subtítulos con el nombre dentro de los 42 caracteres y ≤ 7 s; «Guardar como…» compatible con Drive.

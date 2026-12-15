@@ -112,7 +112,7 @@ class MotorNube @Inject constructor(
                 throw primerError ?: ErrorNube(TipoErrorNube.CUPO)
             }
             val credenciales = gestor.credenciales(p)
-            val modelo = opciones.modelosNube[p.id] ?: p.modelos.first()
+            val modelo = p.modeloHablantes.takeIf { opciones.conHablantes && it.isNotEmpty() } ?: opciones.modelosNube[p.id] ?: p.modelos.first()
             val maximo = maximos[p.id] ?: (p.maxSegundosTrozo * 1000L)
             val plan = TroceadoNube.planificar(pos, audio.hastaMs, maximo, energia, conservarDesde)
             val trozo = plan.first()

@@ -254,7 +254,8 @@
         "gpt-4o-mini-transcribe",
         "whisper-1"
       ],
-      "hablantes": false,
+      "hablantes": true,
+      "modeloHablantes": "gpt-4o-transcribe-diarize",
       "vivo": false,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 600,

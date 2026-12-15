@@ -106,7 +106,7 @@ object ApisNube {
 
     // ── Síncronas ──
 
-    /** OpenAI y Groq. Las marcas de tiempo (verbose_json) solo existen en los modelos Whisper. */
+    /** OpenAI y Groq. Las marcas de tiempo (verbose_json) solo existen en los modelos Whisper; con hablantes, `diarized_json`. */
     private suspend fun openai(p: Proveedor, c: Credenciales, trozo: File, pet: PeticionNube): String {
         val m = pet.modelo
         val whisper = p.id == "groq" || m.startsWith("whisper")
@@ -114,6 +114,13 @@ object ApisNube {
             .addFormDataPart("file", trozo.name, archivo(trozo, p.formatoTrozo))
             .addFormDataPart("model", m)
             .addFormDataPart("temperature", "0")
+        if (m.contains("diarize")) {
+            // Con hablantes (gpt-4o-transcribe-diarize): sin prompt ni marcas por palabra; trozos > 30 s piden chunking_strategy.
+            b.addFormDataPart("language", "es")
+            b.addFormDataPart("response_format", "diarized_json")
+            b.addFormDataPart("chunking_strategy", "auto")
+            return HttpNube.ejecutar(peticion(p, c, p.endpoint).post(b.build()).build())
+        }
         if (m == "gpt-transcribe") {
             b.addFormDataPart("languages[]", "es")
             pet.terminos.take(100).forEach { b.addFormDataPart("keywords[]", it) }

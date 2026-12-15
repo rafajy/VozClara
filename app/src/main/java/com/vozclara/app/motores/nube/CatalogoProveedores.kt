@@ -37,6 +37,8 @@ data class Proveedor(
     val docs: String = "",
     val modelos: List<String>,
     val hablantes: Boolean = false,
+    /** Modelo que se usa cuando se piden hablantes (OpenAI: `gpt-4o-transcribe-diarize`); vacío = el elegido. */
+    val modeloHablantes: String = "",
     val vivo: Boolean = false,
     /** Transcripción en vivo: URL del WebSocket (Gladia: la del POST que la devuelve). */
     val vivoUrl: String = "",

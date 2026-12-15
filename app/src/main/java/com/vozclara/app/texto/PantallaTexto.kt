@@ -2,221 +2,106 @@ package com.vozclara.app.texto
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.vozclara.app.R
-import com.vozclara.app.comun.EstadoGlobal
 import com.vozclara.app.comun.Formato
-import com.vozclara.app.comun.ui.EstadoVacio
+import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.ui.AccionVacio
+import com.vozclara.app.comun.ui.EstadoVacio
 import com.vozclara.app.comun.ui.LocalAvisos
 import com.vozclara.app.comun.ui.PantallaSinAudioActivo
+import com.vozclara.app.datos.bd.Hablante
+import com.vozclara.app.datos.bd.Marcador
 import com.vozclara.app.datos.bd.Segmento
 import com.vozclara.app.datos.bd.Transcripcion
-import com.vozclara.app.datos.bd.TranscripcionDao
-import com.vozclara.app.datos.bd.AudioDao
-import com.vozclara.app.datos.bd.Hablante
-import com.vozclara.app.datos.bd.HablanteDao
-import com.vozclara.app.datos.bd.VozConocida
-import com.vozclara.app.datos.archivos.ArchivosAudio
-import com.vozclara.app.motores.hablantes.MotorHablantesLocal
-import com.vozclara.app.motores.hablantes.VocesConocidas
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import java.io.File
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import com.vozclara.app.exportar.FormatoExport
+import com.vozclara.app.exportar.OpcionesExport
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-/** Turno de un hablante: segmentos seguidos del mismo hablante. */
-data class Bloque(val hablante: Hablante?, val inicioMs: Long, val texto: String)
-
-/**
- * Texto agrupado en párrafos (sin hablantes) y en turnos (con hablantes) para mostrarlo
- * (fase 05: texto plano; fase 08: turnos; la pantalla completa llega en la fase 09).
- */
-data class TextoMostrado(
-    val transcripcion: Transcripcion, val parrafos: List<String>,
-    val bloques: List<Bloque> = emptyList(), val hablantes: List<Hablante> = emptyList(),
-)
-
-@OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-class TextoViewModel @Inject constructor(
-    global: EstadoGlobal,
-    private val dao: TranscripcionDao,
-    private val hablanteDao: HablanteDao,
-    private val hablantes: MotorHablantesLocal,
-    private val audios: AudioDao,
-    private val archivos: ArchivosAudio,
-    private val modelos: com.vozclara.app.motores.modelos.GestorModelos,
-    private val nube: com.vozclara.app.motores.nube.GestorNube,
-) : ViewModel() {
-    /** «Whisper Large v3 Turbo (q5_0)» en local; «Groq · whisper-large-v3-turbo» en la nube. */
-    fun nombreModelo(t: Transcripcion): String =
-        nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
-
-    val texto: StateFlow<TextoMostrado?> = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observarActiva(id) }
-        .flatMapLatest { t ->
-            if (t == null) flowOf(null)
-            else combine(dao.observarSegmentos(t.id), hablanteDao.observar(t.id)) { segs, hs ->
-                TextoMostrado(t, Parrafos.agrupar(segs), if (t.conHablantes) Parrafos.turnos(segs, hs) else emptyList(), hs)
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** Mensajes del registro de voces (para el aviso inferior). */
-    private val _mensaje = MutableStateFlow<Int?>(null)
-    val mensaje: StateFlow<Int?> = _mensaje.asStateFlow()
-    fun mensajeVisto() { _mensaje.value = null }
-
-    fun renombrar(h: Hablante, nombre: String) {
-        val limpio = nombre.trim().take(60)
-        if (limpio.isEmpty()) return
-        viewModelScope.launch { hablanteDao.renombrar(h.id, limpio) }
-    }
-
-    /** true si la huella de voz está descargada (hace falta para guardar voces conocidas). */
-    fun puedeRegistrar(): Boolean = hablantes.disponible()
-
-    /**
-     * Guarda la voz de [h] como voz conocida con [nombre]: junta hasta 30 s de sus turnos más largos (hacen falta 10 s)
-     * y calcula su huella. El hablante pasa a llamarse así.
-     */
-    fun guardarVoz(t: Transcripcion, h: Hablante, nombre: String) {
-        val limpio = nombre.trim().take(60)
-        if (limpio.isEmpty()) return
-        viewModelScope.launch {
-            val segs = dao.segmentos(t.id).filter { it.hablanteId == h.id }
-            val voz = segs.sumOf { it.finMs - it.inicioMs }
-            if (voz < VOZ_MINIMA_MS) { _mensaje.value = R.string.voz_muestra_corta; return@launch }
-            val audio = audios.obtener(t.audioId) ?: return@launch
-            val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
-            if (!wav.isFile) { _mensaje.value = R.string.voz_sin_audio; return@launch }
-            val r = runCatching {
-                val tramos = segs.sortedByDescending { it.finMs - it.inicioMs }.map { it.inicioMs to it.finMs }
-                val huella = hablantes.huellaDeTramos(wav, tramos)
-                val vozId = hablanteDao.insertarVoz(
-                    VozConocida(
-                        nombre = limpio, huella = VocesConocidas.codificar(huella),
-                        modelo = modelos.huella?.id.orEmpty(), muestraRuta = audio.nombre, muestraMs = minOf(voz, 30_000),
-                    ),
-                )
-                hablanteDao.asociarVoz(h.id, vozId, limpio)
-            }
-            _mensaje.value = if (r.isSuccess) R.string.voz_guardada else R.string.voz_error
-        }
-    }
-
-    companion object { const val VOZ_MINIMA_MS = 10_000L }
-}
-
-object Parrafos {
-    /** Turnos: segmentos seguidos del mismo hablante (un turno muy largo se parte en una pausa ≥ 1,5 s). */
-    fun turnos(segmentos: List<Segmento>, hablantes: List<Hablante>): List<Bloque> {
-        val porId = hablantes.associateBy { it.id }
-        val res = ArrayList<Bloque>()
-        var actual: Bloque? = null
-        var finAnterior = -1L
-        for (s in segmentos) {
-            val h = s.hablanteId?.let { porId[it] }
-            val a = actual
-            val largo = a != null && a.texto.length > 900 && finAnterior >= 0 && s.inicioMs - finAnterior >= 1500
-            if (a != null && a.hablante?.id == h?.id && !largo) {
-                actual = a.copy(texto = a.texto + " " + s.texto.trim())
-            } else {
-                a?.let { res += it }
-                actual = Bloque(h, s.inicioMs, s.texto.trim())
-            }
-            finAnterior = s.finMs
-        }
-        actual?.let { res += it }
-        return res
-    }
-
-    /** Nuevo párrafo tras una pausa ≥ 1,5 s o cuando el párrafo pasa de ~600 caracteres y acaba en punto. */
-    fun agrupar(segmentos: List<Segmento>): List<String> {
-        val res = ArrayList<String>()
-        val actual = StringBuilder()
-        var finAnterior = -1L
-        for (s in segmentos) {
-            val pausa = finAnterior >= 0 && s.inicioMs - finAnterior >= 1500
-            val largo = actual.length > 600 && actual.trimEnd().lastOrNull() in listOf('.', '?', '!')
-            if (actual.isNotEmpty() && (pausa || largo)) { res += actual.toString().trim(); actual.clear() }
-            if (actual.isNotEmpty()) actual.append(' ')
-            actual.append(s.texto.trim())
-            finAnterior = s.finMs
-        }
-        if (actual.isNotBlank()) res += actual.toString().trim()
-        return res
-    }
-}
 
 @Composable
 fun PantallaTexto(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit, alTranscribir: () -> Unit = {}, vm: TextoViewModel = hiltViewModel()) {
@@ -228,11 +113,24 @@ fun PantallaTexto(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit, alTra
     ) { _ -> ContenidoTexto(vm, alTranscribir) }
 }
 
+/** Diálogo abierto en la pantalla Texto. */
+private sealed interface Dialogo {
+    data class EditarSegmento(val s: Segmento) : Dialogo
+    data class MenuSegmento(val s: Segmento) : Dialogo
+    data class ElegirHablante(val s: Segmento, val dividir: Boolean) : Dialogo
+    data class EditarHablante(val h: Hablante) : Dialogo
+    data class Nota(val tiempoMs: Long, val marcador: Marcador? = null) : Dialogo
+    data object Marcadores : Dialogo
+    data object Versiones : Dialogo
+    data object Estadisticas : Dialogo
+    data object Exportar : Dialogo
+}
+
 @Composable
 private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> Unit) {
-    val texto by vm.texto.collectAsStateWithLifecycle()
-    val t = texto
-    if (t == null) {
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    val e = estado
+    if (e == null) {
         EstadoVacio(
             icono = Icons.AutoMirrored.Rounded.Article,
             titulo = stringResource(R.string.texto_sin_transcripcion),
@@ -242,115 +140,402 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
         )
         return
     }
+    val modo by vm.modo.collectAsStateWithLifecycle()
+    val medio = modo != ModoUso.SIMPLE
+    val avanzado = modo == ModoUso.AVANZADO
     val contexto = LocalContext.current
     val portapapeles = LocalClipboard.current
     val alcance = rememberCoroutineScope()
     val avisos = LocalAvisos.current
     val recursos = LocalResources.current
-    val conHablantes = t.bloques.isNotEmpty()
+    val doc = e.documento
+
     var verHablantes by rememberSaveable { mutableStateOf(true) }
-    val mostrarTurnos = conHablantes && verHablantes
-    val completo = if (mostrarTurnos) t.bloques.joinToString("\n\n") { b -> (b.hablante?.nombre?.let { "$it: " } ?: "") + b.texto }
-        else t.parrafos.joinToString("\n\n")
-    var editando by remember { mutableStateOf<Hablante?>(null) }
+    var verTiemposElegido by rememberSaveable { mutableStateOf(false) }
+    var seguir by rememberSaveable { mutableStateOf(true) }
+    var verConfianza by rememberSaveable { mutableStateOf(false) }
+    var editandoElegido by rememberSaveable { mutableStateOf(false) }
+    var buscando by rememberSaveable { mutableStateOf(false) }
+    var consulta by rememberSaveable { mutableStateOf("") }
+    var reemplazo by rememberSaveable { mutableStateOf("") }
+    var mayusculas by rememberSaveable { mutableStateOf(false) }
+    var coincidenciaActual by rememberSaveable { mutableIntStateOf(0) }
+    var escala by rememberSaveable { mutableFloatStateOf(1f) }
+    var lectura by rememberSaveable { mutableStateOf(false) }
+    var dialogo by remember { mutableStateOf<Dialogo?>(null) }
+    var menu by remember { mutableStateOf(false) }
+
+    // En Simple no hay edición ni marcas de tiempo (lo elegido en Medio se recupera al volver).
+    val editando = editandoElegido && medio
+    val verTiempos = verTiemposElegido && medio
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
-    mensaje?.let { m -> LaunchedEffect(m) { avisos.mostrar(recursos.getString(m)); vm.mensajeVisto() } }
-    editando?.let { h ->
-        DialogoHablante(h, puedeRegistrar = vm.puedeRegistrar(),
-            alRenombrar = { vm.renombrar(h, it); editando = null },
-            alGuardarVoz = { vm.guardarVoz(t.transcripcion, h, it); editando = null },
-            alCerrar = { editando = null })
+    mensaje?.let { m -> LaunchedEffect(m) { avisos.mostrar(m); vm.mensajeVisto() } }
+    val (puedeDeshacer, puedeRehacer) = vm.deshacerRehacer.collectAsStateWithLifecycle().value
+    val posicion by vm.posicion.collectAsStateWithLifecycle()
+    val reproduciendo by vm.reproduciendo.collectAsStateWithLifecycle()
+
+    val conHablantes = doc.conHablantes
+    val mostrarTurnos = conHablantes && verHablantes
+    val bloques = remember(doc, mostrarTurnos) { if (mostrarTurnos) Parrafos.turnos(doc.segmentos, doc.hablantes) else Parrafos.agrupar(doc.segmentos) }
+    val coincidencias = remember(doc, consulta, mayusculas, buscando) { if (buscando && medio) Edicion.buscar(doc, consulta, mayusculas) else emptyList() }
+    val actualBusqueda = coincidencias.getOrNull(coincidenciaActual.coerceIn(0, (coincidencias.size - 1).coerceAtLeast(0)))
+    val segActual = remember(posicion, doc) { posicion?.let { p -> segmentoEn(doc.segmentos, p) } }
+    val lista = rememberLazyListState()
+    val cabecera = 1
+
+    // Seguir la reproducción: si la frase actual sale de la vista, se desplaza hasta ella.
+    val bloqueActual = segActual?.let { s -> bloques.indexOfFirst { b -> b.segmentos.any { it.id == s.id } } } ?: -1
+    LaunchedEffect(bloqueActual, seguir, reproduciendo) {
+        if (!seguir || !reproduciendo || bloqueActual < 0) return@LaunchedEffect
+        val visibles = lista.layoutInfo.visibleItemsInfo.map { it.index }
+        val i = bloqueActual + cabecera
+        if (i !in visibles.dropLast(1)) lista.animateScrollToItem(i)
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion), Formato.fecha(t.transcripcion.creadaEn)).let { origen ->
-                        if (t.transcripcion.tipo == Transcripcion.TIPO_VIVO) stringResource(R.string.texto_origen_con_tipo, origen, stringResource(R.string.transcripcion_tipo_vivo)) else origen
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = {
-                        alcance.launch {
-                            portapapeles.setClipEntry(ClipEntry(ClipData.newPlainText(recursos.getString(R.string.app_name), completo)))
-                            avisos.mostrar(recursos.getString(R.string.texto_copiado))
-                        }
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null)
-                        Text(stringResource(R.string.copiar), Modifier.padding(start = 8.dp))
+    // Ir a la coincidencia actual de la búsqueda.
+    LaunchedEffect(actualBusqueda) {
+        val c = actualBusqueda ?: return@LaunchedEffect
+        val i = bloques.indexOfFirst { b -> b.segmentos.any { it.id == c.segmentoId } }
+        if (i >= 0) lista.animateScrollToItem(i + cabecera)
+    }
+
+    fun copiar(texto: String) = alcance.launch {
+        portapapeles.setClipEntry(ClipEntry(ClipData.newPlainText(recursos.getString(R.string.app_name), texto)))
+        avisos.mostrar(recursos.getString(R.string.texto_copiado))
+    }
+
+    fun compartirTexto() {
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, vm.textoPlano(mostrarTurnos))
+        contexto.startActivity(Intent.createChooser(i, null))
+    }
+
+    // Guardar como (selector del sistema) con el tipo del formato elegido.
+    // Se guarda como texto («PDF|1|0») para sobrevivir a que Android recree la pantalla con el selector abierto.
+    var pendienteTexto by rememberSaveable { mutableStateOf<String?>(null) }
+    fun pendiente(): Pair<FormatoExport, OpcionesExport>? = pendienteTexto?.split('|')?.takeIf { it.size == 3 }?.let { p ->
+        runCatching { FormatoExport.valueOf(p[0]) }.getOrNull()?.let { it to OpcionesExport(conHablantes = p[1] == "1", conTiempos = p[2] == "1") }
+    }
+    val guardarComo = rememberLauncherForActivityResult(object : ActivityResultContracts.CreateDocument("*/*") {
+        override fun createIntent(context: android.content.Context, input: String): Intent =
+            super.createIntent(context, input).setType(pendiente()?.first?.mime ?: "*/*")
+    }) { uri -> val p = pendiente(); if (uri != null && p != null) vm.exportarA(uri, p.first, p.second); pendienteTexto = null }
+
+    fun compartirArchivo(f: FormatoExport, o: OpcionesExport) = alcance.launch {
+        val archivo = vm.exportarACache(f, o) ?: return@launch
+        val uri = FileProvider.getUriForFile(contexto, contexto.packageName + ".archivos", archivo)
+        val i = Intent(Intent.ACTION_SEND).setType(f.mime).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(archivo.name, uri) }
+        runCatching { contexto.startActivity(Intent.createChooser(i, null)) }
+            .onFailure { avisos.mostrar(recursos.getString(R.string.aviso_error_compartir_texto)) }
+    }
+
+    // ── Barra de herramientas ──
+    if (!lectura) {
+        // Lo que no cabe se desplaza; hablantes y el menú ⋮ quedan siempre visibles a la derecha.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { copiar(vm.textoPlano(mostrarTurnos)) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.copiar)) }
+                IconButton(onClick = { compartirTexto() }) { Icon(Icons.Rounded.Share, stringResource(R.string.compartir)) }
+                if (medio) {
+                    IconButton(onClick = { dialogo = Dialogo.Exportar }) { Icon(Icons.Rounded.FileDownload, stringResource(R.string.exportar)) }
+                    IconButton(onClick = { buscando = !buscando }) { Icon(Icons.Rounded.Search, stringResource(R.string.texto_buscar)) }
+                    IconToggleButton(checked = editando, onCheckedChange = { editandoElegido = it }) {
+                        Icon(Icons.Rounded.Edit, stringResource(R.string.texto_editar), tint = if (editando) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OutlinedButton(onClick = {
-                        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, completo)
-                        contexto.startActivity(Intent.createChooser(i, null))
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.Share, contentDescription = null)
-                        Text(stringResource(R.string.compartir), Modifier.padding(start = 8.dp))
-                    }
-                    if (conHablantes) {
-                        FilterChip(selected = verHablantes, onClick = { verHablantes = !verHablantes },
-                            label = { Text(stringResource(R.string.texto_ver_hablantes)) },
-                            leadingIcon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
-                            modifier = Modifier.heightIn(min = 48.dp))
-                    }
+                    IconButton(onClick = vm::deshacer, enabled = puedeDeshacer) { Icon(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.deshacer)) }
+                    IconButton(onClick = vm::rehacer, enabled = puedeRehacer) { Icon(Icons.AutoMirrored.Rounded.Redo, stringResource(R.string.rehacer)) }
+                }
+            }
+            if (conHablantes) {
+                IconToggleButton(checked = verHablantes, onCheckedChange = { verHablantes = it }) {
+                    Icon(Icons.Rounded.Groups, stringResource(R.string.texto_ver_hablantes), tint = if (verHablantes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.mas_opciones)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    @Composable
+                    fun casilla(texto: Int, valor: Boolean, cambiar: (Boolean) -> Unit) = DropdownMenuItem(
+                        text = { Text(stringResource(texto)) }, onClick = { cambiar(!valor); menu = false },
+                        trailingIcon = { Checkbox(checked = valor, onCheckedChange = null) },
+                    )
+                    @Composable
+                    fun opcion(texto: Int, accion: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(texto)) }, onClick = { menu = false; accion() })
+                    if (medio) casilla(R.string.texto_tiempos_ver, verTiempos) { verTiemposElegido = it }
+                    casilla(R.string.texto_seguir, seguir) { seguir = it }
+                    if (avanzado) casilla(R.string.texto_confianza, verConfianza) { verConfianza = it }
+                    if (medio) opcion(R.string.texto_marcadores) { dialogo = Dialogo.Marcadores }
+                    if (avanzado) opcion(R.string.texto_versiones) { dialogo = Dialogo.Versiones }
+                    if (avanzado) opcion(R.string.texto_estadisticas) { dialogo = Dialogo.Estadisticas }
+                    HorizontalDivider()
+                    opcion(R.string.texto_letra_mayor) { escala = (escala + 0.15f).coerceAtMost(1.9f) }
+                    opcion(R.string.texto_letra_menor) { escala = (escala - 0.15f).coerceAtLeast(0.7f) }
+                    opcion(R.string.texto_modo_lectura) { lectura = true; buscando = false; editandoElegido = false }
+                    if (com.vozclara.app.BuildConfig.DEBUG) opcion(R.string.lab_exportar_todos) { vm.exportarPrueba() }
                 }
             }
         }
-        if (t.parrafos.isEmpty()) item { Text(stringResource(R.string.texto_vacio_resultado), style = MaterialTheme.typography.bodyLarge) }
-        if (mostrarTurnos) items(t.bloques) { b -> TurnoDeHablante(b) { b.hablante?.takeIf { h -> !h.varios }?.let { editando = it } } }
-        else items(t.parrafos) { p -> SelectionContainer { Text(p, style = MaterialTheme.typography.bodyLarge) } }
+        if (buscando && medio) {
+            BarraBusqueda(
+                consulta = consulta, alCambiar = { consulta = it; coincidenciaActual = 0 },
+                reemplazo = reemplazo, alCambiarReemplazo = { reemplazo = it },
+                mayusculas = mayusculas, alCambiarMayusculas = { mayusculas = it; coincidenciaActual = 0 },
+                total = coincidencias.size, actual = if (coincidencias.isEmpty()) 0 else coincidenciaActual.coerceIn(0, coincidencias.size - 1) + 1,
+                alAnterior = { if (coincidencias.isNotEmpty()) coincidenciaActual = (coincidenciaActual - 1 + coincidencias.size) % coincidencias.size },
+                alSiguiente = { if (coincidencias.isNotEmpty()) coincidenciaActual = (coincidenciaActual + 1) % coincidencias.size },
+                alReemplazar = { actualBusqueda?.let { vm.reemplazar(consulta, reemplazo, mayusculas, it) } },
+                alReemplazarTodas = { vm.reemplazar(consulta, reemplazo, mayusculas) },
+                alCerrar = { buscando = false },
+            )
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+            OutlinedButton(onClick = { lectura = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = null)
+                Text(stringResource(R.string.texto_salir_lectura), Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+
+    val porSegmento = remember(coincidencias) { coincidencias.groupBy { it.segmentoId } }
+    val marcadoresPorBloque = remember(e.marcadores, bloques) { repartirMarcadores(e.marcadores, bloques) }
+    val estilo = MaterialTheme.typography.bodyLarge.let { it.copy(fontSize = it.fontSize * escala, lineHeight = it.lineHeight * escala * if (lectura) 1.15f else 1f) }
+    val colores = ColoresTexto(
+        actual = MaterialTheme.colorScheme.primaryContainer, coincidencia = MaterialTheme.colorScheme.tertiaryContainer,
+        coincidenciaActual = MaterialTheme.colorScheme.tertiary, sobreCoincidenciaActual = MaterialTheme.colorScheme.onTertiary,
+        dudosa = MaterialTheme.colorScheme.error,
+    )
+
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = lista, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            if (!lectura) {
+                Text(
+                    stringResource(R.string.texto_origen, vm.nombreModelo(e.transcripcion), Formato.fecha(e.transcripcion.creadaEn)).let { origen ->
+                        if (e.transcripcion.tipo == Transcripcion.TIPO_VIVO) stringResource(R.string.texto_origen_con_tipo, origen, stringResource(R.string.transcripcion_tipo_vivo)) else origen
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (editando) Text(stringResource(R.string.texto_editando_ayuda), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (bloques.isEmpty()) item { Text(stringResource(R.string.texto_vacio_resultado), style = MaterialTheme.typography.bodyLarge) }
+        itemsIndexed(bloques, key = { _, b -> b.segmentos.first().id }) { i, b ->
+            val alTocar = { s: Segmento -> if (editando) dialogo = Dialogo.EditarSegmento(s) else vm.reproducirDesde(s.inicioMs) }
+            val alMantener = { s: Segmento -> dialogo = Dialogo.MenuSegmento(s) }
+            BloqueTexto(
+                b = b, turno = mostrarTurnos, verTiempos = verTiempos, estilo = estilo, colores = colores,
+                actualId = segActual?.id, coincidencias = porSegmento, coincidenciaActual = actualBusqueda,
+                verConfianza = verConfianza && avanzado, marcadores = marcadoresPorBloque[i].orEmpty(),
+                alTocar = alTocar, alMantener = alMantener,
+                alTocarNombre = { b.hablante?.takeIf { h -> !h.varios }?.let { dialogo = Dialogo.EditarHablante(it) } },
+                alTocarMarcador = { m -> if (medio) dialogo = Dialogo.Nota(m.tiempoMs, m) else vm.reproducirDesde(m.tiempoMs) },
+            )
+        }
+    }
+
+    // ── Diálogos ──
+    when (val d = dialogo) {
+        null -> Unit
+        is Dialogo.EditarSegmento -> DialogoEditarSegmento(d.s, alGuardar = { vm.editarSegmento(d.s.id, it); dialogo = null }, alCerrar = { dialogo = null })
+        is Dialogo.MenuSegmento -> DialogoMenuSegmento(
+            s = d.s, medio = medio, avanzado = avanzado && conHablantes,
+            alReproducir = { vm.reproducirDesde(d.s.inicioMs); dialogo = null },
+            alEditar = { dialogo = Dialogo.EditarSegmento(d.s) },
+            alCopiar = { copiar(d.s.texto); dialogo = null },
+            alMarcar = { dialogo = Dialogo.Nota(d.s.inicioMs) },
+            alReasignar = { dialogo = Dialogo.ElegirHablante(d.s, dividir = false) },
+            alDividir = { dialogo = Dialogo.ElegirHablante(d.s, dividir = true) },
+            alCerrar = { dialogo = null },
+        )
+        is Dialogo.ElegirHablante -> DialogoElegirHablante(
+            hablantes = doc.hablantes.filter { !it.varios }, actual = d.s.hablanteId, dividir = d.dividir,
+            alElegir = { id -> if (d.dividir) vm.dividirTurno(d.s.id, id) else vm.reasignar(d.s.id, id); dialogo = null },
+            alCerrar = { dialogo = null },
+        )
+        is Dialogo.EditarHablante -> DialogoHablante(
+            h = d.h, otros = doc.hablantes.filter { it.id != d.h.id && !it.varios }, avanzado = avanzado, puedeRegistrar = vm.puedeRegistrar(),
+            alRenombrar = { vm.renombrar(d.h, it); dialogo = null },
+            alGuardarVoz = { vm.guardarVoz(e.transcripcion, d.h, it); dialogo = null },
+            alColor = { vm.cambiarColor(d.h, it) },
+            alUnir = { destino -> vm.unir(d.h, destino); dialogo = null },
+            alCerrar = { dialogo = null },
+        )
+        is Dialogo.Nota -> DialogoNota(
+            tiempoMs = d.tiempoMs, marcador = d.marcador,
+            alGuardar = { nota -> if (d.marcador != null) vm.editarMarcador(d.marcador, nota) else vm.añadirMarcador(d.tiempoMs, nota); dialogo = null },
+            alBorrar = { d.marcador?.let(vm::borrarMarcador); dialogo = null },
+            alReproducir = { vm.reproducirDesde(d.tiempoMs); dialogo = null },
+            alCerrar = { dialogo = null },
+        )
+        Dialogo.Marcadores -> DialogoMarcadores(
+            marcadores = e.marcadores,
+            alAñadir = { dialogo = Dialogo.Nota(posicion ?: 0L) },
+            alAbrir = { m -> dialogo = Dialogo.Nota(m.tiempoMs, m) },
+            alCerrar = { dialogo = null },
+        )
+        Dialogo.Versiones -> DialogoVersiones(
+            versiones = e.versiones, activa = e.transcripcion.id, nombre = vm::nombreModelo,
+            alUsar = { vm.usarVersion(it); dialogo = null },
+            alComparar = { vm.comparar(it); dialogo = null },
+            alBorrar = { vm.borrarVersion(it) },
+            alCerrar = { dialogo = null },
+        )
+        Dialogo.Estadisticas -> DialogoEstadisticas(Estadisticas.de(doc, e.audio.duracionMs)) { dialogo = null }
+        Dialogo.Exportar -> DialogoExportar(
+            avanzado = avanzado, conHablantesInicial = mostrarTurnos, conTiemposInicial = verTiempos, hayHablantes = conHablantes,
+            alCompartir = { f, o -> compartirArchivo(f, o); dialogo = null },
+            alGuardar = { f, o ->
+                pendienteTexto = "${f.name}|${if (o.conHablantes) 1 else 0}|${if (o.conTiempos) 1 else 0}"
+                guardarComo.launch(vm.nombreArchivo(f)); dialogo = null
+            },
+            alCerrar = { dialogo = null },
+        )
+    }
+    vm.comparacion.collectAsStateWithLifecycle().value?.let { (otra, trozos) ->
+        DialogoComparacion(nombre = vm.nombreModelo(otra), fecha = Formato.fecha(otra.creadaEn), trozos = trozos, alCerrar = vm::cerrarComparacion)
     }
 }
 
-/** Turno con el nombre (en su color, tocable para renombrar o guardar la voz) y una marca lateral del mismo color. */
+/** Segmento que suena en [posicionMs] (o el último que empezó antes, si cae en una pausa). */
+internal fun segmentoEn(segmentos: List<Segmento>, posicionMs: Long): Segmento? {
+    var lo = 0; var hi = segmentos.size - 1; var res = -1
+    while (lo <= hi) {
+        val m = (lo + hi) / 2
+        if (segmentos[m].inicioMs <= posicionMs) { res = m; lo = m + 1 } else hi = m - 1
+    }
+    return segmentos.getOrNull(res)
+}
+
+/** Reparte los marcadores en el bloque donde caen (los anteriores al primero, en el primero). */
+internal fun repartirMarcadores(marcadores: List<Marcador>, bloques: List<Bloque>): Map<Int, List<Marcador>> {
+    if (bloques.isEmpty()) return emptyMap()
+    return marcadores.groupBy { m -> bloques.indexOfLast { it.inicioMs <= m.tiempoMs }.coerceAtLeast(0) }
+}
+
+private data class ColoresTexto(val actual: Color, val coincidencia: Color, val coincidenciaActual: Color, val sobreCoincidenciaActual: Color, val dudosa: Color)
+
+/** Párrafo o turno: el texto de sus segmentos (tocar = reproducir o editar; mantener = opciones del segmento). */
 @Composable
-private fun TurnoDeHablante(b: Bloque, alTocarNombre: () -> Unit) {
+private fun BloqueTexto(
+    b: Bloque,
+    turno: Boolean,
+    verTiempos: Boolean,
+    estilo: androidx.compose.ui.text.TextStyle,
+    colores: ColoresTexto,
+    actualId: Long?,
+    coincidencias: Map<Long, List<Coincidencia>>,
+    coincidenciaActual: Coincidencia?,
+    verConfianza: Boolean,
+    marcadores: List<Marcador>,
+    alTocar: (Segmento) -> Unit,
+    alMantener: (Segmento) -> Unit,
+    alTocarNombre: () -> Unit,
+    alTocarMarcador: (Marcador) -> Unit,
+) {
+    val (texto, rangos) = remember(b, actualId, coincidencias, coincidenciaActual, verConfianza, colores) {
+        construir(b, actualId, coincidencias, coincidenciaActual, verConfianza, colores)
+    }
+    var disposicion by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // El gesto se crea una vez por bloque: las acciones actuales (p. ej. con «Editar» activado) se leen de aquí.
+    val tocar by rememberUpdatedState(alTocar)
+    val mantener by rememberUpdatedState(alMantener)
+    fun segmentoTocado(offset: androidx.compose.ui.geometry.Offset): Segmento? {
+        val l = disposicion ?: return null
+        val i = l.getOffsetForPosition(offset)
+        return rangos.firstOrNull { i in it.first }?.second ?: rangos.lastOrNull { it.first.first <= i }?.second
+    }
+    val etiquetaReproducir = stringResource(R.string.texto_reproducir_desde_aqui)
+    val etiquetaOpciones = stringResource(R.string.texto_opciones_frase)
+    val plantillaTocar = stringResource(R.string.texto_accion_frase)
+    val plantillaOpciones = stringResource(R.string.texto_opciones_de_frase)
+    val cuerpo = @Composable {
+        Text(
+            texto, style = estilo,
+            onTextLayout = { disposicion = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(rangos) {
+                    detectTapGestures(
+                        onTap = { o -> segmentoTocado(o)?.let(tocar) },
+                        onLongPress = { o -> segmentoTocado(o)?.let(mantener) },
+                    )
+                }
+                .semantics {
+                    onClick(label = etiquetaReproducir) { b.segmentos.firstOrNull()?.let(tocar); true }
+                    onLongClick(label = etiquetaOpciones) { b.segmentos.firstOrNull()?.let(mantener); true }
+                    // Con TalkBack, cada frase del bloque tiene su acción (reproducir o editar, y sus opciones).
+                    if (b.segmentos.size > 1) customActions = b.segmentos.flatMap { sg ->
+                        val inicio = sg.texto.take(40)
+                        listOf(
+                            CustomAccessibilityAction(String.format(plantillaTocar, inicio)) { tocar(sg); true },
+                            CustomAccessibilityAction(String.format(plantillaOpciones, inicio)) { mantener(sg); true },
+                        )
+                    }
+                },
+        )
+        marcadores.forEach { m ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { alTocarMarcador(m) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Bookmark, contentDescription = stringResource(R.string.texto_marcador), tint = MaterialTheme.colorScheme.secondary)
+                Text(Formato.duracion(m.tiempoMs) + if (m.nota.isNotBlank()) " · ${m.nota}" else "",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+    if (!turno) {
+        Column {
+            if (verTiempos) Text(Formato.duracion(b.inicioMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            cuerpo()
+        }
+        return
+    }
     val color = b.hablante?.let { Color(it.colorArgb) } ?: MaterialTheme.colorScheme.outline
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             val nombre = b.hablante?.nombre ?: stringResource(R.string.hablante_desconocido)
-            val accion = stringResource(R.string.hablante_editar)
             Row(
-                Modifier.heightIn(min = 48.dp).clickable(enabled = b.hablante?.varios == false, onClickLabel = accion, onClick = alTocarNombre),
+                Modifier.heightIn(min = 48.dp).clickable(enabled = b.hablante?.varios == false, onClickLabel = stringResource(R.string.hablante_editar), onClick = alTocarNombre),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // El color del hablante va en la barra y en el punto; el nombre, en el color de texto (contraste AA).
                 Box(Modifier.size(10.dp).background(color, CircleShape))
-                Text(nombre, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp))
-                Text(Formato.duracion(b.inicioMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(nombre, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
+                if (verTiempos) Text(Formato.duracion(b.inicioMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            SelectionContainer { Text(b.texto, style = MaterialTheme.typography.bodyLarge) }
+            cuerpo()
         }
     }
 }
 
-/** Renombrar un hablante o guardar su voz como voz conocida (para reconocerla en otros audios). */
-@Composable
-private fun DialogoHablante(h: Hablante, puedeRegistrar: Boolean, alRenombrar: (String) -> Unit, alGuardarVoz: (String) -> Unit, alCerrar: () -> Unit) {
-    var nombre by rememberSaveable(h.id) { mutableStateOf(h.nombre) }
-    AlertDialog(
-        onDismissRequest = alCerrar,
-        title = { Text(stringResource(R.string.hablante_dialogo_titulo)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = nombre, onValueChange = { nombre = it.take(60) }, singleLine = true,
-                    label = { Text(stringResource(R.string.hablante_nombre)) },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth())
-                if (h.vozConocidaId == null) {
-                    Text(stringResource(if (puedeRegistrar) R.string.hablante_guardar_voz_desc else R.string.hablante_guardar_voz_sin_huella),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (puedeRegistrar && h.vozConocidaId == null) {
-                    OutlinedButton(onClick = { alGuardarVoz(nombre) }, enabled = nombre.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.hablante_guardar_voz))
-                    }
-                }
+/** Texto del bloque con la frase actual, las coincidencias y las palabras dudosas resaltadas; y el rango de cada segmento. */
+private fun construir(
+    b: Bloque, actualId: Long?, coincidencias: Map<Long, List<Coincidencia>>, coincidenciaActual: Coincidencia?,
+    verConfianza: Boolean, c: ColoresTexto,
+): Pair<AnnotatedString, List<Pair<IntRange, Segmento>>> {
+    val rangos = ArrayList<Pair<IntRange, Segmento>>()
+    val texto = buildAnnotatedString {
+        b.segmentos.forEachIndexed { i, s ->
+            if (i > 0) append(' ')
+            val ini = length
+            // Se conserva el texto tal cual (sin recortar) para que los índices de la búsqueda coincidan.
+            append(s.texto)
+            val fin = length
+            rangos += (ini until fin) to s
+            if (s.id == actualId) addStyle(SpanStyle(background = c.actual), ini, fin)
+            if (verConfianza) Edicion.bajaConfianza(s).forEach { r ->
+                addStyle(SpanStyle(color = c.dudosa, textDecoration = TextDecoration.Underline), ini + r.first, ini + r.last + 1)
             }
-        },
-        confirmButton = { TextButton(onClick = { alRenombrar(nombre) }, enabled = nombre.isNotBlank()) { Text(stringResource(R.string.renombrar)) } },
-        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
-    )
+            coincidencias[s.id]?.forEach { m ->
+                val esActual = m == coincidenciaActual
+                addStyle(
+                    if (esActual) SpanStyle(background = c.coincidenciaActual, color = c.sobreCoincidenciaActual, fontWeight = FontWeight.Bold)
+                    else SpanStyle(background = c.coincidencia),
+                    ini + m.inicio, ini + m.fin,
+                )
+            }
+        }
+    }
+    return texto to rangos
 }

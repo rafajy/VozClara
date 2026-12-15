@@ -43,4 +43,16 @@ interface MarcadorDao {
 
     @Query("SELECT * FROM marcador WHERE audioId = :audioId ORDER BY tiempoMs")
     fun observar(audioId: Long): Flow<List<Marcador>>
+
+    @Insert
+    suspend fun insertar(m: Marcador): Long
+
+    @androidx.room.Update
+    suspend fun actualizar(m: Marcador)
+
+    @androidx.room.Delete
+    suspend fun borrar(m: Marcador)
+
+    @Query("SELECT * FROM marcador WHERE audioId = :audioId ORDER BY tiempoMs")
+    suspend fun de(audioId: Long): List<Marcador>
 }
