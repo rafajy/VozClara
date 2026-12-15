@@ -1,0 +1,309 @@
+{
+  "_nota": "Catálogo inicial de proveedores de nube (diciembre de 2026). Claude Code DEBE verificar endpoints, IDs de modelo, condiciones y límites en la documentación oficial antes de implementar cada uno y copiarlo, corregido, a app/src/main/assets/proveedores.json. Los límites son orientativos y el usuario puede editarlos en Ajustes.",
+  "tipos": {
+    "gratis": "Cupo gratuito que se renueva, sin tarjeta",
+    "credito": "Crédito de regalo sin tarjeta; al agotarse se pausa",
+    "pago": "Pago por uso"
+  },
+  "prioridad_automatica": [
+    "local",
+    "gratis",
+    "credito",
+    "pago"
+  ],
+  "transcripcion": [
+    {
+      "id": "groq",
+      "nombre": "Groq",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": false,
+      "hablantes": false,
+      "vivo": false,
+      "docs": "https://console.groq.com/docs",
+      "consola_clave": "https://console.groq.com/keys",
+      "endpoint": "https://api.groq.com/openai/v1/audio/transcriptions",
+      "modelos": [
+        "whisper-large-v3-turbo",
+        "whisper-large-v3"
+      ],
+      "limites": {
+        "peticiones_min": 20,
+        "peticiones_dia": 2000,
+        "audio_s_hora": 7200,
+        "audio_s_dia": 28800
+      },
+      "aviso": "Posible recorte del plan Free desde el 14-12-2026 (10/min, 100/día por modelo): verificar."
+    },
+    {
+      "id": "gemini",
+      "nombre": "Google Gemini (AI Studio)",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": true,
+      "hablantes": "aproximado",
+      "vivo": false,
+      "docs": "https://ai.google.dev/gemini-api/docs",
+      "consola_clave": "https://aistudio.google.com/apikey",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta",
+      "modelos": [
+        "<modelo Flash gratuito actual>"
+      ],
+      "limites": {
+        "ver": "AI Studio > Rate limit"
+      },
+      "aviso": "En el plan gratuito el contenido se usa para mejorar los productos de Google."
+    },
+    {
+      "id": "mistral",
+      "nombre": "Mistral (Voxtral)",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": true,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://docs.mistral.ai/capabilities/audio",
+      "consola_clave": "https://console.mistral.ai/api-keys",
+      "endpoint": "https://api.mistral.ai/v1/audio/transcriptions",
+      "modelos": [
+        "<Voxtral Transcribe actual>"
+      ],
+      "limites": {
+        "ver": "admin.mistral.ai > Limits (uso mensual incluido)"
+      },
+      "aviso": "Requiere verificar teléfono; en el plan Experiment las peticiones pueden usarse para entrenar."
+    },
+    {
+      "id": "cloudflare",
+      "nombre": "Cloudflare Workers AI",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": false,
+      "hablantes": false,
+      "vivo": false,
+      "docs": "https://developers.cloudflare.com/workers-ai/",
+      "consola_clave": "https://dash.cloudflare.com/profile/api-tokens",
+      "endpoint": "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/openai/whisper",
+      "modelos": [
+        "@cf/openai/whisper"
+      ],
+      "limites": {
+        "neuronas_dia": 10000,
+        "neuronas_por_min_audio": 41.14
+      },
+      "aviso": "Necesita ID de cuenta y token de API."
+    },
+    {
+      "id": "elevenlabs",
+      "nombre": "ElevenLabs Scribe",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://elevenlabs.io/docs/capabilities/speech-to-text",
+      "consola_clave": "https://elevenlabs.io/app/settings/api-keys",
+      "endpoint": "https://api.elevenlabs.io/v1/speech-to-text",
+      "modelos": [
+        "<Scribe actual>"
+      ],
+      "limites": {
+        "ver": "créditos mensuales del plan Free"
+      },
+      "aviso": "Plan Free: requiere atribución y no permite uso comercial."
+    },
+    {
+      "id": "deepgram",
+      "nombre": "Deepgram",
+      "tipo": "credito",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://developers.deepgram.com",
+      "consola_clave": "https://console.deepgram.com",
+      "endpoint": "https://api.deepgram.com/v1/listen",
+      "modelos": [
+        "nova-3"
+      ],
+      "limites": {
+        "credito_usd": 200,
+        "caduca": false
+      }
+    },
+    {
+      "id": "assemblyai",
+      "nombre": "AssemblyAI",
+      "tipo": "credito",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://www.assemblyai.com/docs",
+      "consola_clave": "https://www.assemblyai.com/dashboard",
+      "endpoint": "https://api.assemblyai.com/v2/transcript",
+      "modelos": [
+        "<modelo actual con español>"
+      ],
+      "limites": {
+        "credito_usd": 50,
+        "caduca": false
+      }
+    },
+    {
+      "id": "speechmatics",
+      "nombre": "Speechmatics",
+      "tipo": "credito",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://docs.speechmatics.com",
+      "consola_clave": "https://portal.speechmatics.com",
+      "endpoint": "https://asr.api.speechmatics.com/v2/jobs",
+      "modelos": [
+        "<modelo actual>"
+      ],
+      "limites": {
+        "credito_usd": 100
+      }
+    },
+    {
+      "id": "gladia",
+      "nombre": "Gladia",
+      "tipo": "credito",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "hablantes": true,
+      "vivo": true,
+      "docs": "https://docs.gladia.io",
+      "consola_clave": "https://app.gladia.io",
+      "endpoint": "https://api.gladia.io/v2/pre-recorded",
+      "modelos": [
+        "<modelo actual>"
+      ],
+      "limites": {
+        "credito_eur": 50,
+        "validez": "1 año"
+      }
+    },
+    {
+      "id": "openai",
+      "nombre": "OpenAI",
+      "tipo": "pago",
+      "tarjeta": true,
+      "hablantes": "según modelo",
+      "vivo": false,
+      "docs": "https://platform.openai.com/docs",
+      "consola_clave": "https://platform.openai.com/api-keys",
+      "endpoint": "https://api.openai.com/v1/audio/transcriptions",
+      "modelos": [
+        "<modelo de transcripción actual>"
+      ]
+    }
+  ],
+  "resumen_chat": [
+    {
+      "id": "gemini",
+      "nombre": "Google Gemini",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": true,
+      "modelos": [
+        "<Flash gratuito actual>",
+        "<Flash-Lite gratuito actual>"
+      ],
+      "limites": {
+        "ver": "AI Studio"
+      }
+    },
+    {
+      "id": "groq",
+      "nombre": "Groq",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": false,
+      "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+      "modelos": [
+        "openai/gpt-oss-120b"
+      ],
+      "limites": {
+        "peticiones_min": 30,
+        "peticiones_dia": 1000,
+        "tokens_dia": 200000
+      }
+    },
+    {
+      "id": "mistral",
+      "nombre": "Mistral",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": true,
+      "endpoint": "https://api.mistral.ai/v1/chat/completions",
+      "modelos": [
+        "mistral-small-latest"
+      ],
+      "limites": {
+        "ver": "Limits"
+      }
+    },
+    {
+      "id": "openrouter",
+      "nombre": "OpenRouter",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": null,
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "docs": "https://openrouter.ai/docs",
+      "consola_clave": "https://openrouter.ai/keys",
+      "modelos": [
+        "<modelo :free que escriba bien en español>"
+      ],
+      "limites": {
+        "peticiones_min": 20,
+        "peticiones_dia": 50
+      }
+    },
+    {
+      "id": "cloudflare",
+      "nombre": "Cloudflare Workers AI",
+      "tipo": "gratis",
+      "tarjeta": false,
+      "entrena_con_datos": false,
+      "modelos": [
+        "<LLM actual>"
+      ],
+      "limites": {
+        "neuronas_dia": 10000
+      }
+    },
+    {
+      "id": "anthropic",
+      "nombre": "Anthropic (Claude)",
+      "tipo": "pago",
+      "tarjeta": true,
+      "endpoint": "https://api.anthropic.com/v1/messages",
+      "docs": "https://docs.claude.com",
+      "consola_clave": "https://console.anthropic.com",
+      "modelos": [
+        "<Sonnet actual>",
+        "<Haiku actual>"
+      ],
+      "aviso": "La suscripción de claude.ai no incluye la API."
+    },
+    {
+      "id": "openai",
+      "nombre": "OpenAI",
+      "tipo": "pago",
+      "tarjeta": true,
+      "endpoint": "https://api.openai.com/v1/chat/completions",
+      "modelos": [
+        "<GPT actual>"
+      ]
+    }
+  ],
+  "descartados": {
+    "cerebras": "Plan gratuito terminado en 2026; el crédito de prueba exige medio de pago.",
+    "github_models": "Condiciones del uso gratuito poco claras a finales de 2026; verificar antes de añadir."
+  }
+}

@@ -1,0 +1,129 @@
+# fase	paso	nombre	minutos	tipo
+01	0	Esqueleto, tema y navegación	0	titulo
+01	1	Planificación de la fase	10	dev
+01	2	Implementación	60	dev
+01	3	Verificación interna (compilar, tests, lint)	20	dev
+01	4	Compilación del APK	15	dev
+01	5	Instalación y prueba de humo	4	movil
+01	6	Pruebas funcionales en el móvil	6	movil
+01	7	Revisión del verificador e informe	10	revision
+02	0	Grabar e importar	0	titulo
+02	1	Planificación de la fase	10	dev
+02	2	Implementación	75	dev
+02	3	Verificación interna (compilar, tests, lint)	20	dev
+02	4	Compilación del APK	5	dev
+02	5	Instalación y prueba de humo	3	movil
+02	6	Pruebas funcionales en el móvil	8	movil
+02	7	Revisión del verificador e informe	10	revision
+03	0	Reproductor global y mini-reproductor	0	titulo
+03	1	Planificación de la fase	10	dev
+03	2	Implementación	45	dev
+03	3	Verificación interna (compilar, tests, lint)	15	dev
+03	4	Compilación del APK	5	dev
+03	5	Instalación y prueba de humo	3	movil
+03	6	Pruebas funcionales en el móvil	5	movil
+03	7	Revisión del verificador e informe	10	revision
+04	0	Gestión de audios completa	0	titulo
+04	1	Planificación de la fase	10	dev
+04	2	Implementación	70	dev
+04	3	Verificación interna (compilar, tests, lint)	25	dev
+04	4	Compilación del APK	5	dev
+04	5	Instalación y prueba de humo	3	movil
+04	6	Pruebas funcionales en el móvil	5	movil
+04	7	Revisión del verificador e informe	10	revision
+05	0	Motor nativo y transcripción local	0	titulo
+05	1	Planificación de la fase	15	dev
+05	2	Implementación	120	dev
+05	3	Verificación interna (compilar, tests, lint)	30	dev
+05	4	Compilación del APK	15	dev
+05	5	Instalación y prueba de humo	3	movil
+05	6	Pruebas funcionales en el móvil	9	movil
+05	7	Revisión del verificador e informe	10	revision
+06	0	Transcripción en la nube	0	titulo
+06	1	Planificación de la fase	15	dev
+06	2	Implementación	130	dev
+06	3	Verificación interna (compilar, tests, lint)	30	dev
+06	4	Compilación del APK	5	dev
+06	5	Instalación y prueba de humo	3	movil
+06	6	Pruebas funcionales en el móvil	3	movil
+06	7	Revisión del verificador e informe	10	revision
+07	0	Transcripción en vivo	0	titulo
+07	1	Planificación de la fase	15	dev
+07	2	Implementación	100	dev
+07	3	Verificación interna (compilar, tests, lint)	25	dev
+07	4	Compilación del APK	5	dev
+07	5	Instalación y prueba de humo	3	movil
+07	6	Pruebas funcionales en el móvil	5	movil
+07	7	Revisión del verificador e informe	10	revision
+08	0	Reconocimiento de hablantes	0	titulo
+08	1	Planificación de la fase	15	dev
+08	2	Implementación	120	dev
+08	3	Verificación interna (compilar, tests, lint)	30	dev
+08	4	Compilación del APK	10	dev
+08	5	Instalación y prueba de humo	3	movil
+08	6	Pruebas funcionales en el móvil	9	movil
+08	7	Revisión del verificador e informe	10	revision
+09	0	Pantalla Texto completa y exportación	0	titulo
+09	1	Planificación de la fase	15	dev
+09	2	Implementación	120	dev
+09	3	Verificación interna (compilar, tests, lint)	30	dev
+09	4	Compilación del APK	5	dev
+09	5	Instalación y prueba de humo	3	movil
+09	6	Pruebas funcionales en el móvil	7	movil
+09	7	Revisión del verificador e informe	10	revision
+10	0	Editor de onda y tratamiento I (DSP clásico)	0	titulo
+10	1	Planificación de la fase	15	dev
+10	2	Implementación	190	dev
+10	3	Verificación interna (compilar, tests, lint)	40	dev
+10	4	Compilación del APK	10	dev
+10	5	Instalación y prueba de humo	3	movil
+10	6	Pruebas funcionales en el móvil	10	movil
+10	7	Revisión del verificador e informe	10	revision
+11	0	Tratamiento de audio II (IA, perfiles, pre-escucha, registro)	0	titulo
+11	1	Planificación de la fase	15	dev
+11	2	Implementación	135	dev
+11	3	Verificación interna (compilar, tests, lint)	30	dev
+11	4	Compilación del APK	5	dev
+11	5	Instalación y prueba de humo	3	movil
+11	6	Pruebas funcionales en el móvil	9	movil
+11	7	Revisión del verificador e informe	10	revision
+12	0	Resúmenes	0	titulo
+12	1	Planificación de la fase	15	dev
+12	2	Implementación	135	dev
+12	3	Verificación interna (compilar, tests, lint)	30	dev
+12	4	Compilación del APK	10	dev
+12	5	Instalación y prueba de humo	4	movil
+12	6	Pruebas funcionales en el móvil	11	movil
+12	7	Revisión del verificador e informe	10	revision
+13	0	Chat con el audio y búsqueda global	0	titulo
+13	1	Planificación de la fase	10	dev
+13	2	Implementación	75	dev
+13	3	Verificación interna (compilar, tests, lint)	20	dev
+13	4	Compilación del APK	5	dev
+13	5	Instalación y prueba de humo	3	movil
+13	6	Pruebas funcionales en el móvil	7	movil
+13	7	Revisión del verificador e informe	10	revision
+14	0	Ajustes, privacidad y copia de seguridad	0	titulo
+14	1	Planificación de la fase	15	dev
+14	2	Implementación	120	dev
+14	3	Verificación interna (compilar, tests, lint)	30	dev
+14	4	Compilación del APK	5	dev
+14	5	Instalación y prueba de humo	3	movil
+14	6	Pruebas funcionales en el móvil	9	movil
+14	7	Revisión del verificador e informe	10	revision
+15	0	Pulido de experiencia	0	titulo
+15	1	Planificación de la fase	15	dev
+15	2	Implementación	120	dev
+15	3	Verificación interna (compilar, tests, lint)	30	dev
+15	4	Compilación del APK	5	dev
+15	5	Instalación y prueba de humo	3	movil
+15	6	Pruebas funcionales en el móvil	17	movil
+15	7	Revisión del verificador e informe	10	revision
+16	0	Versión final	0	titulo
+16	1	Planificación de la fase	10	dev
+16	2	Implementación	60	dev
+16	3	Verificación interna (compilar, tests, lint)	20	dev
+16	4	Compilación del APK	15	dev
+16	5	Instalación y prueba de humo	3	movil
+16	6	Pruebas funcionales en el móvil	7	movil
+16	7	Revisión del verificador e informe	10	revision

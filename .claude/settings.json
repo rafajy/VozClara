@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(su *)",
+      "Bash(git push *)",
+      "Bash(shutdown *)",
+      "Bash(reboot *)",
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.mozilla/**)",
+      "Read(~/.config/google-chrome/**)",
+      "Read(~/.config/chromium/**)",
+      "Read(~/Documentos/**)",
+      "Read(~/Documents/**)",
+      "Read(~/Imágenes/**)",
+      "Read(~/Pictures/**)"
+    ],
+    "blockWritesOutsideWorkingDirectories": true
+  },
+  "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "1800000",
+    "BASH_MAX_TIMEOUT_MS": "3600000"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"pre $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\"" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"post $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\"" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+build/
+.gradle/
+local.properties
+entregas/
+logs/
+pruebas/audios/
+*.keystore
+firma/
+.entorno
+docs/tiempos/actual.json
+docs/tiempos/latidos.log
