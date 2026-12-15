@@ -136,7 +136,8 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
                                               jint maxLongitud, jobject oyente) {
     auto *s = reinterpret_cast<Sesion *>(h);
     if (!s || !s->ctx) return -1;
-    s->cancelar = false;
+    // La bandera no se reinicia aquí: cada trabajo crea su propia sesión (cargar) y una cancelación
+    // que llegue antes de empezar la llamada no debe perderse.
 
     whisper_full_params p = whisper_full_default_params(haz > 1 ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
     p.n_threads = hilos;

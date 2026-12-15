@@ -84,6 +84,8 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel()) {
     val predeterminado = vm.predeterminadoDe(ajustes?.transcripcion?.modelo)
     var borrar by remember { mutableStateOf<ModeloWhisper?>(null) }
     val contexto = LocalContext.current
+    // Solo se recalcula cuando cambia algún estado (no en cada recomposición).
+    val ocupado = remember(estados) { vm.ocupado() }
     val modelos = vm.catalogo.filter { !it.soloAvanzado || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado }
 
     LazyColumn(Modifier.fillMaxWidth()) {
@@ -95,7 +97,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel()) {
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
             )
             Text(
-                stringResource(R.string.modelos_local_desc, Formato.tamano(contexto, vm.ocupado())),
+                stringResource(R.string.modelos_local_desc, Formato.tamano(contexto, ocupado)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

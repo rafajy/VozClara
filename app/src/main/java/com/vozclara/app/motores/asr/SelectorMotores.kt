@@ -17,7 +17,7 @@ sealed interface Eleccion {
 /**
  * Elige motor y modelo según el modo de uso y los ajustes (lógica pura, con tests).
  * - Simple: el modelo predeterminado si está descargado; si no, el mejor modelo descargado.
- * - Medio: el modelo de la calidad elegida. Avanzado: el modelo exacto si se eligió.
+ * - Medio: el modelo descargado de la calidad elegida (el predeterminado si es de esa calidad). Avanzado: el modelo exacto si se eligió.
  * Hasta la fase 06 «Automático» equivale a «Local».
  */
 object SelectorMotores {
@@ -29,7 +29,17 @@ object SelectorMotores {
                 instalado(predeterminado) -> predeterminado
                 else -> catalogo.whisper.filter { instalado(it.id) }.maxByOrNull { it.precision }?.id ?: predeterminado
             }
-            ModoUso.MEDIO -> CatalogoModelos.paraCalidad(catalogo, a.calidad)?.id ?: predeterminado
+            // Medio: el predeterminado de Ajustes si es de la calidad elegida y está descargado; si no, cualquier
+            // modelo descargado de esa calidad; si no hay ninguno, el recomendado para esa calidad (se pedirá descargarlo).
+            ModoUso.MEDIO -> {
+                val deCalidad = catalogo.whisper.filter { it.calidad == a.calidad }
+                val recomendado = CatalogoModelos.paraCalidad(catalogo, a.calidad)?.id
+                when {
+                    a.modelo != null && deCalidad.any { it.id == a.modelo } && instalado(a.modelo) -> a.modelo
+                    recomendado != null && instalado(recomendado) -> recomendado
+                    else -> deCalidad.firstOrNull { instalado(it.id) }?.id ?: recomendado ?: predeterminado
+                }
+            }
             ModoUso.AVANZADO -> a.modelo ?: CatalogoModelos.paraCalidad(catalogo, a.calidad)?.id ?: predeterminado
         }
         if (!instalado(modelo)) return Eleccion.FaltaModelo(modelo)

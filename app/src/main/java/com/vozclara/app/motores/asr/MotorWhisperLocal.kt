@@ -5,6 +5,8 @@ import com.vozclara.app.motores.modelos.GestorModelos
 import com.vozclara.nativo.OyenteWhisper
 import com.vozclara.nativo.Whisper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -36,8 +38,13 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
     ): ResultadoAsr = exclusivo.withLock {
         val archivo = modelos.archivo(opciones.modelo)
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
-        val ctx = withContext(Dispatchers.IO) { Whisper.cargar(archivo.path) }
+        // La carga no se interrumpe: si se cancela mientras tanto, se libera el contexto en cuanto existe.
+        val ctx = withContext(NonCancellable + Dispatchers.IO) { Whisper.cargar(archivo.path) }
         if (ctx == 0L) throw ErrorTranscripcion(MODELO_NO_CARGA)
+        if (!coroutineContext.isActive) {
+            withContext(NonCancellable + Dispatchers.IO) { Whisper.liberar(ctx) }
+            coroutineContext.ensureActive()
+        }
         try {
             val trozos = Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b -> masSilencioso(audio.wav16k, a, b) }
             val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
@@ -74,14 +81,20 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
             progreso(1f, null)
             ResultadoAsr(ID, opciones.modelo, segmentos)
         } finally {
-            withContext(Dispatchers.IO) { Whisper.liberar(ctx) }
+            // NonCancellable: si la corrutina ya está cancelada, withContext lanzaría sin liberar el modelo (0,5–2 GB).
+            withContext(NonCancellable + Dispatchers.IO) { Whisper.liberar(ctx) }
         }
     }
 
     /** Ejecuta la llamada nativa bloqueante; si la corrutina se cancela, pide a whisper que pare. */
     private suspend fun ejecutarCancelable(ctx: Long, llamada: () -> Int): Int = coroutineScope {
-        val vigilante = launch { try { awaitCancellation() } finally { Whisper.cancelar(ctx) } }
-        try { withContext(Dispatchers.Default) { llamada() } } finally { vigilante.cancelAndJoin() }
+        // Solo avisa a whisper si se cancela de verdad (no al terminar bien), y la bandera nativa no se reinicia:
+        // una cancelación que llegue justo antes de la llamada hace que esta pare al momento.
+        var terminado = false
+        val vigilante = launch { try { awaitCancellation() } finally { if (!terminado) Whisper.cancelar(ctx) } }
+        try {
+            withContext(Dispatchers.Default) { llamada() }.also { terminado = true }
+        } finally { vigilante.cancelAndJoin() }
     }
 
     private fun construirSegmento(

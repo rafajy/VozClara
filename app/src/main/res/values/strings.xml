@@ -406,6 +406,7 @@
     <string name="notif_transcripcion_lista">Transcripción lista</string>
     <string name="notif_transcripcion_error">No se pudo transcribir</string>
     <string name="etapa_en_cola">En cola, esperando su turno…</string>
+    <string name="etapa_cancelando">Cancelando…</string>
     <string name="etapa_preparando">Preparando el audio…</string>
     <string name="etapa_cargando">Cargando el modelo de voz…</string>
     <string name="etapa_transcribiendo">Transcribiendo…</string>
@@ -420,7 +421,7 @@
     <string name="trabajo_error_motor">El motor de transcripción falló</string>
     <string name="trabajo_error_formato">No se puede leer este formato de audio</string>
     <string name="trabajo_error_memoria">No hay memoria suficiente: prueba con la calidad «Rápido»</string>
-    <string name="trabajo_error_generico">Error inesperado (%1$s)</string>
+    <string name="trabajo_error_generico">Error inesperado. Vuelve a intentarlo; si se repite, prueba con otra calidad.</string>
     <string name="accion_transcribir">Transcribir</string>
     <string name="accion_transcribir_hablantes">Transcribir con hablantes</string>
     <string name="transcribir_otra_vez">Transcribir otra vez</string>
@@ -488,4 +489,18 @@
     <string name="modelo_error_red">Se perdió la conexión. Vuelve a intentarlo.</string>
     <string name="modelo_error_verificacion">El archivo descargado no es correcto. Vuelve a descargarlo.</string>
     <string name="modelo_error_guardar">No se pudo guardar el modelo (¿falta espacio?)</string>
+    <plurals name="cd_trabajos_activos">
+        <item quantity="one">Trabajos en segundo plano: %1$d activo</item>
+        <item quantity="many">Trabajos en segundo plano: %1$d activos</item>
+        <item quantity="other">Trabajos en segundo plano: %1$d activos</item>
+    </plurals>
+    <string name="trabajos_activos">En curso y en cola</string>
+    <string name="trabajos_recientes">Terminados</string>
+    <string name="trabajos_limpiar">Borrar terminados</string>
+    <string name="trabajo_tipo_transcribir">Transcribir</string>
+    <string name="trabajo_estado_hecho">Terminado</string>
+    <string name="trabajo_estado_error">Error: %1$s</string>
+    <string name="trabajo_estado_cancelado">Cancelado</string>
+    <string name="trabajo_titulo">%1$s · %2$s</string>
+    <string name="audio_borrado">(audio borrado)</string>
 </resources>

@@ -31,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -62,7 +65,9 @@ import com.vozclara.app.motores.asr.AjustesTranscripcion
 import com.vozclara.app.motores.asr.MotorElegido
 import com.vozclara.app.motores.modelos.CalidadAsr
 import com.vozclara.app.motores.modelos.EstadoModelo
+import com.vozclara.app.trabajos.ColaTrabajos
 import com.vozclara.app.trabajos.TranscripcionWorker
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -116,7 +121,7 @@ private fun ColumnScope.ContenidoTranscribir(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.transcribir_lista), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(R.string.transcribir_lista_detalle, activa!!.modelo, Formato.duracion(activa!!.duracionProcesoMs)),
+                        stringResource(R.string.transcribir_lista_detalle, vm.nombreModelo(activa!!.modelo), Formato.duracion(activa!!.duracionProcesoMs)),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FilledTonalButton(onClick = alVerTexto, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ver_texto)) }
@@ -156,10 +161,11 @@ private fun ColumnScope.ContenidoTranscribir(
             if (duracion > 2_000) {
                 FilaInterruptor(stringResource(R.string.opcion_fragmento), stringResource(R.string.opcion_fragmento_desc), fragmento) { fragmento = it }
                 if (fragmento) {
+                    val textoFragmento = stringResource(R.string.opcion_fragmento)
                     RangeSlider(
                         value = desde..hasta,
                         onValueChange = { desde = it.start; hasta = it.endInclusive },
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp).semantics { contentDescription = textoFragmento },
                     )
                     Text(
                         stringResource(R.string.fragmento_rango, Formato.duracion((desde * duracion).toLong()), Formato.duracion((hasta * duracion).toLong())),
@@ -195,6 +201,7 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, alCancelar: () -
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val etapa = when {
                 t.estado == Trabajo.EN_COLA -> stringResource(R.string.etapa_en_cola)
+                t.etapa == ColaTrabajos.ETAPA_CANCELANDO -> stringResource(R.string.etapa_cancelando)
                 t.etapa == TranscripcionWorker.ETAPA_PREPARANDO -> stringResource(R.string.etapa_preparando)
                 t.etapa == TranscripcionWorker.ETAPA_CARGANDO -> stringResource(R.string.etapa_cargando)
                 else -> stringResource(R.string.etapa_transcribiendo)
@@ -211,7 +218,9 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, alCancelar: () -
                 Text(stringResource(R.string.vista_previa), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(previa.takeLast(8).joinToString(" ") { it.texto }, style = MaterialTheme.typography.bodyLarge)
             }
-            OutlinedButton(onClick = alCancelar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancelar)) }
+            OutlinedButton(onClick = alCancelar, enabled = t.etapa != ColaTrabajos.ETAPA_CANCELANDO, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancelar))
+            }
         }
     }
 }
@@ -242,13 +251,19 @@ private fun OpcionesMedio(a: AjustesTranscripcion, cambiar: ((AjustesTranscripci
     Titulo(stringResource(R.string.opcion_calidad))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CalidadAsr.entries.forEach { c ->
-            FilterChip(selected = a.calidad == c, onClick = { cambiar { it.copy(calidad = c, modelo = null) } },
+            FilterChip(selected = a.calidad == c, onClick = { cambiar { it.copy(calidad = c) } },
                 label = { Text(stringResource(nombreCalidad(c))) }, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
+    // Estado local + guardado con retardo: escribir directamente en DataStore hacía saltar el cursor.
+    var vocabulario by rememberSaveable { mutableStateOf(a.vocabulario) }
+    LaunchedEffect(vocabulario) {
+        delay(400)
+        if (vocabulario != a.vocabulario) cambiar { it.copy(vocabulario = vocabulario) }
+    }
     OutlinedTextField(
-        value = a.vocabulario,
-        onValueChange = { v -> cambiar { it.copy(vocabulario = v.take(500)) } },
+        value = vocabulario,
+        onValueChange = { v -> vocabulario = v.take(500) },
         label = { Text(stringResource(R.string.opcion_vocabulario)) },
         supportingText = { Text(stringResource(R.string.opcion_vocabulario_desc)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -321,6 +336,7 @@ private fun Deslizador(titulo: String, valorTexto: String, valor: Float, rango: 
             Text(titulo, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(valorTexto, style = MaterialTheme.typography.bodyMedium)
         }
-        Slider(value = valor, onValueChange = alCambiar, valueRange = rango, steps = pasos)
+        Slider(value = valor, onValueChange = alCambiar, valueRange = rango, steps = pasos,
+            modifier = Modifier.semantics { contentDescription = titulo; stateDescription = valorTexto })
     }
 }

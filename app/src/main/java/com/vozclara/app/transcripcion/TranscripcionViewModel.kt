@@ -17,7 +17,9 @@ import com.vozclara.app.motores.modelos.GestorModelos
 import com.vozclara.app.motores.modelos.ModeloWhisper
 import com.vozclara.app.trabajos.ColaTrabajos
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,13 +80,20 @@ class TranscripcionViewModel @Inject constructor(
         viewModelScope.launch {
             val id = audioId.first() ?: return@launch
             val a = global.ajustes.first() ?: return@launch
-            when (val e = SelectorMotores.elegir(modo.value, a.transcripcion, modelos.catalogo, modelos::instalado, Cpu.nucleosGrandes())) {
+            // Lee /sys y comprueba archivos: fuera del hilo principal.
+            val e = withContext(Dispatchers.IO) {
+                SelectorMotores.elegir(modo.value, a.transcripcion, modelos.catalogo, modelos::instalado, Cpu.nucleosGrandes())
+            }
+            when (e) {
                 is Eleccion.Local -> { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs) }
                 is Eleccion.FaltaModelo -> _aviso.value = modelos.modelo(e.modeloId)?.let { AvisoTranscribir.FaltaModelo(it) }
                 Eleccion.NubeNoDisponible -> _aviso.value = AvisoTranscribir.NubeNoDisponible
             }
         }
     }
+
+    /** Nombre legible del modelo (el del catálogo) a partir de su id. */
+    fun nombreModelo(id: String): String = modelos.modelo(id)?.nombre ?: id
 
     fun descargar(m: ModeloWhisper) = modelos.descargar(m.id)
     fun estadoModelo(id: String): EstadoModelo = estadosModelos.value[id] ?: EstadoModelo.NoDescargado

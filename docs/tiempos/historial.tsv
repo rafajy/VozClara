@@ -47,3 +47,16 @@
 04	fase	5	Instalación y prueba de humo	movil	3	0.4
 04	fase	6	Pruebas funcionales en el móvil	movil	8	5.2
 04	fase	7	Revisión del verificador e informe	revision	10	6.0
+05	fase	1	Planificación de la fase	dev	15	0.6
+05	fase	2.1	whisper.cpp v1.9.6 en :nativo (CMake ARM, JNI, remuestreador sinc)	dev	10	2.9
+05	fase	2.2	Datos: Transcripcion/Segmento/Trabajo (BD v4), catálogo de modelos y gestor de descargas (reanudación, SHA-256)	dev	8	2.8
+05	fase	2.3	Ajustes › Modelos de voz (lista, descargar, borrar, predeterminado)	dev	6	1.0
+05	fase	2.4	MotorWhisperLocal + preparación PCM 16 kHz + quitar muletillas + tests	dev	7	2.2
+05	fase	2.5	Worker de transcripción (primer plano, progreso, cancelar, vista previa) y Trabajos	dev	8	1.9
+05	fase	2.6	Pantalla Transcribir por modos y Texto mínima; estados reales en Gestión	dev	7	2.7
+05	fase	2.7	Correcciones del verificador de la fase 04 ya hechas: documentos y Laboratorio (copiar modelo de prueba)	dev	2	1.7
+05	fase	3	Verificación interna (compilar, tests, lint)	dev	30	2.9
+05	fase	4	Compilación del APK	dev	15	3.0
+05	fase	5	Instalación y prueba de humo	movil	3	0.3
+05	fase	6	Pruebas funcionales en el móvil	movil	8	4.0
+05	fase	7	Revisión del verificador e informe	revision	10	0.3

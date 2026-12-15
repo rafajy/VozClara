@@ -3,6 +3,7 @@ package com.vozclara.app.trabajos
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import com.vozclara.app.MainActivity
 import com.vozclara.app.R
@@ -28,7 +29,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -48,14 +51,31 @@ class TranscripcionWorker @AssistedInject constructor(
     private val transcripciones: TranscripcionDao,
     private val trabajos: TrabajoDao,
     private val motor: MotorWhisperLocal,
+    private val cola: ColaTrabajos,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
     private val idNotificacion = 3000 + (id.hashCode() and 0x3ff)
+    /** Los avisos finales usan otro id: WorkManager borra la notificación de primer plano al terminar. */
+    private val idAviso = idNotificacion + 10_000
     private var nombreAudio = ""
     private var ultimaActualizacion = 0L
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // Primer plano desde el principio (sin el límite de 10 min de los trabajos normales) mientras espera su turno.
+        nombreAudio = audios.obtener(inputData.getLong(CLAVE_AUDIO, -1))?.nombre.orEmpty()
+        runCatching { setForeground(primerPlano(-1f, texto(R.string.etapa_en_cola))) }
+        try {
+            cola.turnoAsr.withLock { transcribir() }
+        } catch (e: CancellationException) {
+            // Cancelado mientras esperaba el turno.
+            marcarParada(null)
+            throw e
+        }
+    }
+
+    private suspend fun transcribir(): Result = withContext(Dispatchers.IO) {
+        if (trabajos.obtener(idTrabajo)?.estado == Trabajo.CANCELADO) return@withContext Result.success()
         val audioId = inputData.getLong(CLAVE_AUDIO, -1)
         val opciones = runCatching { ColaTrabajos.leerOpciones(inputData.getString(CLAVE_OPCIONES).orEmpty()) }.getOrNull()
         val audio = audios.obtener(audioId)
@@ -113,20 +133,14 @@ class TranscripcionWorker @AssistedInject constructor(
             transcripciones.activar(transcripcionId, audio.id, System.currentTimeMillis() - inicio)
             trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, transcripcionId)
-            Notificaciones.avisar(applicationContext, idNotificacion, texto(R.string.notif_transcripcion_lista), nombreAudio,
+            Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_lista), nombreAudio,
                 R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
             Result.success()
         } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                transcripcionId?.let { transcripciones.borrar(it) }
-                trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
-            }
+            marcarParada(transcripcionId)
             throw e
         } catch (e: InterruptedException) {
-            withContext(NonCancellable) {
-                transcripcionId?.let { transcripciones.borrar(it) }
-                trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
-            }
+            marcarParada(transcripcionId)
             Result.failure()
         } catch (e: Throwable) {
             val mensaje = when (e) {
@@ -137,16 +151,32 @@ class TranscripcionWorker @AssistedInject constructor(
                 }
                 is FormatoNoCompatible -> texto(R.string.trabajo_error_formato)
                 is OutOfMemoryError -> texto(R.string.trabajo_error_memoria)
-                else -> texto(R.string.trabajo_error_generico, e.javaClass.simpleName)
+                else -> texto(R.string.trabajo_error_generico)
             }
             withContext(NonCancellable) {
                 transcripcionId?.let { transcripciones.borrar(it) }
                 trabajos.terminar(idTrabajo, Trabajo.ERROR, mensaje, null)
             }
-            Notificaciones.avisar(applicationContext, idNotificacion, texto(R.string.notif_transcripcion_error), mensaje,
+            Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_error), mensaje,
                 R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TRANSCRIBIR)
             Result.failure()
         }
+    }
+
+    /**
+     * Parada: borra la transcripción a medias. Si la pidió el usuario queda «cancelada»; si la paró el sistema
+     * (memoria, batería, restricciones), vuelve a la cola y WorkManager la reanudará.
+     */
+    private suspend fun marcarParada(transcripcionId: Long?) = withContext(NonCancellable) {
+        transcripcionId?.let { transcripciones.borrar(it) }
+        val t = trabajos.obtener(idTrabajo)
+        // Cancelar desde la notificación no pasa por ColaTrabajos: WorkManager ya habrá dejado el trabajo como CANCELLED.
+        val canceladoEnWm = runCatching {
+            androidx.work.WorkManager.getInstance(applicationContext).getWorkInfoByIdFlow(id).first()?.state == WorkInfo.State.CANCELLED
+        }.getOrDefault(false)
+        val porUsuario = t == null || t.estado == Trabajo.CANCELADO || t.etapa == ColaTrabajos.ETAPA_CANCELANDO || canceladoEnWm
+        if (porUsuario) trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
+        else trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
     }
 
     /** Android 10–11 ejecutan los trabajos urgentes como servicio en primer plano y piden esta notificación. */

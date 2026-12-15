@@ -1,7 +1,6 @@
 package com.vozclara.app.trabajos
 
 import android.content.Context
-import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -48,13 +47,22 @@ class ColaTrabajos @Inject constructor(
             .build()
         val id = peticion.id.toString()
         trabajos.guardar(Trabajo(id = id, tipo = Trabajo.TIPO_TRANSCRIBIR, audioId = audioId))
-        wm.enqueueUniqueWork(COLA_ASR, ExistingWorkPolicy.APPEND_OR_REPLACE, peticion)
+        // Cada transcripción es un trabajo independiente (si una falla o se cancela, las demás siguen);
+        // el orden y el «de una en una» los garantiza [turnoAsr].
+        wm.enqueue(peticion)
         return id
     }
 
+    /** Turno de transcripción: solo un modelo grande en memoria a la vez; los demás esperan «En cola». */
+    val turnoAsr = kotlinx.coroutines.sync.Mutex()
+
     suspend fun cancelar(id: String) {
-        wm.cancelWorkById(java.util.UUID.fromString(id))
         val t = trabajos.obtener(id)
+        // Se marca antes de cancelar: el worker distingue así la cancelación del usuario de una parada del sistema.
+        if (t != null && t.estado == Trabajo.EN_CURSO) {
+            trabajos.actualizar(id, Trabajo.EN_CURSO, t.progreso, ETAPA_CANCELANDO, null)
+        }
+        wm.cancelWorkById(java.util.UUID.fromString(id))
         // Si aún no había empezado, el worker no llega a marcarlo: se marca aquí.
         if (t != null && t.estado == Trabajo.EN_COLA) trabajos.terminar(id, Trabajo.CANCELADO, null, null)
     }
@@ -71,7 +79,7 @@ class ColaTrabajos @Inject constructor(
 
     companion object {
         const val ETIQUETA = "trabajo"
-        const val COLA_ASR = "cola_asr"
+        const val ETAPA_CANCELANDO = "cancelando"
         private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         fun leerOpciones(texto: String): OpcionesAsr = json.decodeFromString(OpcionesAsr.serializer(), texto)
         fun escribirOpciones(o: OpcionesAsr): String = json.encodeToString(OpcionesAsr.serializer(), o)

@@ -33,7 +33,9 @@ class DescargaModeloWorker @AssistedInject constructor(
     private val gestor: GestorModelos,
 ) : CoroutineWorker(contexto, parametros) {
 
-    private val idNotificacion = 2000 + (inputData.getString(CLAVE_ID)?.hashCode() ?: 0) % 1000
+    private val idNotificacion = 2000 + Math.floorMod(inputData.getString(CLAVE_ID)?.hashCode() ?: 0, 1000)
+    /** Los avisos finales usan otro id: WorkManager borra la notificación de primer plano al terminar. */
+    private val idAviso = idNotificacion + 10_000
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val id = inputData.getString(CLAVE_ID) ?: return@withContext Result.failure()
@@ -46,6 +48,8 @@ class DescargaModeloWorker @AssistedInject constructor(
             setProgress(workDataOf(CLAVE_VERIFICANDO to true, CLAVE_LEIDOS to modelo.bytes))
             runCatching { setForeground(info(modelo, -1L)) }
             val hash = sha256(parcial)
+            // Si se canceló (o se borró el modelo) mientras se comprobaba, no se guarda.
+            coroutineContext.ensureActive()
             if (!hash.equals(modelo.sha256, ignoreCase = true)) {
                 parcial.delete()
                 return@withContext fallo(modelo, applicationContext.getString(R.string.modelo_error_verificacion))
@@ -54,7 +58,7 @@ class DescargaModeloWorker @AssistedInject constructor(
             destino.delete()
             if (!parcial.renameTo(destino)) return@withContext fallo(modelo, applicationContext.getString(R.string.modelo_error_guardar))
             gestor.refrescar()
-            Notificaciones.avisar(applicationContext, idNotificacion, applicationContext.getString(R.string.modelo_descargado_titulo),
+            Notificaciones.avisar(applicationContext, idAviso, applicationContext.getString(R.string.modelo_descargado_titulo),
                 modelo.nombre, R.drawable.ic_notif_descargar)
             Result.success()
         } catch (e: IOException) {
@@ -66,7 +70,7 @@ class DescargaModeloWorker @AssistedInject constructor(
         info(gestor.modelo(inputData.getString(CLAVE_ID).orEmpty()) ?: gestor.catalogo.whisper.first(), 0L)
 
     private fun fallo(m: ModeloWhisper, mensaje: String): Result {
-        Notificaciones.avisar(applicationContext, idNotificacion, applicationContext.getString(R.string.modelo_error_titulo, m.nombre),
+        Notificaciones.avisar(applicationContext, idAviso, applicationContext.getString(R.string.modelo_error_titulo, m.nombre),
             mensaje, R.drawable.ic_notif_descargar)
         return Result.failure(workDataOf(CLAVE_ERROR to mensaje))
     }
@@ -109,7 +113,7 @@ class DescargaModeloWorker @AssistedInject constructor(
         applicationContext.getString(R.string.modelo_descargando_titulo, m.nombre),
         if (leidos < 0) applicationContext.getString(R.string.modelo_verificando)
         else applicationContext.getString(R.string.modelo_descargando_texto, Formato.tamano(applicationContext, leidos), Formato.tamano(applicationContext, m.bytes)),
-        if (leidos < 0) -1f else leidos.toFloat() / m.bytes, R.drawable.ic_notif_descargar,
+        if (leidos < 0) -1f else leidos.toFloat() / m.bytes, R.drawable.ic_notif_descargar, procesoMedia = false,
     )
 
     companion object {

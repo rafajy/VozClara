@@ -55,4 +55,16 @@ class SelectorMotoresTest {
         assertEquals(0.4f, e.opciones.temperatura)
         assertEquals(80, e.opciones.maxLongitudSegmento)
     }
+
+    @Test fun medioRespetaElPredeterminadoDeSuCalidad() {
+        // «Base» marcado como predeterminado (calidad Rápido): Medio no debe pedir descargar «Small».
+        val a = AjustesTranscripcion(modelo = "ggml-base-q5_1", calidad = CalidadAsr.RAPIDO)
+        assertEquals("ggml-base-q5_1", (elegir(ModoUso.MEDIO, a, "ggml-base-q5_1") as Eleccion.Local).opciones.modelo)
+        // Con Small también descargado se sigue usando el predeterminado.
+        assertEquals("ggml-base-q5_1", (elegir(ModoUso.MEDIO, a, "ggml-base-q5_1", "ggml-small-q5_1") as Eleccion.Local).opciones.modelo)
+        // Calidad Equilibrado con el predeterminado en Rápido: el de Equilibrado si está; si no, se pide.
+        val b = a.copy(calidad = CalidadAsr.EQUILIBRADO)
+        assertEquals("ggml-large-v3-turbo-q8_0", (elegir(ModoUso.MEDIO, b, "ggml-base-q5_1", "ggml-large-v3-turbo-q8_0") as Eleccion.Local).opciones.modelo)
+        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-turbo-q5_0"), elegir(ModoUso.MEDIO, b, "ggml-base-q5_1"))
+    }
 }

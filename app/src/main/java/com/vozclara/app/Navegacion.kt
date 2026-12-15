@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -92,6 +93,8 @@ fun AppVozClara(
     reproductor: ReproductorViewModel = hiltViewModel(),
 ) {
     val nav = rememberNavController()
+    val vmTrabajos: com.vozclara.app.trabajos.TrabajosViewModel = hiltViewModel()
+    val trabajosActivos by vmTrabajos.activos.collectAsStateWithLifecycle()
     LaunchedEffect(peticion) {
         when (peticion) {
             null -> Unit
@@ -153,6 +156,7 @@ fun AppVozClara(
                         avisos.mostrar(recursos.getString(R.string.modo_cambiado, recursos.getString(m.nombreRes())))
                     },
                     alAjustes = { nav.navigate(RutaAjustes) { launchSingleTop = true } },
+                    trabajosActivos = trabajosActivos.size,
                 )
             },
             bottomBar = {

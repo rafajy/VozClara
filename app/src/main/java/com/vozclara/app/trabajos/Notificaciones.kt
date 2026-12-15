@@ -40,6 +40,8 @@ object Notificaciones {
     fun primerPlano(
         contexto: Context, idTrabajo: UUID, idNotificacion: Int, titulo: String, texto: String, progreso: Float, icono: Int,
         accionAbrir: String? = null,
+        /** true = procesado de audio (mediaProcessing en Android 15+); false = descarga (dataSync). */
+        procesoMedia: Boolean = true,
     ): ForegroundInfo {
         crearCanales(contexto)
         val cancelar = WorkManager.getInstance(contexto).createCancelPendingIntent(idTrabajo)
@@ -54,7 +56,7 @@ object Notificaciones {
             .setProgress(1000, (progreso.coerceIn(0f, 1f) * 1000).toInt(), progreso < 0f)
             .addAction(0, contexto.getString(R.string.cancelar), cancelar)
             .build()
-        val tipo = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+        val tipo = if (procesoMedia && Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         return ForegroundInfo(idNotificacion, n, tipo)
     }

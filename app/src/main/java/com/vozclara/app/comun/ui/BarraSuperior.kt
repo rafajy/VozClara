@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -75,6 +76,8 @@ fun BarraSuperior(
     alCambiarModo: (ModoUso) -> Unit,
     alAjustes: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    /** Trabajos en cola o en curso (indicador ⏳ con número). */
+    trabajosActivos: Int = 0,
 ) {
     var menuModo by remember { mutableStateOf(false) }
     val iconoNavegacion: @Composable () -> Unit = {
@@ -94,7 +97,7 @@ fun BarraSuperior(
         }
     }
     val acciones: @Composable RowScope.() -> Unit = {
-        AccionesBarra(modo, menuModo, { menuModo = it }, alBuscar, alTrabajos, alCambiarModo, alAjustes)
+        AccionesBarra(modo, menuModo, { menuModo = it }, alBuscar, alTrabajos, alCambiarModo, alAjustes, trabajosActivos)
     }
     if (mostrarAtras) {
         // Pantallas secundarias: flecha + logo + 4 acciones no dejan sitio al título en una fila,
@@ -160,12 +163,22 @@ private fun RowScope.AccionesBarra(
     alTrabajos: () -> Unit,
     alCambiarModo: (ModoUso) -> Unit,
     alAjustes: () -> Unit,
+    trabajosActivos: Int,
 ) {
     IconButton(onClick = alBuscar) {
         Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_buscar))
     }
     IconButton(onClick = alTrabajos) {
-        Icon(Icons.Rounded.HourglassEmpty, contentDescription = stringResource(R.string.cd_trabajos))
+        val descripcion = if (trabajosActivos == 0) stringResource(R.string.cd_trabajos)
+        else androidx.compose.ui.res.pluralStringResource(R.plurals.cd_trabajos_activos, trabajosActivos, trabajosActivos)
+        androidx.compose.material3.BadgedBox(badge = {
+            if (trabajosActivos > 0) androidx.compose.material3.Badge { Text(trabajosActivos.toString()) }
+        }) {
+            Icon(
+                if (trabajosActivos > 0) Icons.Rounded.HourglassTop else Icons.Rounded.HourglassEmpty,
+                contentDescription = descripcion,
+            )
+        }
     }
     IconButton(onClick = { cambiarMenu(true) }) {
         Icon(

@@ -62,7 +62,13 @@ data class TextoMostrado(val transcripcion: Transcripcion, val parrafos: List<St
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TextoViewModel @Inject constructor(global: EstadoGlobal, dao: TranscripcionDao) : ViewModel() {
+class TextoViewModel @Inject constructor(
+    global: EstadoGlobal,
+    dao: TranscripcionDao,
+    private val modelos: com.vozclara.app.motores.modelos.GestorModelos,
+) : ViewModel() {
+    fun nombreModelo(id: String): String = modelos.modelo(id)?.nombre ?: id
+
     val texto: StateFlow<TextoMostrado?> = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observarActiva(id) }
         .flatMapLatest { t -> if (t == null) flowOf(null) else dao.observarSegmentos(t.id).map { TextoMostrado(t, Parrafos.agrupar(it)) } }
@@ -123,7 +129,7 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.texto_origen, t.transcripcion.modelo, Formato.fecha(t.transcripcion.creadaEn)),
+                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion.modelo), Formato.fecha(t.transcripcion.creadaEn)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
