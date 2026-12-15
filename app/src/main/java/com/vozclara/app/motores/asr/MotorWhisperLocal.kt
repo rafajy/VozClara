@@ -72,7 +72,7 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
                 val r = ejecutarCancelable(ctx) {
                     Whisper.transcribir(ctx, pcm, opciones.hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
                         // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
-                        prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, oyente)
+                        prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, 0, false, oyente)
                 }
                 coroutineContext.ensureActive()
                 if (r == 1) return@withLock ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
@@ -97,19 +97,6 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
         } finally { vigilante.cancelAndJoin() }
     }
 
-    private fun construirSegmento(
-        desplazamiento: Long, inicioMs: Long, finMs: Long, texto: ByteArray, bytes: ByteArray, fines: IntArray,
-        inicios: LongArray, finesMs: LongArray, probs: FloatArray, o: OpcionesAsr,
-    ): SegmentoAsr? {
-        var palabras = TextoAsr.palabras(bytes, fines, inicios, finesMs, probs, desplazamiento)
-        if (o.quitarMuletillas) palabras = TextoAsr.quitarMuletillas(palabras)
-        var t = if (palabras.isNotEmpty()) TextoAsr.unir(palabras) else TextoAsr.normalizarEspacios(TextoAsr.utf8(texto))
-        if (!o.numerosEnCifras) t = TextoAsr.numerosALetras(t)
-        if (t.isBlank() || Prompt.esAlucinacion(t)) return null
-        val confianza = if (palabras.isEmpty()) 1f else palabras.map { it.prob }.average().toFloat()
-        return SegmentoAsr(inicioMs + desplazamiento, finMs + desplazamiento, t, confianza, palabras)
-    }
-
     private fun masSilencioso(wav: File, desdeMs: Long, hastaMs: Long): Long {
         val m = PreparadorAsr.leer(wav, desdeMs, hastaMs)
         return desdeMs + Troceado.posicionMasSilenciosa(m, PreparadorAsr.FRECUENCIA)
@@ -121,6 +108,20 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
         const val MODELO_NO_INSTALADO = "modelo_no_instalado"
         const val MODELO_NO_CARGA = "modelo_no_carga"
         const val FALLO_MOTOR = "fallo_motor"
+
+        /** Segmento a partir de lo que devuelve whisper (fichas → palabras, muletillas, números, alucinaciones). */
+        fun construirSegmento(
+            desplazamiento: Long, inicioMs: Long, finMs: Long, texto: ByteArray, bytes: ByteArray, fines: IntArray,
+            inicios: LongArray, finesMs: LongArray, probs: FloatArray, o: OpcionesAsr,
+        ): SegmentoAsr? {
+            var palabras = TextoAsr.palabras(bytes, fines, inicios, finesMs, probs, desplazamiento)
+            if (o.quitarMuletillas) palabras = TextoAsr.quitarMuletillas(palabras)
+            var t = if (palabras.isNotEmpty()) TextoAsr.unir(palabras) else TextoAsr.normalizarEspacios(TextoAsr.utf8(texto))
+            if (!o.numerosEnCifras) t = TextoAsr.numerosALetras(t)
+            if (t.isBlank() || Prompt.esAlucinacion(t)) return null
+            val confianza = if (palabras.isEmpty()) 1f else palabras.map { it.prob }.average().toFloat()
+            return SegmentoAsr(inicioMs + desplazamiento, finMs + desplazamiento, t, confianza, palabras)
+        }
     }
 }
 

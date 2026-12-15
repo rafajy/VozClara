@@ -45,6 +45,10 @@ android {
         buildConfig = true
         resValues = true
     }
+    packaging {
+        // sherpa-onnx: la API Kotlin solo usa libsherpa-onnx-jni.so y libonnxruntime.so (las API C/C++ sobran).
+        jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+    }
     lint {
         abortOnError = true
         warningsAsErrors = false
@@ -94,6 +98,8 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.okhttp)
+    // sherpa-onnx (VAD; hablantes y mejora de voz en fases 08 y 11). AAR de GitHub releases: scripts/descargar_sherpa.sh.
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

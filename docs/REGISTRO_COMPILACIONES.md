@@ -2,7 +2,7 @@
 
 Límite: 20 (16 planificadas + 4 de reserva). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=6
+CONTADOR=7
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -12,3 +12,4 @@ CONTADOR=6
 | 4 | 2026-12-15 12:10 | 04 | Gestión de audios completa | VozClara_c04_fase04.apk | sí | OK |
 | 5 | 2026-12-15 12:45 | 05 | Motor nativo y transcripción local | VozClara_c05_fase05.apk | sí | OK |
 | 6 | 2026-12-15 15:43 | 06 | Transcripción en la nube | VozClara_c06_fase06.apk | sí | OK |
+| 7 | 2026-12-15 16:47 | 07 | Transcripción en vivo | VozClara_c07_fase07.apk | sí | OK |

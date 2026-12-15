@@ -21,6 +21,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.vozclara.app.reproductor.ControlReproductor
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import com.vozclara.app.R
+import com.vozclara.app.motores.asr.ContextoNube
+import com.vozclara.app.motores.asr.Cpu
+import com.vozclara.app.motores.asr.vivo.EleccionVivo
+import com.vozclara.app.motores.asr.vivo.SelectorVivo
+import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.app.motores.modelos.ModeloWhisper
+import com.vozclara.app.motores.nube.GestorNube
+import com.vozclara.app.motores.nube.Proveedor
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +44,8 @@ class CapturaViewModel @Inject constructor(
     private val peticiones: PeticionesApp,
     private val audioDao: AudioDao,
     private val reproductor: ControlReproductor,
+    private val modelos: GestorModelos,
+    private val nube: GestorNube,
 ) : ViewModel() {
     val estado = control.estado
     val guardada = control.guardada
@@ -45,11 +59,44 @@ class CapturaViewModel @Inject constructor(
     val simulacion: StateFlow<Boolean> = global.ajustes.map { BuildConfig.DEBUG && it?.simulacionActiva == true && it.simulacionUri != null }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** Motor que usaría ahora la transcripción en vivo (para el texto del interruptor); se recalcula al cambiar ajustes, modelos o claves. */
+    val eleccionVivo: StateFlow<EleccionVivo?> = combine(global.ajustes, global.modoUso, modelos.estados, nube.claves.guardadas, nube.usos()) { a, m, _, guardadas, usos ->
+        a ?: return@combine null
+        SelectorVivo.elegir(m, a.grabacion, modelos.catalogo, modelos::instalado, contextoNube(a.nube, guardadas, usos))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Proveedores con streaming (Avanzado) y modelos descargados (para elegir el del vivo). */
+    val proveedoresVivo: List<Proveedor> get() = nube.catalogo.transcripcion.filter { it.vivo && it.vivoModelos.isNotEmpty() }
+    val modelosInstalados: StateFlow<List<ModeloWhisper>> = modelos.estados.map { modelos.instalados() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private fun contextoNube(n: com.vozclara.app.motores.nube.AjustesNube, guardadas: Set<String>, usos: Map<String, com.vozclara.app.motores.nube.EstadoUso>) =
+        ContextoNube(catalogo = nube.catalogo, ajustes = n, configurados = nube.configurados(guardadas), usos = usos, hayRed = hayRed())
+
+    fun etiquetaVivo(e: EleccionVivo): String = when (e) {
+        is EleccionVivo.Local -> contexto.getString(R.string.vivo_motor_local, e.modelo.nombre)
+        is EleccionVivo.Nube -> e.proveedor.nombre
+        is EleccionVivo.NoDisponible -> ""
+    }
+
     fun empezar() {
         if (control.activa) return
         val a = global.ajustes.value
         val sim = if (BuildConfig.DEBUG && a?.simulacionActiva == true) a.simulacionUri else null
-        ServicioGrabacion.iniciar(contexto, ajustes.value.efectiva(modo.value).copy(archivoSimulado = sim))
+        val config = ajustes.value.efectiva(modo.value).copy(archivoSimulado = sim)
+        if (!ajustes.value.vivo || a == null) { ServicioGrabacion.iniciar(contexto, config); return }
+        viewModelScope.launch {
+            val ctx = contextoNube(a.nube, nube.claves.guardadas.value, nube.contador.estados())
+            val e = SelectorVivo.elegir(modo.value, a.grabacion, modelos.catalogo, modelos::instalado, ctx)
+            val vivo = SelectorVivo.config(e, a.grabacion, modo.value, a.transcripcion.vocabulario, Cpu.nucleosGrandes(), etiquetaVivo(e))
+            ServicioGrabacion.iniciar(contexto, config.copy(vivo = vivo))
+        }
+    }
+
+    private fun hayRed(): Boolean {
+        val cm = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     fun pausar() = ServicioGrabacion.enviar(contexto, ServicioGrabacion.ACCION_PAUSAR)

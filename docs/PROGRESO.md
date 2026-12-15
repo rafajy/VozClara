@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 07
+Fase actual: 08
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Fase actual: 07
 | 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
 | 05 | Motor de audio nativo y transcripción local | hecha (c05) | Probada en el móvil: monologo.wav (39 s) con large‑v3‑turbo‑q5_0 en ≈60 s, texto en español correcto y puntuado; progreso, vista previa y notificación con Cancelar; cancelar conserva la transcripción anterior; descarga del modelo base con SHA‑256 OK; 0 cierres |
 | 06 | Transcripción en la nube | hecha (c06) | Probada en el móvil: sin claves «Nube» deshabilitada con explicación y botón al asistente; clave inválida de Groq → «Probar conexión» muestra 401 claro y la transcripción falla con «Groq rechazó la clave…»; clave de prueba borrada; 0 cierres. 10 proveedores verificados, 64 tests |
-| 07 | Transcripción en vivo | pendiente | |
+| 07 | Transcripción en vivo | hecha (c07) con corrección sin probar en el móvil | En el móvil: interruptor y selector OK («En el móvil · Whisper Base»), la grabación simulada de 39 s se guardó, pero **no apareció texto en vivo** (whisper tardaba >60 s por tramo). Causa reproducida y corregida en el PC (reintentos de temperatura); la corrección y las del verificador llegan en el próximo APK. 22 tests nuevos (86 en total) |
 | 08 | Reconocimiento de hablantes | pendiente | |
 | 09 | Pantalla Texto completa y exportación | pendiente | |
 | 10 | Editor de onda y tratamiento I (DSP clásico) | pendiente | |
@@ -24,7 +24,8 @@ Fase actual: 07
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-(ninguna)
+- **Fase 07 · probar en el móvil la transcripción en vivo corregida** (ya está en el código, falta compilarla): con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO; grabando con el micrófono, la app no se bloquea y guarda el audio. Si se elige no gastar reserva, se prueba en la ventana del móvil de la fase 08.
+- **Fase 07 · borrar en el móvil las 24 copias «Prueba NN» creadas por error** durante la prueba (ids 24–47, ≈90 MB): con la pantalla bloqueada, un toque cayó en Laboratorio › «Crear audios de prueba» (dos veces).
 
 ## Avisos para el usuario
 (Claude Code anota aquí cualquier cosa que el usuario deba saber o hacer: móvil no detectado, funciones con alternativa, etc.)
@@ -52,3 +53,8 @@ Fase actual: 07
 - **Fase 06 · sin probar con cuentas reales:** no tengo claves de los servicios, así que el formato de las respuestas se ha comprobado con los ejemplos de su documentación (tests), no contra los servidores. Si alguno falla con «no aceptó la petición», dímelo y lo ajusto (los modelos también se pueden cambiar en Ajustes, modo Avanzado).
 - **Fase 06 · mejoras hechas tras la revisión, que llegarán en el APK de la fase 07** (sin gastar compilación): «Probar conexión» con clave válida podía cerrar la app (lectura de red en el hilo principal); las claves con caracteres invisibles se rechazan al guardar (antes podían cerrar la app y quedar en el registro del sistema); un límite por hora o por minuto (Groq 1.800 s/h, Gemini por minuto) ya no bloquea el servicio todo el día, solo el tiempo indicado; el solape entre trozos ya no repite palabras; cualquier fallo raro de un servicio pasa al siguiente en vez de cortar; AssemblyAI/Speechmatics/Gladia tienen tope de espera y no vuelven a subir el audio por un corte de red; el modo solo local se respeta también en trabajos ya en cola y en «Probar»; si la nube falla por red también se termina en el móvil; ante «archivo demasiado grande» se reintenta con trozos más pequeños.
 - **Fase 05 · pendiente:** transcribir solo un fragmento sustituye de momento a la transcripción completa como «activa» (la anterior no se borra); en la fase 09 (versiones) se podrá elegir entre ellas.
+- **Fase 07 · sin texto en vivo en la prueba:** con el modelo Base, la primera frase tardaba más de 60 s porque whisper reintentaba subiendo la temperatura (5 candidatos por intento) en tramos cortos. Reproducido en el PC con el mismo modelo y corregido: sin reintentos en vivo, tope de fichas, limpieza de frases repetidas y de «[Música]», provisional solo con ≥ 1,5 s (en el PC, cada tramo tarda ahora 0,2–0,9 s). **Falta comprobarlo en el móvil** (ver «Correcciones pendientes»).
+- **Fase 07 · mejoras hechas tras la prueba y la revisión, que llegarán en el próximo APK** (sin gastar compilación): el audio se guarda **antes** de esperar al texto en vivo (antes, si la app se cerraba en esos segundos, se perdía la grabación); un fallo puntual de whisper ya no deja el vivo apagado el resto de la grabación; solo un hilo libera el VAD, whisper y el WebSocket (evita cierres y fugas al parar); cola con tope y aviso «se ha saltado alguna frase» si el móvil no da abasto; los tiempos siguen cuadrando aunque se descarte audio; toda la fila «Transcribir mientras grabo» responde al toque (antes solo el interruptor); nube: Speechmatics espera la confirmación de sesión, ElevenLabs no corta antes del último texto, códigos de cierre por servicio, AssemblyAI con `format_turns=true`, mensajes de conexiones antiguas ignorados.
+- **Fase 07 · streaming en la nube sin probar con cuentas reales** (no tengo claves): los 6 protocolos están comprobados con los mensajes de la documentación. Si tienes clave de Deepgram, AssemblyAI, Speechmatics, Gladia, Mistral o ElevenLabs, prueba: Grabar › Transcribir mientras grabo › (Medio) Nube.
+- **Fase 07 · sherpa-onnx no está en git** (58 MB): `scripts/compilar.sh` la descarga sola con `scripts/descargar_sherpa.sh`.
+- **Fase 07 · consejo para las pruebas por cable:** HyperOS bloquea la pantalla enseguida y los toques por cable acaban donde no deben. Si puedes, sube el tiempo de pantalla mientras el móvil esté conectado.

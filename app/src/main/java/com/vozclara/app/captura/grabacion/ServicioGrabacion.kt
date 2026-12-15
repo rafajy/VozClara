@@ -30,6 +30,16 @@ import com.vozclara.app.motores.audio.EscritorAudio
 import com.vozclara.app.motores.audio.GeneradorOnda
 import com.vozclara.app.motores.audio.crearEscritor
 import com.vozclara.app.reproductor.ControlReproductor
+import com.vozclara.app.datos.bd.Transcripcion
+import com.vozclara.app.datos.bd.TranscripcionDao
+import com.vozclara.app.motores.asr.MotorWhisperLocal
+import com.vozclara.app.motores.asr.SegmentoAsr
+import com.vozclara.app.motores.asr.vivo.ConfigVivo
+import com.vozclara.app.motores.asr.vivo.MotorVivoLocal
+import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.app.motores.nube.GestorNube
+import com.vozclara.app.motores.nube.vivo.MotorVivoNube
+import com.vozclara.app.trabajos.TranscripcionWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +69,9 @@ class ServicioGrabacion : Service() {
     @Inject lateinit var archivos: ArchivosAudio
     @Inject lateinit var global: EstadoGlobal
     @Inject lateinit var reproductor: ControlReproductor
+    @Inject lateinit var modelos: GestorModelos
+    @Inject lateinit var nube: GestorNube
+    @Inject lateinit var transcripciones: TranscripcionDao
 
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var hilo: Thread? = null
@@ -112,18 +125,38 @@ class ServicioGrabacion : Service() {
         } catch (e: Exception) {
             fuente.liberar(); carpeta.deleteRecursively(); control.avisar(AvisoGrabacion.FORMATO_NO_COMPATIBLE); detener(); return
         }
+        val vivo = config.vivo?.let { runCatching { crearVivo(it, fr) }.getOrNull() }
         bloqueo = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VozClara:grabacion").apply { acquire(12 * 60 * 60 * 1000L) }
         parar = false; pausada = false; synchronized(marcas) { marcas.clear() }; posicionMs = 0
         control.reiniciar()
-        control.publicar { it.copy(fase = FaseGrabacion.GRABANDO, simulada = config.archivoSimulado != null) }
+        control.publicar {
+            it.copy(fase = FaseGrabacion.GRABANDO, simulada = config.archivoSimulado != null, vivo = config.vivo?.let { v -> EstadoVivo(v.etiqueta) })
+        }
+        if (vivo == null && config.vivo != null) control.publicarVivo { it.copy(preparando = false, error = ERROR_SIN_CLAVE) }
+        vivo?.arrancar()
         actualizarMosaico()
-        hilo = Thread({ bucle(config, fuente, escritor, carpeta, nombreArchivo, inicio) }, "VozClara-grabacion").apply {
+        hilo = Thread({ bucle(config, fuente, escritor, carpeta, nombreArchivo, inicio, vivo) }, "VozClara-grabacion").apply {
             priority = Thread.MAX_PRIORITY; start()
         }
     }
 
     /** Bucle de captura en un hilo propio (lecturas bloqueantes de AudioRecord). */
-    private fun bucle(config: ConfigGrabacion, fuente: FuenteCaptura, escritor: EscritorAudio, carpeta: File, nombreArchivo: String, inicio: Long) {
+    /** Motor en vivo local o de nube; null si falta la clave del proveedor. */
+    private fun crearVivo(c: ConfigVivo, frecuencia: Int): SesionVivo? {
+        val motor = if (c.motor == MotorWhisperLocal.ID) {
+            MotorVivoLocal(assets, modelos.archivo(c.modelo), c)
+        } else {
+            val p = nube.proveedor(c.motor) ?: return null
+            val cred = nube.credenciales(p) ?: return null
+            MotorVivoNube(p, cred, c)
+        }
+        return SesionVivo(motor, frecuencia, control)
+    }
+
+    private fun bucle(
+        config: ConfigGrabacion, fuente: FuenteCaptura, escritor: EscritorAudio, carpeta: File, nombreArchivo: String, inicio: Long,
+        vivo: SesionVivo?,
+    ) {
         val fr = fuente.frecuencia; val ch = fuente.canales
         val onda = GeneradorOnda(fr)
         val buf = FloatArray((fr / 50) * ch) // bloques de 20 ms
@@ -157,6 +190,7 @@ class ServicioGrabacion : Service() {
                     suma += x * x
                 }
                 escritor.escribir(buf, n)
+                vivo?.alimentar(buf, n, ch)
                 onda.anadir(buf, n, ch)
                 val tb = n / ch
                 tramas += tb
@@ -192,11 +226,22 @@ class ServicioGrabacion : Service() {
             try {
                 runCatching { escritor.cerrar() }
                 if (duracion < 300) {
+                    vivo?.cancelar()
                     carpeta.deleteRecursively()
                     if (aviso == null) control.avisar(AvisoGrabacion.DEMASIADO_CORTA)
                 } else {
                     onda.escribir(File(carpeta, ArchivosAudio.NOMBRE_ONDA))
-                    guardar(config, carpeta, nombreArchivo, inicio, duracion, fr, ch)
+                    // Primero se guarda el audio (fuera de la carpeta temporal): si el proceso muere mientras se termina
+                    // el texto en vivo, la grabación no se pierde.
+                    val g = guardar(config, carpeta, nombreArchivo, inicio, duracion, fr, ch)
+                    if (vivo != null && config.vivo != null) {
+                        control.publicarVivo { it.copy(terminando = true) }
+                        val texto = runCatching { vivo.terminar(ESPERA_VIVO_MS) }.getOrDefault(emptyList())
+                        val v = config.vivo
+                        if (v.motor != MotorWhisperLocal.ID && vivo.audioEnviadoMs > 0) runCatching { nube.contador.registrar(v.motor, 1, vivo.audioEnviadoMs) }
+                        if (texto.isNotEmpty()) runCatching { guardarVivo(g.audioId, v, texto, duracion) }
+                    }
+                    control.marcarGuardada(g)
                 }
             } catch (e: Exception) {
                 control.avisar(AvisoGrabacion.ERROR_GUARDAR)
@@ -207,7 +252,10 @@ class ServicioGrabacion : Service() {
         }
     }
 
-    private suspend fun guardar(config: ConfigGrabacion, carpeta: File, nombreArchivo: String, inicio: Long, duracion: Long, fr: Int, ch: Int) {
+    /** Guarda el audio y sus marcadores y lo deja como activo. El diálogo «Grabación guardada» lo abre quien llama. */
+    private suspend fun guardar(
+        config: ConfigGrabacion, carpeta: File, nombreArchivo: String, inicio: Long, duracion: Long, fr: Int, ch: Int,
+    ): GrabacionGuardada {
         val nombre = getString(R.string.grabacion_nombre_auto, nombreAutomatico(inicio))
         val tam = File(carpeta, nombreArchivo).length()
         val id = audioDao.insertar(
@@ -224,7 +272,19 @@ class ServicioGrabacion : Service() {
         val lista = synchronized(marcas) { marcas.map { it.copy(audioId = id) } }
         if (lista.isNotEmpty()) marcadorDao.insertar(lista)
         global.cambiarAudioActivo(id)
-        control.marcarGuardada(GrabacionGuardada(id, nombre))
+        return GrabacionGuardada(id, nombre)
+    }
+
+    /** Texto en vivo → transcripción VIVO activa (preliminar: se puede retranscribir con más calidad). */
+    private suspend fun guardarVivo(audioId: Long, v: ConfigVivo, segmentos: List<SegmentoAsr>, duracion: Long) {
+        val tid = transcripciones.insertar(
+            Transcripcion(
+                audioId = audioId, motor = v.motor, modelo = v.modelo, tipo = Transcripcion.TIPO_VIVO,
+                opcionesJson = json.encodeToString(ConfigVivo.serializer(), v),
+            ),
+        )
+        transcripciones.insertarSegmentos(segmentos.filter { it.texto.isNotBlank() }.map { TranscripcionWorker.aEntidad(tid, it.copy(finMs = it.finMs.coerceAtMost(duracion))) })
+        transcripciones.activar(tid, audioId, duracion)
     }
 
     private fun detener() {
@@ -294,6 +354,9 @@ class ServicioGrabacion : Service() {
         private const val CANAL = "grabacion"
         private const val ID_NOTIF = 1001
         private val json = Json { ignoreUnknownKeys = true }
+        private const val ESPERA_VIVO_MS = 20_000L
+        /** Clave de error del vivo: falta la clave del proveedor. */
+        const val ERROR_SIN_CLAVE = "SIN_CLAVE"
 
         /** Fecha del nombre automático: «2026-12-08 13:35». */
         fun nombreAutomatico(instante: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(instante))

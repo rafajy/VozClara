@@ -10,6 +10,7 @@ RELEASE=0; RESERVA=""
 while [ $# -gt 0 ]; do case "$1" in --release) RELEASE=1 ;; --reserva) RESERVA="${2:-sin motivo}"; shift ;; esac; shift; done
 CONT=$(grep -oE '^CONTADOR=[0-9]+' "$REG" | cut -d= -f2)
 if [ "$CONT" -ge "$LIMITE" ]; then echo "❌ Límite de $LIMITE compilaciones alcanzado. No se compila." >&2; exit 2; fi
+scripts/descargar_sherpa.sh || { echo "❌ No se pudo descargar sherpa-onnx." >&2; exit 1; }
 TAREAS="assembleDebug"; [ "$RELEASE" = 1 ] && TAREAS="assembleDebug assembleRelease"
 echo "▶ Compilando APK (fase $FASE)…"
 if ! ./gradlew $TAREAS --stacktrace; then echo "❌ La compilación falló. No se cuenta." >&2; exit 1; fi

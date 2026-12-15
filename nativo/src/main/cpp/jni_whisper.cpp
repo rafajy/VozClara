@@ -81,7 +81,7 @@ void alNuevoSegmento(whisper_context *ctx, whisper_state *state, int nNuevos, vo
         env->CallVoidMethod(ll->oyente, ll->segmento, jlong(t0), jlong(t1), jTexto, jTok, jFines, jT0, jT1, jP);
         env->DeleteLocalRef(jTexto); env->DeleteLocalRef(jTok); env->DeleteLocalRef(jFines);
         env->DeleteLocalRef(jT0); env->DeleteLocalRef(jT1); env->DeleteLocalRef(jP);
-        if (env->ExceptionCheck()) { ll->fallo = true; ll->sesion->cancelar = true; return; }
+        if (env->ExceptionCheck()) { ll->fallo = true; return; }
     }
 }
 
@@ -89,10 +89,15 @@ void alProgreso(whisper_context *, whisper_state *, int progreso, void *datos) {
     auto *ll = static_cast<Llamada *>(datos);
     if (ll->fallo) return;
     ll->env->CallVoidMethod(ll->oyente, ll->progreso, jint(progreso));
-    if (ll->env->ExceptionCheck()) { ll->fallo = true; ll->sesion->cancelar = true; }
+    if (ll->env->ExceptionCheck()) { ll->fallo = true; }
 }
 
-bool alAbortar(void *datos) { return static_cast<Sesion *>(datos)->cancelar.load(); }
+// Para si se canceló la sesión o si falló un callback de esta llamada (la bandera de la sesión no se toca: en vivo
+// la misma sesión transcribe muchos tramos y un fallo puntual no debe dejarla cancelada para siempre).
+bool alAbortar(void *datos) {
+    auto *ll = static_cast<Llamada *>(datos);
+    return ll->fallo || ll->sesion->cancelar.load();
+}
 
 }  // namespace
 
@@ -133,7 +138,8 @@ Java_com_vozclara_nativo_Whisper_infoSistema(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jint JNICALL
 Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jfloatArray jPcm, jint hilos,
                                               jint haz, jfloat temperatura, jfloat umbralNoVoz, jstring jPrompt,
-                                              jint maxLongitud, jobject oyente) {
+                                              jint maxLongitud, jint audioCtx, jboolean sinContexto,
+                                              jobject oyente) {
     auto *s = reinterpret_cast<Sesion *>(h);
     if (!s || !s->ctx) return -1;
     // La bandera no se reinicia aquí: cada trabajo crea su propia sesión (cargar) y una cancelación
@@ -149,7 +155,17 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
     p.print_special = false;
     p.print_timestamps = false;
     p.token_timestamps = true;
-    p.no_context = false;
+    // En vivo: cada fragmento es independiente (el contexto va en el prompt) y el codificador solo procesa
+    // la duración del fragmento (audio_ctx) en lugar de 30 s, mucho más rápido.
+    p.no_context = sinContexto == JNI_TRUE;
+    if (audioCtx > 0) p.audio_ctx = audioCtx;
+    if (sinContexto == JNI_TRUE) {
+        // En vivo no se reintenta subiendo la temperatura: cada reintento decodifica 5 candidatos y, en tramos cortos
+        // o dudosos, una sola frase tardaba más de 50 s en el móvil. Tope de fichas proporcional a la duración
+        // (≈8 por segundo) para cortar bucles de repetición.
+        p.temperature_inc = 0.0f;
+        if (audioCtx > 0) p.max_tokens = audioCtx * 8 / 50 + 32;
+    }
     if (haz > 1) p.beam_search.beam_size = haz;
     p.temperature = temperatura;
     p.no_speech_thold = umbralNoVoz;
@@ -172,7 +188,7 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
     p.progress_callback = alProgreso;
     p.progress_callback_user_data = &ll;
     p.abort_callback = alAbortar;
-    p.abort_callback_user_data = s;
+    p.abort_callback_user_data = &ll;
 
     jsize n = env->GetArrayLength(jPcm);
     std::vector<float> pcm(static_cast<size_t>(n));

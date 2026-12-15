@@ -132,7 +132,9 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion), Formato.fecha(t.transcripcion.creadaEn)),
+                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion), Formato.fecha(t.transcripcion.creadaEn)).let { origen ->
+                        if (t.transcripcion.tipo == Transcripcion.TIPO_VIVO) stringResource(R.string.texto_origen_con_tipo, origen, stringResource(R.string.transcripcion_tipo_vivo)) else origen
+                    },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

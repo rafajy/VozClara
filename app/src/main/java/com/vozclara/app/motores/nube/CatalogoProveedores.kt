@@ -38,6 +38,10 @@ data class Proveedor(
     val modelos: List<String>,
     val hablantes: Boolean = false,
     val vivo: Boolean = false,
+    /** Transcripción en vivo: URL del WebSocket (Gladia: la del POST que la devuelve). */
+    val vivoUrl: String = "",
+    /** Modelos de streaming (el primero es el predeterminado). */
+    val vivoModelos: List<String> = emptyList(),
     val entrenaConDatos: Boolean = false,
     /** Cloudflare: además del token hace falta el ID de cuenta. */
     val necesitaCuenta: Boolean = false,

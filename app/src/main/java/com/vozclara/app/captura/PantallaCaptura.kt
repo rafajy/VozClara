@@ -95,6 +95,8 @@ fun PantallaCaptura(alIrA: (Destino) -> Unit, vm: CapturaViewModel = hiltViewMod
     val modo by vm.modo.collectAsStateWithLifecycle()
     val ajustes by vm.ajustes.collectAsStateWithLifecycle()
     val simulacion by vm.simulacion.collectAsStateWithLifecycle()
+    val eleccionVivo by vm.eleccionVivo.collectAsStateWithLifecycle()
+    val modelosVivo by vm.modelosInstalados.collectAsStateWithLifecycle()
     val grabarAlAbrir by vm.grabarAlAbrir.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val recursos = LocalResources.current
@@ -132,6 +134,17 @@ fun PantallaCaptura(alIrA: (Destino) -> Unit, vm: CapturaViewModel = hiltViewMod
             alGrabarParar = { if (estado.fase == FaseGrabacion.INACTIVA) empezar() else vm.parar() },
             alPausar = { if (estado.fase == FaseGrabacion.PAUSADA) vm.reanudar() else vm.pausar() },
             alMarcar = { if (modo == ModoUso.AVANZADO) pidiendoNota = true else vm.marcar() },
+        )
+        estado.vivo?.let { TextoEnVivo(it) }
+        OpcionesVivo(
+            modo = modo,
+            a = ajustes,
+            eleccion = eleccionVivo,
+            etiqueta = eleccionVivo?.let { vm.etiquetaVivo(it) }.orEmpty(),
+            proveedores = vm.proveedoresVivo,
+            modelos = modelosVivo,
+            habilitadas = estado.fase == FaseGrabacion.INACTIVA,
+            alCambiar = vm::cambiarGrabacion,
         )
         OpcionesGrabacion(
             modo = modo,

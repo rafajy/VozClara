@@ -598,4 +598,39 @@
     <string name="guia_gladia">1. Crea una cuenta en app.gladia.io.\n2. En «API Keys» copia tu clave.\n3. Pégala aquí.</string>
     <string name="guia_openai">1. Entra en platform.openai.com (es de pago por uso: necesita tarjeta).\n2. En «API keys» crea una clave secreta.\n3. Cópiala y pégala aquí.</string>
     <string name="guia_generica">Crea una cuenta en la web del servicio, genera una clave API y pégala aquí.</string>
+
+    <!-- Transcripción en vivo (fase 07) -->
+    <string name="vivo_interruptor">Transcribir mientras grabo</string>
+    <string name="vivo_explicacion">Muestra el texto mientras hablas y lo guarda como transcripción preliminar (sin hablantes ni resumen).</string>
+    <string name="vivo_usara">Se usará: %1$s</string>
+    <string name="vivo_motor_local">En el móvil · %1$s</string>
+    <string name="vivo_sin_modelo">Descarga un modelo de voz (Ajustes › Modelos de voz) para transcribir en el móvil. Se grabará sin texto en vivo.</string>
+    <string name="vivo_sin_nube">Ningún servicio en la nube con transcripción en vivo tiene clave o cupo (o no hay conexión). Se grabará sin texto en vivo.</string>
+    <string name="vivo_sin_nada">Necesitas un modelo de voz descargado o la clave de un servicio en la nube. Se grabará sin texto en vivo.</string>
+    <string name="vivo_motor">Transcripción en vivo</string>
+    <string name="vivo_modelo">Modelo para el vivo</string>
+    <string name="vivo_modelo_auto">El más rápido</string>
+    <string name="vivo_proveedor">Servicio de streaming</string>
+    <string name="vivo_proveedor_auto">El primero disponible</string>
+    <string name="vivo_latencia">Latencia</string>
+    <string name="vivo_latencia_baja">Baja</string>
+    <string name="vivo_latencia_normal">Normal</string>
+    <string name="vivo_latencia_estable">Más precisa</string>
+    <string name="vivo_titulo">Texto en vivo · %1$s</string>
+    <string name="vivo_preparando">Preparando la transcripción…</string>
+    <string name="vivo_escuchando">Escuchando…</string>
+    <string name="vivo_terminando">Terminando la transcripción…</string>
+    <string name="vivo_error">La transcripción en vivo se detuvo: %1$s. La grabación sigue.</string>
+    <string name="vivo_error_sin_clave">falta la clave del servicio</string>
+    <string name="vivo_error_clave">el servicio rechazó la clave</string>
+    <string name="vivo_error_cupo">se agotó el cupo o el crédito del servicio</string>
+    <string name="vivo_error_red">se perdió la conexión</string>
+    <string name="vivo_error_peticion">el servicio no aceptó la petición</string>
+    <string name="vivo_error_modelo">no se pudo cargar el modelo</string>
+    <string name="vivo_error_motor">fallo del motor de transcripción</string>
+    <string name="ajustes_modelo_vivo">Modelo para transcripción en vivo</string>
+    <string name="ajustes_modelo_vivo_detalle">Conviene uno rápido: el texto aparece antes y gasta menos batería.</string>
+    <string name="transcripcion_tipo_vivo">En vivo (preliminar)</string>
+    <string name="vivo_retraso">El móvil no da abasto: se ha saltado alguna frase. Prueba un modelo más rápido o la latencia «Más precisa».</string>
+    <string name="texto_origen_con_tipo">%1$s · %2$s</string>
 </resources>

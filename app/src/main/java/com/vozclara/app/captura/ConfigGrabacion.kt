@@ -47,6 +47,14 @@ data class AjustesGrabacion(
     val supresionRuido: Boolean = false,
     val umbralSilencioDb: Float = UMBRAL_SILENCIO_DEFECTO,
     val minutosSilencio: Int = MINUTOS_SILENCIO_DEFECTO,
+    // Transcripción en vivo (fase 07): interruptor en todos los modos; motor en Medio; modelo, latencia y proveedor en Avanzado.
+    val vivo: Boolean = false,
+    val vivoMotor: com.vozclara.app.motores.asr.MotorElegido = com.vozclara.app.motores.asr.MotorElegido.AUTOMATICO,
+    /** Modelo local para el vivo (también en Ajustes › Modelos de voz); null = el más rápido descargado. */
+    val vivoModelo: String? = null,
+    val vivoLatencia: com.vozclara.app.motores.asr.vivo.LatenciaVivo = com.vozclara.app.motores.asr.vivo.LatenciaVivo.NORMAL,
+    /** Proveedor de streaming exacto (Avanzado); null = el primero disponible. */
+    val vivoProveedor: String? = null,
 ) {
     companion object {
         const val UMBRAL_SILENCIO_DEFECTO = -50f
@@ -74,6 +82,8 @@ data class ConfigGrabacion(
     val minutosSilencio: Int = AjustesGrabacion.MINUTOS_SILENCIO_DEFECTO,
     /** Solo builds de depuración (Laboratorio): URI de un archivo que se «graba» en tiempo real en lugar del micrófono. */
     val archivoSimulado: String? = null,
+    /** Transcripción en vivo ya resuelta (motor y modelo); null = sin transcripción en vivo. */
+    val vivo: com.vozclara.app.motores.asr.vivo.ConfigVivo? = null,
 )
 
 private fun bitrateDe(formato: FormatoGrabacion, canales: Int, frecuencia: Int = 48_000): Int = when (formato) {

@@ -11,3 +11,6 @@ docs/tiempos/actual.json
 docs/tiempos/latidos.log
 .cxx/
 .kotlin/
+
+# sherpa-onnx (58 MB): se descarga con scripts/descargar_sherpa.sh
+app/libs/sherpa-onnx-*.aar

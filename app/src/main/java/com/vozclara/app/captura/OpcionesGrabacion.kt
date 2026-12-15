@@ -156,7 +156,7 @@ private fun FilaGanancia(a: AjustesGrabacion, h: Boolean, cambiar: ((AjustesGrab
 }
 
 @Composable
-private fun <T> FilaChips(titulo: String, opciones: List<Pair<T, String>>, seleccion: T, habilitada: Boolean, alElegir: (T) -> Unit) {
+internal fun <T> FilaChips(titulo: String, opciones: List<Pair<T, String>>, seleccion: T, habilitada: Boolean, alElegir: (T) -> Unit) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(titulo, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

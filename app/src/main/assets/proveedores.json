@@ -12,13 +12,21 @@
       "prueba": "https://api.groq.com/openai/v1/models",
       "consola": "https://console.groq.com/keys",
       "docs": "https://console.groq.com/docs/speech-to-text",
-      "modelos": ["whisper-large-v3-turbo", "whisper-large-v3"],
+      "modelos": [
+        "whisper-large-v3-turbo",
+        "whisper-large-v3"
+      ],
       "hablantes": false,
       "vivo": false,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 600,
       "formatoTrozo": "flac",
-      "limites": { "peticionesMin": 10, "peticionesDia": 100, "audioSegHora": 1800, "audioSegDia": 7200 }
+      "limites": {
+        "peticionesMin": 10,
+        "peticionesDia": 100,
+        "audioSegHora": 1800,
+        "audioSegDia": 7200
+      }
     },
     {
       "id": "gemini",
@@ -29,13 +37,18 @@
       "prueba": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
       "consola": "https://aistudio.google.com/apikey",
       "docs": "https://aistudio.google.com/docs/transcribe",
-      "modelos": ["gemini-transcribe-1"],
+      "modelos": [
+        "gemini-transcribe-1"
+      ],
       "hablantes": true,
       "vivo": false,
       "entrenaConDatos": true,
       "maxSegundosTrozo": 600,
       "formatoTrozo": "flac",
-      "limites": { "peticionesMin": 30, "peticionesDia": 300 }
+      "limites": {
+        "peticionesMin": 30,
+        "peticionesDia": 300
+      }
     },
     {
       "id": "mistral",
@@ -46,13 +59,21 @@
       "prueba": "https://api.mistral.ai/v1/models",
       "consola": "https://console.mistral.ai/api-keys",
       "docs": "https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files",
-      "modelos": ["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"],
+      "modelos": [
+        "voxtral-mini-transcribe-3",
+        "voxtral-small-transcribe-3"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": true,
       "maxSegundosTrozo": 600,
       "formatoTrozo": "flac",
-      "limites": {}
+      "limites": {},
+      "vivoUrl": "wss://api.mistral.ai/v1/audio/transcriptions/realtime",
+      "vivoModelos": [
+        "voxtral-mini-transcribe-realtime-3",
+        "voxtral-mini-transcribe-realtime-2602"
+      ]
     },
     {
       "id": "cloudflare",
@@ -63,14 +84,20 @@
       "prueba": "https://api.cloudflare.com/client/v4/accounts/{CUENTA}/ai/models/search?per_page=1",
       "consola": "https://dash.cloudflare.com/profile/api-tokens",
       "docs": "https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/",
-      "modelos": ["@cf/openai/whisper-large-v3-turbo", "@cf/openai/whisper"],
+      "modelos": [
+        "@cf/openai/whisper-large-v3-turbo",
+        "@cf/openai/whisper"
+      ],
       "hablantes": false,
       "vivo": false,
       "entrenaConDatos": false,
       "necesitaCuenta": true,
       "maxSegundosTrozo": 120,
       "formatoTrozo": "wav",
-      "limites": { "neuronasDia": 10000, "neuronasMinAudio": 46.63 }
+      "limites": {
+        "neuronasDia": 10000,
+        "neuronasMinAudio": 46.63
+      }
     },
     {
       "id": "elevenlabs",
@@ -81,13 +108,22 @@
       "prueba": "https://api.elevenlabs.io/v1/models",
       "consola": "https://elevenlabs.io/app/settings/api-keys",
       "docs": "https://elevenlabs.io/docs/capabilities/speech-to-text",
-      "modelos": ["scribe_v2"],
+      "modelos": [
+        "scribe_v2"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 1800,
       "formatoTrozo": "flac",
-      "limites": { "audioSegMes": 16200 }
+      "limites": {
+        "audioSegMes": 16200
+      },
+      "vivoUrl": "wss://api.elevenlabs.io/v1/speech-to-text/realtime",
+      "vivoModelos": [
+        "scribe_v2_realtime",
+        "scribe_v3_live"
+      ]
     },
     {
       "id": "deepgram",
@@ -98,13 +134,25 @@
       "prueba": "https://api.deepgram.com/v1/projects",
       "consola": "https://console.deepgram.com",
       "docs": "https://developers.deepgram.com/docs/pre-recorded-audio",
-      "modelos": ["nova-3", "nova-2"],
+      "modelos": [
+        "nova-3",
+        "nova-2"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 1200,
       "formatoTrozo": "flac",
-      "limites": { "credito": 200, "moneda": "USD", "costeHora": 0.29 }
+      "limites": {
+        "credito": 200,
+        "moneda": "USD",
+        "costeHora": 0.29
+      },
+      "vivoUrl": "wss://api.deepgram.com/v1/listen",
+      "vivoModelos": [
+        "nova-3",
+        "nova-2"
+      ]
     },
     {
       "id": "assemblyai",
@@ -115,13 +163,25 @@
       "prueba": "https://api.assemblyai.com/v2/transcript?limit=1",
       "consola": "https://www.assemblyai.com/dashboard",
       "docs": "https://www.assemblyai.com/docs/pre-recorded-audio/select-the-speech-model",
-      "modelos": ["assemblyai-stt-3-7", "universal-2"],
+      "modelos": [
+        "assemblyai-stt-3-7",
+        "universal-2"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 3600,
       "formatoTrozo": "flac",
-      "limites": { "credito": 50, "moneda": "USD", "costeHora": 0.27 }
+      "limites": {
+        "credito": 50,
+        "moneda": "USD",
+        "costeHora": 0.27
+      },
+      "vivoUrl": "wss://streaming.assemblyai.com/v3/ws",
+      "vivoModelos": [
+        "universal-3-6-pro",
+        "assemblyai-stt-3-7-realtime"
+      ]
     },
     {
       "id": "speechmatics",
@@ -132,13 +192,25 @@
       "prueba": "https://eu1.asr.api.speechmatics.com/v2/jobs?limit=1",
       "consola": "https://portal.speechmatics.com",
       "docs": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
-      "modelos": ["enhanced", "standard"],
+      "modelos": [
+        "enhanced",
+        "standard"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 3600,
       "formatoTrozo": "flac",
-      "limites": { "credito": 100, "moneda": "USD", "costeHora": 0.67 }
+      "limites": {
+        "credito": 100,
+        "moneda": "USD",
+        "costeHora": 0.67
+      },
+      "vivoUrl": "wss://eu.rt.speechmatics.com/v2",
+      "vivoModelos": [
+        "enhanced",
+        "standard"
+      ]
     },
     {
       "id": "gladia",
@@ -149,13 +221,24 @@
       "prueba": "https://api.gladia.io/v2/pre-recorded?limit=1",
       "consola": "https://app.gladia.io",
       "docs": "https://docs.gladia.io/chapters/pre-recorded-stt/getting-started",
-      "modelos": ["solaria-1", "solaria-3"],
+      "modelos": [
+        "solaria-1",
+        "solaria-3"
+      ],
       "hablantes": true,
       "vivo": true,
       "entrenaConDatos": false,
       "maxSegundosTrozo": 3600,
       "formatoTrozo": "flac",
-      "limites": { "credito": 50, "moneda": "EUR", "costeHora": 0.61 }
+      "limites": {
+        "credito": 50,
+        "moneda": "EUR",
+        "costeHora": 0.61
+      },
+      "vivoUrl": "https://api.gladia.io/v2/live",
+      "vivoModelos": [
+        "solaria-1"
+      ]
     },
     {
       "id": "openai",
@@ -166,7 +249,11 @@
       "prueba": "https://api.openai.com/v1/models",
       "consola": "https://platform.openai.com/api-keys",
       "docs": "https://developers.openai.com/api/docs/guides/speech-to-text",
-      "modelos": ["gpt-transcribe", "gpt-4o-mini-transcribe", "whisper-1"],
+      "modelos": [
+        "gpt-transcribe",
+        "gpt-4o-mini-transcribe",
+        "whisper-1"
+      ],
       "hablantes": false,
       "vivo": false,
       "entrenaConDatos": false,
@@ -174,5 +261,6 @@
       "formatoTrozo": "flac",
       "limites": {}
     }
-  ]
+  ],
+  "_notaVivo": "Streaming (transcripción en vivo) verificado el 2026-12-15 en la documentación oficial de cada proveedor: vivoUrl es el WebSocket (Gladia: el POST que devuelve la URL del WebSocket) y vivoModelos los modelos de tiempo real (el primero es el predeterminado)."
 }

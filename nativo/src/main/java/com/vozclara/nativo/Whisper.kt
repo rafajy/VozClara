@@ -26,10 +26,14 @@ object Whisper {
     external fun cancelar(contexto: Long)
     external fun infoSistema(): String
 
-    /** PCM mono a 16 kHz en [-1, 1]. Devuelve 0 si termina, 1 si se canceló y < 0 si falla. */
+    /**
+     * PCM mono a 16 kHz en [-1, 1]. Devuelve 0 si termina, 1 si se canceló y < 0 si falla.
+     * [audioCtx] > 0 limita el codificador a esa cantidad de tramas (50 por segundo; 0 = 30 s completos).
+     * [sinContexto] = no usar el texto de llamadas anteriores como contexto.
+     */
     external fun transcribir(
         contexto: Long, pcm: FloatArray, hilos: Int, haz: Int, temperatura: Float, umbralNoVoz: Float,
-        prompt: String?, maxLongitud: Int, oyente: OyenteWhisper,
+        prompt: String?, maxLongitud: Int, audioCtx: Int, sinContexto: Boolean, oyente: OyenteWhisper,
     ): Int
 }
 

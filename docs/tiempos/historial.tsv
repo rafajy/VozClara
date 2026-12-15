@@ -60,3 +60,15 @@
 05	fase	5	Instalación y prueba de humo	movil	3	0.3
 05	fase	6	Pruebas funcionales en el móvil	movil	8	4.0
 05	fase	7	Revisión del verificador e informe	revision	10	0.3
+06	fase	1	Planificación de la fase	dev	15	4.7
+06	fase	2.1	Catálogo proveedores.json verificado y modelo de datos	dev	8	0.8
+06	fase	2.2	Claves cifradas, ajustes de nube y contador de uso (BD v5)	dev	10	1.9
+06	fase	2.3	Clientes HTTP de los 10 proveedores y troceado por silencios	dev	20	3.4
+06	fase	2.4	MotorNube, selector automático y worker con cambio de proveedor	dev	12	2.3
+06	fase	2.5	UI: Ajustes de proveedores, guía, probar conexión, asistente y Transcribir	dev	15	4.0
+06	fase	2.6	Tests unitarios de troceado, parseo y selector	dev	8	1.3
+06	fase	3	Verificación interna (compilar, tests, lint)	dev	30	3.0
+06	fase	4	Compilación del APK	dev	5	0.3
+06	fase	5	Instalación y prueba de humo	movil	3	0.4
+06	fase	6	Pruebas funcionales en el móvil	movil	6	2.5
+06	fase	7	Revisión del verificador e informe	revision	10	9.1

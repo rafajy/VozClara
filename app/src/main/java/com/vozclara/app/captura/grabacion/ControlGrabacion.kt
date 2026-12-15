@@ -25,6 +25,18 @@ data class EstadoGrabacion(
     val historial: List<Float> = emptyList(),
     val marcadores: Int = 0,
     val simulada: Boolean = false,
+    /** Transcripción en vivo (null = desactivada). */
+    val vivo: EstadoVivo? = null,
+)
+
+/** Texto en vivo que ve la pantalla Grabar. [error] = clave del motivo si se detuvo (la grabación sigue). */
+data class EstadoVivo(
+    val etiqueta: String,
+    val preparando: Boolean = true,
+    val confirmado: String = "",
+    val provisional: String = "",
+    val error: String? = null,
+    val terminando: Boolean = false,
 )
 
 /**
@@ -45,6 +57,7 @@ class ControlGrabacion @Inject constructor() {
     val activa: Boolean get() = _estado.value.fase != FaseGrabacion.INACTIVA
 
     internal fun publicar(cambio: (EstadoGrabacion) -> EstadoGrabacion) = _estado.update(cambio)
+    internal fun publicarVivo(cambio: (EstadoVivo) -> EstadoVivo) = _estado.update { e -> e.vivo?.let { e.copy(vivo = cambio(it)) } ?: e }
     internal fun reiniciar() { _estado.value = EstadoGrabacion() }
     internal fun avisar(a: AvisoGrabacion) { _aviso.value = a }
     internal fun marcarGuardada(g: GrabacionGuardada) { _guardada.value = g }

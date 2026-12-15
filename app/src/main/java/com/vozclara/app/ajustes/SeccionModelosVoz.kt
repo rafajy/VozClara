@@ -38,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.vozclara.app.R
+import com.vozclara.app.captura.FilaChips
 import com.vozclara.app.comun.EstadoGlobal
 import com.vozclara.app.comun.Formato
 import com.vozclara.app.comun.ModoUso
@@ -70,6 +71,8 @@ class ModelosVozViewModel @Inject constructor(
 
     /** El predeterminado fija el modelo exacto; si es el de una calidad, también cambia la calidad. */
     fun hacerPredeterminado(m: ModeloWhisper) = global.cambiarTranscripcion { it.copy(modelo = m.id, calidad = m.calidad) }
+    /** Modelo de la transcripción en vivo (null = el más rápido descargado). */
+    fun cambiarModeloVivo(id: String?) = global.cambiarGrabacion { it.copy(vivoModelo = id) }
     fun predeterminadoDe(modelo: String?): String = modelo ?: CatalogoModelos.predeterminado(gestor.catalogo).id
 }
 
@@ -114,6 +117,20 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 alBorrar = { borrar = m },
                 alPredeterminado = { vm.hacerPredeterminado(m) },
             )
+        }
+        item {
+            val instalados = modelos.filter { estados[it.id] is EstadoModelo.Descargado }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                FilaChips(
+                    stringResource(R.string.ajustes_modelo_vivo),
+                    listOf<Pair<String?, String>>(null to stringResource(R.string.vivo_modelo_auto)) + instalados.map { it.id to it.nombre },
+                    ajustes?.grabacion?.vivoModelo?.takeIf { id -> instalados.any { it.id == id } }, true,
+                ) { vm.cambiarModeloVivo(it) }
+                Text(
+                    stringResource(R.string.ajustes_modelo_vivo_detalle),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
     }
