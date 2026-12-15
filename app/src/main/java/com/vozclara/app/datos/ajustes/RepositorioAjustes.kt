@@ -5,13 +5,16 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.vozclara.app.captura.AjustesGrabacion
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.TemaApp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +26,12 @@ data class Ajustes(
     val tema: TemaApp = TemaApp.SISTEMA,
     val colorDinamico: Boolean = true,
     val bienvenidaVista: Boolean = false,
+    val grabacion: AjustesGrabacion = AjustesGrabacion(),
+    /** Audio sobre el que trabajan Tratar, Transcribir, Texto y Resumir (§0.2). */
+    val audioActivoId: Long? = null,
+    /** Laboratorio (solo depuración): «Simular grabación desde archivo». */
+    val simulacionActiva: Boolean = false,
+    val simulacionUri: String? = null,
 )
 
 @Singleton
@@ -34,6 +43,10 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val TEMA = stringPreferencesKey("tema")
         val DINAMICO = booleanPreferencesKey("color_dinamico")
         val BIENVENIDA = booleanPreferencesKey("bienvenida_vista")
+        val GRABACION = stringPreferencesKey("grabacion")
+        val AUDIO_ACTIVO = longPreferencesKey("audio_activo")
+        val SIMULACION = booleanPreferencesKey("lab_simulacion")
+        val SIMULACION_URI = stringPreferencesKey("lab_simulacion_uri")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -42,6 +55,14 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
     suspend fun cambiarTema(tema: TemaApp) = almacen.edit { it[Claves.TEMA] = tema.name }
     suspend fun cambiarColorDinamico(activo: Boolean) = almacen.edit { it[Claves.DINAMICO] = activo }
     suspend fun marcarBienvenidaVista() = almacen.edit { it[Claves.BIENVENIDA] = true }
+    suspend fun cambiarGrabacion(cambio: (AjustesGrabacion) -> AjustesGrabacion) = almacen.edit {
+        it[Claves.GRABACION] = json.encodeToString(AjustesGrabacion.serializer(), cambio(leerGrabacion(it[Claves.GRABACION])))
+    }
+    suspend fun cambiarAudioActivo(id: Long?) = almacen.edit { if (id == null) it.remove(Claves.AUDIO_ACTIVO) else it[Claves.AUDIO_ACTIVO] = id }
+    suspend fun cambiarSimulacion(activa: Boolean, uri: String?) = almacen.edit {
+        it[Claves.SIMULACION] = activa
+        if (uri == null) it.remove(Claves.SIMULACION_URI) else it[Claves.SIMULACION_URI] = uri
+    }
 
     companion object {
         fun leer(p: Preferences): Ajustes = Ajustes(
@@ -49,7 +70,17 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             tema = enumSeguro(p[Claves.TEMA], TemaApp.SISTEMA),
             colorDinamico = p[Claves.DINAMICO] ?: true,
             bienvenidaVista = p[Claves.BIENVENIDA] ?: false,
+            grabacion = leerGrabacion(p[Claves.GRABACION]),
+            audioActivoId = p[Claves.AUDIO_ACTIVO],
+            simulacionActiva = p[Claves.SIMULACION] ?: false,
+            simulacionUri = p[Claves.SIMULACION_URI],
         )
+
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+        /** Lee las opciones de grabación; si el JSON está dañado o es de otra versión, usa los valores por defecto. */
+        fun leerGrabacion(texto: String?): AjustesGrabacion =
+            texto?.let { runCatching { json.decodeFromString(AjustesGrabacion.serializer(), it) }.getOrNull() } ?: AjustesGrabacion()
 
         inline fun <reified E : Enum<E>> enumSeguro(texto: String?, defecto: E): E =
             enumValues<E>().firstOrNull { it.name == texto } ?: defecto

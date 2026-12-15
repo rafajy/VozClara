@@ -50,6 +50,7 @@ class AjustesViewModel @Inject constructor(private val global: EstadoGlobal) : V
     fun cambiarTema(t: TemaApp) = global.cambiarTema(t)
     fun cambiarColorDinamico(a: Boolean) = global.cambiarColorDinamico(a)
     fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
+    fun cambiarSimulacion(activa: Boolean, uri: String?) = global.cambiarSimulacion(activa, uri)
 }
 
 @Composable
@@ -112,6 +113,7 @@ fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltV
                 }
             }
         }
+        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarSimulacion)
         else -> EstadoVacio(
             icono = seccion.icono,
             titulo = stringResource(seccion.titulo),

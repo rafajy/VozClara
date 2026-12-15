@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import com.vozclara.app.ajustes.SeccionAjustes
 import com.vozclara.app.busqueda.PantallaBusqueda
 import com.vozclara.app.captura.PantallaCaptura
 import com.vozclara.app.comun.ModoUso
+import com.vozclara.app.comun.Peticion
 import com.vozclara.app.comun.ui.Avisos
 import com.vozclara.app.comun.ui.BarraSuperior
 import com.vozclara.app.comun.ui.LocalAvisos
@@ -74,8 +76,11 @@ private fun NavDestination?.es(ruta: Any): Boolean = this?.hierarchy?.any { it.h
 /** Esqueleto de la app: barra superior, contenido (NavHost), avisos y barra inferior de 6 destinos. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit) {
+fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit, peticion: Peticion? = null, alPeticionHecha: () -> Unit = {}) {
     val nav = rememberNavController()
+    LaunchedEffect(peticion) {
+        if (peticion != null) { nav.irADestino(RutaCaptura); alPeticionHecha() }
+    }
     val entrada by nav.currentBackStackEntryAsState()
     val destino = entrada?.destination
     val snackbar = remember { SnackbarHostState() }
@@ -149,7 +154,7 @@ fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit) {
                 popExitTransition = { fadeOut(tween(120)) },
             ) {
                 composable<RutaInicio> { PantallaInicio(alIrA = { nav.irADestino(it.ruta) }) }
-                composable<RutaCaptura> { PantallaCaptura() }
+                composable<RutaCaptura> { PantallaCaptura(alIrA = { nav.irADestino(it.ruta) }) }
                 composable<RutaTratamiento> { PantallaTratamiento(elegirAudio, grabarImportar) }
                 composable<RutaTranscripcion> { PantallaTranscripcion(elegirAudio, grabarImportar) }
                 composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar) }

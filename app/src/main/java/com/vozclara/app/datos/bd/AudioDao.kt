@@ -22,4 +22,25 @@ interface AudioDao {
 
     @Update
     suspend fun actualizar(audio: Audio)
+
+    @Query("UPDATE audio SET nombre = :nombre WHERE id = :id")
+    suspend fun renombrar(id: Long, nombre: String)
+
+    @Query("UPDATE audio SET rutaOriginal = :ruta WHERE id = :id")
+    suspend fun cambiarRuta(id: Long, ruta: String)
+
+    @Query("DELETE FROM audio WHERE id = :id")
+    suspend fun borrarDefinitivo(id: Long)
+
+    @Query("SELECT * FROM audio WHERE id = :id")
+    fun observar(id: Long): Flow<Audio?>
+}
+
+@Dao
+interface MarcadorDao {
+    @Insert
+    suspend fun insertar(marcadores: List<Marcador>)
+
+    @Query("SELECT * FROM marcador WHERE audioId = :audioId ORDER BY tiempoMs")
+    fun observar(audioId: Long): Flow<List<Marcador>>
 }

@@ -36,7 +36,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.getValue
 import com.vozclara.app.R
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** Muestra un aviso breve (snackbar) desde cualquier pantalla. */
 fun interface Avisos { fun mostrar(texto: String) }
@@ -119,7 +129,23 @@ fun PantallaSinAudioActivo(
     texto: String,
     alElegirAudio: () -> Unit,
     alGrabarImportar: () -> Unit,
+    vm: AudioActivoViewModel = hiltViewModel(),
 ) {
+    val audio by vm.audio.collectAsStateWithLifecycle()
+    val elegido = audio
+    if (elegido != null) {
+        // Hay audio activo: las herramientas de esta pantalla llegan en sus fases.
+        Column(Modifier.fillMaxSize()) {
+            TarjetaAudioActivo(elegido, alPulsar = alElegirAudio)
+            EstadoVacio(
+                icono = icono,
+                titulo = stringResource(R.string.funcion_proxima_titulo),
+                texto = stringResource(R.string.funcion_proxima),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         TarjetaAudioActivoVacia(alPulsar = alElegirAudio)
         EstadoVacio(
@@ -153,6 +179,43 @@ fun TarjetaAudioActivoVacia(alPulsar: () -> Unit) {
                     stringResource(R.string.audio_activo_ninguno_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@dagger.hilt.android.lifecycle.HiltViewModel
+class AudioActivoViewModel @javax.inject.Inject constructor(
+    global: com.vozclara.app.comun.EstadoGlobal,
+    dao: com.vozclara.app.datos.bd.AudioDao,
+) : androidx.lifecycle.ViewModel() {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val audio: kotlinx.coroutines.flow.StateFlow<com.vozclara.app.datos.bd.Audio?> = global.ajustes
+        .map { it?.audioActivoId }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observar(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+}
+
+/** Tarjeta del audio activo (§0.2): nombre y duración; al tocarla se elige otro audio. */
+@Composable
+fun TarjetaAudioActivo(audio: com.vozclara.app.datos.bd.Audio, alPulsar: () -> Unit) {
+    Card(
+        onClick = alPulsar,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Row(Modifier.padding(16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.AudioFile, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(audio.nombre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(
+                    stringResource(R.string.audio_activo_detalle, com.vozclara.app.comun.Formato.duracion(audio.duracionMs)),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.vozclara.app.datos.bd.AudioDao
 import com.vozclara.app.datos.bd.BaseDatos
+import com.vozclara.app.datos.bd.MarcadorDao
 import com.vozclara.app.datos.bd.Migraciones
 import dagger.Module
 import dagger.Provides
@@ -23,4 +24,7 @@ object ModuloDatos {
 
     @Provides
     fun audioDao(bd: BaseDatos): AudioDao = bd.audioDao()
+
+    @Provides
+    fun marcadorDao(bd: BaseDatos): MarcadorDao = bd.marcadorDao()
 }

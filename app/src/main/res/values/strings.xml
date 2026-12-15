@@ -63,10 +63,6 @@
     <string name="vacio_transcribir">Cuando elijas un audio, aquí podrás convertirlo en texto.</string>
     <string name="vacio_texto">Aquí aparecerá la transcripción del audio para leerla y editarla.</string>
     <string name="vacio_resumir">Aquí obtendrás un resumen con lo esencial del audio.</string>
-    <string name="vacio_grabar_titulo">Graba o importa tu primer audio</string>
-    <string name="vacio_grabar_desc">Pronto podrás grabar con el micrófono o traer audios y vídeos desde otras apps.</string>
-    <string name="accion_grabar">Grabar</string>
-    <string name="accion_importar">Importar</string>
     <string name="proximamente">Disponible en una próxima versión.</string>
     <string name="vacio_gestion_titulo">Aún no tienes audios</string>
     <string name="vacio_gestion_desc">Los audios que grabes o importes aparecerán aquí.</string>
@@ -124,4 +120,120 @@
     <string name="bienvenida_siguiente">Siguiente</string>
     <string name="bienvenida_empezar">Empezar</string>
     <string name="cd_pagina">Página %1$d de %2$d</string>
+
+    <!-- Acciones comunes -->
+    <string name="accion_cancelar">Cancelar</string>
+    <string name="accion_entendido">Entendido</string>
+    <string name="accion_guardar">Guardar</string>
+    <string name="accion_marcar">Marcar</string>
+    <string name="accion_parar">Parar</string>
+    <string name="accion_pausar">Pausar</string>
+    <string name="accion_reanudar">Reanudar</string>
+    <string name="accion_reproducir">Reproducir</string>
+    <string name="valor_auto">Auto</string>
+    <string name="valor_khz">%1$s kHz</string>
+    <string name="estado_desplegado">desplegado</string>
+    <string name="estado_plegado">plegado</string>
+    <string name="funcion_proxima_titulo">Muy pronto</string>
+    <string name="funcion_proxima">Esta función llegará en una próxima versión de VozClara. Ya puedes grabar, importar y ver tus audios en Gestión.</string>
+    <string name="audio_activo_detalle">Duración %1$s · toca para cambiar</string>
+    <string name="cd_audio_activo">Audio activo</string>
+
+    <!-- Grabar -->
+    <string name="grabar_listo">Listo para grabar</string>
+    <string name="grabar_guardando">Guardando…</string>
+    <string name="grabar_estado_simulacion">%1$s · simulación</string>
+    <string name="grabar_saturacion">¡Saturación! Aléjate del micrófono o baja la ganancia.</string>
+    <string name="grabar_nivel">Nivel: %1$s dB</string>
+    <string name="grabar_nivel_reposo">Nivel del micrófono</string>
+    <string name="grabar_sin_permiso">Sin permiso de micrófono no se puede grabar. Puedes darlo en los ajustes de Android.</string>
+    <string name="cd_empezar_grabacion">Empezar a grabar</string>
+    <string name="cd_parar_grabacion">Parar y guardar la grabación</string>
+    <string name="cd_onda_en_vivo">Forma de onda en vivo</string>
+    <plurals name="grabar_marcadores">
+        <item quantity="one">%1$d marcador</item>
+        <item quantity="other">%1$d marcadores</item>
+    </plurals>
+    <string name="grabacion_nombre_auto">Grabación %1$s</string>
+    <string name="marcador_titulo">Nuevo marcador</string>
+    <string name="marcador_nota">Nota (opcional)</string>
+    <string name="guardada_titulo">Grabación guardada</string>
+    <string name="guardada_nombre">Nombre</string>
+    <string name="guardada_acciones">¿Qué quieres hacer ahora?</string>
+    <string name="aviso_micro_no_disponible">No se pudo usar el micrófono. Puede que otra app lo esté usando o que la configuración elegida no sea compatible.</string>
+    <string name="aviso_micro_interrumpido">El micrófono dejó de responder: se ha guardado lo grabado hasta entonces.</string>
+    <string name="aviso_formato_no_compatible">Este móvil no puede grabar con el formato elegido. Prueba otro formato o frecuencia en Opciones de grabación.</string>
+    <string name="aviso_sin_micro_externo">No hay micrófono externo conectado: se usa el del móvil.</string>
+    <string name="aviso_parada_silencio">La grabación se detuvo sola tras el silencio y se ha guardado.</string>
+    <string name="aviso_fin_simulacion">El archivo simulado ha terminado: grabación guardada.</string>
+    <string name="aviso_error_guardar">No se pudo guardar la grabación.</string>
+    <string name="aviso_demasiado_corta">La grabación era demasiado corta y no se ha guardado.</string>
+
+    <!-- Opciones de grabación -->
+    <string name="opciones_grabacion">Opciones de grabación</string>
+    <string name="opciones_resumen_simple">Calidad automática, pensada para voz</string>
+    <string name="opciones_resumen">%1$s · %2$s kHz · %3$s</string>
+    <string name="opciones_bloqueadas">Las opciones se pueden cambiar cuando no se está grabando.</string>
+    <string name="opcion_calidad">Calidad</string>
+    <string name="calidad_voz">Voz</string>
+    <string name="calidad_alta">Alta</string>
+    <string name="calidad_maxima">Máxima</string>
+    <string name="opcion_microfono">Micrófono</string>
+    <string name="micro_externo">Micrófono externo</string>
+    <string name="opcion_ganancia">Ganancia</string>
+    <string name="ganancia_manual">Manual</string>
+    <string name="opcion_ganancia_db">Ganancia: %1$s dB</string>
+    <string name="opcion_parar_silencio">Parar por silencio</string>
+    <string name="opcion_formato">Formato</string>
+    <string name="opcion_frecuencia">Frecuencia de muestreo</string>
+    <string name="opcion_bits">Bits por muestra</string>
+    <string name="opcion_canales">Canales</string>
+    <string name="canales_mono">Mono</string>
+    <string name="canales_estereo">Estéreo</string>
+    <string name="opcion_fuente">Fuente de Android</string>
+    <string name="fuente_voice_recognition">Reconocimiento de voz (VOICE_RECOGNITION)</string>
+    <string name="fuente_mic">Micrófono (MIC)</string>
+    <string name="fuente_camcorder">Vídeo (CAMCORDER)</string>
+    <string name="fuente_unprocessed">Sin procesar (UNPROCESSED)</string>
+    <string name="opcion_agc">Control automático de ganancia (AGC)</string>
+    <string name="opcion_supresion">Supresión de ruido del sistema</string>
+    <string name="opcion_umbral_silencio">Umbral de silencio: %1$s dB</string>
+    <string name="opcion_minutos_silencio">Minutos de silencio para parar: %1$d</string>
+
+    <!-- Importar -->
+    <string name="importar_titulo">Importar</string>
+    <string name="importar_desc">Audios o vídeos desde archivos, Drive, descargas, WhatsApp… Puedes elegir varios a la vez.</string>
+    <string name="importar_elegir">Elegir archivos</string>
+    <string name="importar_recortar">Recortar inicio y final al importar</string>
+    <string name="importar_quitar_inicio">Quitar del inicio (s)</string>
+    <string name="importar_quitar_final">Quitar del final (s)</string>
+    <string name="importar_progreso">Importando %1$d de %2$d: %3$s</string>
+    <plurals name="importar_hechos">
+        <item quantity="one">%1$d audio importado. Ya está en Gestión.</item>
+        <item quantity="other">%1$d audios importados. Ya están en Gestión.</item>
+    </plurals>
+    <string name="importar_error">No se pudo importar «%1$s»: formato no compatible o archivo dañado.</string>
+    <string name="compartir_etiqueta">Importar en VozClara</string>
+
+    <!-- Notificación, mosaico y acceso directo -->
+    <string name="notif_canal_grabacion">Grabación</string>
+    <string name="notif_grabando">Grabando</string>
+    <string name="notif_en_pausa">En pausa</string>
+    <string name="notif_toca_volver">Toca para volver a VozClara</string>
+    <string name="mosaico_grabar">Grabar</string>
+    <string name="mosaico_parar">Parar grabación</string>
+    <string name="atajo_grabar">Grabar</string>
+    <string name="atajo_grabar_largo">Empezar a grabar</string>
+
+    <!-- Gestión -->
+    <string name="gestion_detalle">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="gestion_activado">«%1$s» es ahora el audio activo</string>
+    <string name="origen_grabado">Grabado</string>
+    <string name="origen_importado">Importado</string>
+    <string name="origen_compartido">Compartido desde otra app</string>
+
+    <!-- Laboratorio (solo depuración) -->
+    <string name="lab_simular">Simular grabación desde archivo</string>
+    <string name="lab_simular_sin_archivo">Ningún archivo elegido</string>
+    <string name="lab_simular_elegir">Elegir archivo de audio</string>
 </resources>

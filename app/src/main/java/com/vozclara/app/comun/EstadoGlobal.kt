@@ -1,5 +1,6 @@
 package com.vozclara.app.comun
 
+import com.vozclara.app.captura.AjustesGrabacion
 import com.vozclara.app.datos.ajustes.Ajustes
 import com.vozclara.app.datos.ajustes.RepositorioAjustes
 import kotlinx.coroutines.CoroutineScope
@@ -32,4 +33,7 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
     fun cambiarTema(tema: TemaApp) { ambito.launch { repositorio.cambiarTema(tema) } }
     fun cambiarColorDinamico(activo: Boolean) { ambito.launch { repositorio.cambiarColorDinamico(activo) } }
     fun marcarBienvenidaVista() { ambito.launch { repositorio.marcarBienvenidaVista() } }
+    fun cambiarGrabacion(cambio: (AjustesGrabacion) -> AjustesGrabacion) { ambito.launch { repositorio.cambiarGrabacion(cambio) } }
+    fun cambiarAudioActivo(id: Long?) { ambito.launch { repositorio.cambiarAudioActivo(id) } }
+    fun cambiarSimulacion(activa: Boolean, uri: String?) { ambito.launch { repositorio.cambiarSimulacion(activa, uri) } }
 }

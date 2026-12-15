@@ -1,5 +1,6 @@
 package com.vozclara.app.datos.bd
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -7,16 +8,19 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 
 @Database(
-    entities = [Audio::class, AudioFts::class],
+    entities = [Audio::class, AudioFts::class, Marcador::class],
     version = BaseDatos.VERSION,
     exportSchema = true,
+    // v2 (fase 02): tabla `marcador`. Añadir tablas es seguro con migración automática (esquemas en app/schemas/).
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Conversores::class)
 abstract class BaseDatos : RoomDatabase() {
     abstract fun audioDao(): AudioDao
+    abstract fun marcadorDao(): MarcadorDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NOMBRE = "vozclara.db"
     }
 }

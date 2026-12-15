@@ -2,7 +2,9 @@ package com.vozclara.app.datos.bd
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Fts4
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Origen de un audio. */
@@ -39,4 +41,17 @@ data class Audio(
 data class AudioFts(
     val nombre: String,
     val notas: String,
+)
+
+/** Marca de tiempo puesta durante la grabación (botón «Marcar»; en Avanzado con nota). */
+@Entity(
+    tableName = "marcador",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class Marcador(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    val tiempoMs: Long,
+    val nota: String = "",
 )
