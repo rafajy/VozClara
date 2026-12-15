@@ -9,6 +9,8 @@ import com.vozclara.app.MainActivity
 import com.vozclara.app.R
 import com.vozclara.app.datos.archivos.ArchivosAudio
 import com.vozclara.app.datos.bd.AudioDao
+import com.vozclara.app.datos.bd.Hablante
+import com.vozclara.app.datos.bd.HablanteDao
 import com.vozclara.app.datos.bd.Segmento
 import com.vozclara.app.datos.bd.Trabajo
 import com.vozclara.app.datos.bd.TrabajoDao
@@ -20,6 +22,14 @@ import com.vozclara.app.motores.asr.MotorWhisperLocal
 import com.vozclara.app.motores.asr.PalabraAsr
 import com.vozclara.app.motores.asr.SegmentoAsr
 import com.vozclara.app.motores.audio.FormatoNoCompatible
+import com.vozclara.app.motores.hablantes.AlineadorHablantes
+import com.vozclara.app.motores.hablantes.ColoresHablantes
+import com.vozclara.app.motores.hablantes.HablanteDetectado
+import com.vozclara.app.motores.hablantes.HuellaConocida
+import com.vozclara.app.motores.hablantes.MotorHablantesLocal
+import com.vozclara.app.motores.hablantes.OpcionesHablantes
+import com.vozclara.app.motores.hablantes.TurnoHablante
+import com.vozclara.app.motores.hablantes.VocesConocidas
 import com.vozclara.app.motores.audio.PreparadorAsr
 import com.vozclara.app.motores.nube.CambioProveedor
 import com.vozclara.app.motores.nube.ErrorNube
@@ -45,6 +55,8 @@ import kotlin.coroutines.coroutineContext
 /**
  * Transcribe un audio en primer plano: prepara el PCM de 16 kHz, carga el modelo y guarda cada segmento
  * en cuanto sale (vista previa). Al terminar deja la transcripción como activa; si se cancela o falla, la borra.
+ * Con hablantes (fase 08), después reconoce quién habla (etiquetas de la nube o sherpa-onnx en el móvil).
+ * Con [CLAVE_BASE] solo reconoce hablantes sobre una transcripción ya hecha: crea una versión nueva con ellos.
  */
 @HiltWorker
 class TranscripcionWorker @AssistedInject constructor(
@@ -57,6 +69,8 @@ class TranscripcionWorker @AssistedInject constructor(
     private val motor: MotorWhisperLocal,
     private val nube: MotorNube,
     private val cola: ColaTrabajos,
+    private val hablantes: MotorHablantesLocal,
+    private val hablanteDao: HablanteDao,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
@@ -83,14 +97,17 @@ class TranscripcionWorker @AssistedInject constructor(
         if (trabajos.obtener(idTrabajo)?.estado == Trabajo.CANCELADO) return@withContext Result.success()
         val audioId = inputData.getLong(CLAVE_AUDIO, -1)
         val opciones = runCatching { ColaTrabajos.leerOpciones(inputData.getString(CLAVE_OPCIONES).orEmpty()) }.getOrNull()
+        val opcionesHablantes = inputData.getString(CLAVE_HABLANTES)?.let { runCatching { ColaTrabajos.leerHablantes(it) }.getOrNull() }
+        val baseId = inputData.getLong(CLAVE_BASE, -1).takeIf { it > 0 }
         val audio = audios.obtener(audioId)
-        if (audio == null || opciones == null) {
+        if (audio == null || opciones == null || (baseId != null && opcionesHablantes == null)) {
             trabajos.terminar(idTrabajo, Trabajo.ERROR, texto(R.string.trabajo_error_audio), null)
             return@withContext Result.failure()
         }
         nombreAudio = audio.nombre
         val inicio = System.currentTimeMillis()
         var transcripcionId: Long? = null
+        var avisoHablantes: String? = null
         try {
             etapa(ETAPA_PREPARANDO, 0f, null)
             runCatching { setForeground(primerPlano(0f, texto(R.string.etapa_preparando))) }
@@ -101,6 +118,14 @@ class TranscripcionWorker @AssistedInject constructor(
             }, { isStopped })
             coroutineContext.ensureActive()
 
+            if (baseId != null) {
+                // El id se guarda nada más crear la copia: si el reconocimiento falla o se cancela, el catch la borra.
+                val copia = copiarBase(audio.id, baseId)
+                transcripcionId = copia.id
+                hablantesDeCopia(copia, wav, duracion, opcionesHablantes!!)
+                terminarBien(copia.id, audio.id, inicio)
+                return@withContext Result.success()
+            }
             val desde = inputData.getLong(CLAVE_DESDE, -1).takeIf { it >= 0 }?.coerceAtMost(duracion) ?: 0L
             val hasta = inputData.getLong(CLAVE_HASTA, -1).takeIf { it > desde }?.coerceAtMost(duracion) ?: duracion
             val esFragmento = desde > 0 || hasta < duracion
@@ -124,6 +149,7 @@ class TranscripcionWorker @AssistedInject constructor(
             }
 
             val inicioAsr = System.currentTimeMillis()
+            val finAsr = if (opcionesHablantes != null) 1f - PESO_HABLANTES else 1f
             val resultado = coroutineScope {
                 // Los segmentos llegan desde el hilo nativo: se guardan en orden con un canal.
                 val canal = Channel<SegmentoAsr>(Channel.UNLIMITED)
@@ -131,7 +157,7 @@ class TranscripcionWorker @AssistedInject constructor(
                     for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, s)))
                 }
                 fun avance(p: Float, etapa: String) {
-                    val total = PESO_PREPARAR + p * (1 - PESO_PREPARAR)
+                    val total = PESO_PREPARAR + p * (finAsr - PESO_PREPARAR)
                     val transcurrido = System.currentTimeMillis() - inicioAsr
                     val restante = if (p > 0.03f) ((transcurrido / p) * (1 - p) / 1000).toLong() else null
                     actualizar(etapa, total, restante)
@@ -152,11 +178,15 @@ class TranscripcionWorker @AssistedInject constructor(
             }
             if (resultado.cancelado) throw CancellationException()
             if (enNube) transcripciones.cambiarMotor(transcripcionId, resultado.motor, resultado.modelo)
-            transcripciones.activar(transcripcionId, audio.id, System.currentTimeMillis() - inicio)
-            trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
-            trabajos.terminar(idTrabajo, Trabajo.HECHO, null, transcripcionId)
-            Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_lista), nombreAudio,
-                R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
+            if (opcionesHablantes != null) {
+                val pcm = AudioPcm(wav, duracion, desde, hasta)
+                val segs = transcripciones.segmentos(transcripcionId).map(::aAsr)
+                // Si falla el reconocimiento de hablantes, la transcripción (que ya costó tiempo o cupo) se guarda sin ellos.
+                avisoHablantes = try {
+                    reconocer(transcripcionId, pcm, segs, resultado.segmentos, opcionesHablantes, finAsr); null
+                } catch (e: ErrorTranscripcion) { mensajeHablantes(e) } catch (e: OutOfMemoryError) { texto(R.string.trabajo_error_memoria) }
+            }
+            terminarBien(transcripcionId, audio.id, inicio, avisoHablantes)
             Result.success()
         } catch (e: CancellationException) {
             marcarParada(transcripcionId)
@@ -169,6 +199,9 @@ class TranscripcionWorker @AssistedInject constructor(
                 is ErrorTranscripcion -> when (e.message) {
                     MotorWhisperLocal.MODELO_NO_INSTALADO -> texto(R.string.trabajo_error_sin_modelo)
                     MotorWhisperLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_modelo_carga)
+                    MotorHablantesLocal.HUELLA_NO_INSTALADA -> texto(R.string.trabajo_error_sin_huella)
+                    MotorHablantesLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_hablantes_carga)
+                    BASE_NO_EXISTE -> texto(R.string.trabajo_error_base)
                     else -> texto(R.string.trabajo_error_motor)
                 }
                 is ErrorNube -> mensajeNube(e)
@@ -184,6 +217,83 @@ class TranscripcionWorker @AssistedInject constructor(
                 R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TRANSCRIBIR)
             Result.failure()
         }
+    }
+
+    /** [aviso]: la transcripción se guardó, pero sin hablantes (motivo); se muestra en Trabajos y en la notificación. */
+    private suspend fun terminarBien(transcripcionId: Long, audioId: Long, inicio: Long, aviso: String? = null) {
+        transcripciones.activar(transcripcionId, audioId, System.currentTimeMillis() - inicio)
+        trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
+        val nota = aviso?.let { texto(R.string.trabajo_sin_hablantes, it) }
+        trabajos.terminar(idTrabajo, Trabajo.HECHO, nota, transcripcionId)
+        Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_lista), nota ?: nombreAudio,
+            R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
+    }
+
+    private fun mensajeHablantes(e: ErrorTranscripcion): String = when (e.message) {
+        MotorHablantesLocal.HUELLA_NO_INSTALADA -> texto(R.string.trabajo_error_sin_huella)
+        MotorHablantesLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_hablantes_carga)
+        else -> texto(R.string.trabajo_error_motor)
+    }
+
+    /** «Reconocer hablantes» sobre una transcripción ya hecha: copia sus segmentos en una versión nueva con hablantes. */
+    private class Copia(val id: Long, val base: Transcripcion, val segs: List<SegmentoAsr>)
+
+    private suspend fun copiarBase(audioId: Long, baseId: Long): Copia {
+        val base = transcripciones.obtener(baseId)?.takeIf { it.audioId == audioId } ?: throw ErrorTranscripcion(BASE_NO_EXISTE)
+        val segs = transcripciones.segmentos(baseId).map(::aAsr)
+        if (segs.isEmpty()) throw ErrorTranscripcion(BASE_NO_EXISTE)
+        val id = transcripciones.insertar(base.copy(id = 0, activa = false, enCurso = true, conHablantes = false, creadaEn = System.currentTimeMillis()))
+        trabajos.ponerResultado(idTrabajo, id)
+        return Copia(id, base, segs)
+    }
+
+    private suspend fun hablantesDeCopia(c: Copia, wav: File, duracion: Long, o: OpcionesHablantes) {
+        val desde = (c.base.fragmentoInicioMs ?: 0L).coerceIn(0, duracion)
+        val hasta = (c.base.fragmentoFinMs ?: duracion).coerceIn(desde, duracion)
+        reconocer(c.id, AudioPcm(wav, duracion, desde, hasta), c.segs, emptyList(), o, PESO_PREPARAR)
+    }
+
+    /**
+     * Reconoce los hablantes de [segs] y los guarda en la transcripción [id]. Usa las etiquetas de la nube ([deNube])
+     * si todas vienen de un único trozo; si no (o no hay), sherpa-onnx en el móvil. Sin huella de voz descargada y
+     * con etiquetas de varios trozos de la nube, se usan esas (cada trozo con sus propios hablantes).
+     */
+    private suspend fun reconocer(id: Long, pcm: AudioPcm, segs: List<SegmentoAsr>, deNube: List<SegmentoAsr>, o: OpcionesHablantes, desde: Float) {
+        if (segs.isEmpty()) return
+        etapa(ETAPA_HABLANTES, desde, null)
+        runCatching { setForeground(primerPlano(desde, texto(R.string.etapa_hablantes))) }
+        val etiquetas = deNube.mapNotNull { it.hablante }
+        val todasEtiquetadas = deNube.isNotEmpty() && etiquetas.size == deNube.size
+        val trozos = etiquetas.map { it.substringBefore('|') }.distinct().size
+        val usarNube = todasEtiquetadas && (trozos == 1 || !hablantes.disponible())
+        val (turnos, detectados) = if (usarNube) {
+            val grupos = LinkedHashMap<String, Int>()
+            deNube.map { TurnoHablante(it.inicioMs, it.finMs, grupos.getOrPut(it.hablante!!) { grupos.size }) } to emptyList<HablanteDetectado>()
+        } else {
+            // Solo las voces registradas con el mismo modelo de huella (las de otro modelo no son comparables).
+            val modeloHuella = hablantes.modeloHuella()
+            val conocidas = hablanteDao.voces().filter { it.modelo == modeloHuella }
+                .mapNotNull { v -> VocesConocidas.huella(v)?.let { HuellaConocida(v.id, it) } }
+            val r = hablantes.diarizar(pcm, o, conocidas) { p -> actualizar(ETAPA_HABLANTES, desde + p * (1f - desde) * 0.95f, null) }
+            r.turnos to r.hablantes
+        }
+        coroutineContext.ensureActive()
+        val (alineados, grupos) = AlineadorHablantes.renumerar(AlineadorHablantes.alinear(segs, turnos, o.solapamiento, o.turnoMinimoMs))
+        val voces = hablanteDao.voces().associateBy { it.id }
+        val lista = grupos.mapIndexed { n, g ->
+            val voz = detectados.getOrNull(g)?.vozConocidaId?.let { voces[it] }
+            Hablante(transcripcionId = id, etiqueta = "H${n + 1}", nombre = voz?.nombre ?: texto(R.string.hablante_n, n + 1),
+                colorArgb = ColoresHablantes.color(n), vozConocidaId = voz?.id, orden = n)
+        }.toMutableList()
+        val hayVarios = alineados.any { it.hablante == AlineadorHablantes.VARIOS }
+        val indiceVarios = lista.size
+        if (hayVarios) lista += Hablante(transcripcionId = id, etiqueta = "VARIOS", nombre = texto(R.string.hablante_varios),
+            colorArgb = ColoresHablantes.VARIOS, orden = indiceVarios, varios = true)
+        val entidades = alineados.map { s ->
+            val h = if (s.hablante == AlineadorHablantes.VARIOS) indiceVarios else s.hablante
+            aEntidad(id, s.segmento).copy(hablanteId = h.toLong())
+        }
+        withContext(NonCancellable) { transcripciones.ponerHablantes(id, lista, entidades) }
     }
 
     /**
@@ -247,6 +357,7 @@ class TranscripcionWorker @AssistedInject constructor(
         kotlinx.coroutines.runBlocking { etapa(etapa, progreso, restante) }
         val textoEtapa = when {
             etapa == ETAPA_PREPARANDO -> texto(R.string.etapa_preparando)
+            etapa == ETAPA_HABLANTES -> texto(R.string.etapa_hablantes_pct, (progreso * 100).toInt())
             etapa.startsWith(ETAPA_NUBE) -> texto(R.string.etapa_nube_pct, nube.nombre(etapa.removePrefix(ETAPA_NUBE)), (progreso * 100).toInt())
             else -> texto(R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
         }
@@ -263,6 +374,13 @@ class TranscripcionWorker @AssistedInject constructor(
         const val CLAVE_OPCIONES = "opciones"
         const val CLAVE_DESDE = "desde"
         const val CLAVE_HASTA = "hasta"
+        /** Opciones de hablantes (JSON); sin ella, transcripción sin hablantes. */
+        const val CLAVE_HABLANTES = "hablantes"
+        /** Transcripción sobre la que solo se reconocen hablantes. */
+        const val CLAVE_BASE = "base"
+        const val ETAPA_HABLANTES = "hablantes"
+        const val BASE_NO_EXISTE = "base_no_existe"
+        private const val PESO_HABLANTES = 0.2f
         const val ETAPA_PREPARANDO = "preparando"
         const val ETAPA_CARGANDO = "cargando"
         const val ETAPA_TRANSCRIBIENDO = "transcribiendo"
@@ -270,6 +388,11 @@ class TranscripcionWorker @AssistedInject constructor(
         const val ETAPA_NUBE = "nube:"
         private const val PESO_PREPARAR = 0.1f
         private val json = Json { encodeDefaults = true }
+
+        fun aAsr(s: Segmento) = SegmentoAsr(
+            s.inicioMs, s.finMs, s.texto, s.confianza,
+            runCatching { json.decodeFromString(ListSerializer(PalabraAsr.serializer()), s.palabrasJson) }.getOrDefault(emptyList()),
+        )
 
         fun aEntidad(transcripcionId: Long, s: SegmentoAsr) = Segmento(
             transcripcionId = transcripcionId, inicioMs = s.inicioMs, finMs = s.finMs, texto = s.texto, confianza = s.confianza,

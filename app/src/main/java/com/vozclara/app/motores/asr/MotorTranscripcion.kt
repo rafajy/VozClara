@@ -25,6 +25,9 @@ data class OpcionesAsr(
     val modelosNube: Map<String, String> = emptyMap(),
     /** Nube: si todos agotan el cupo, se sigue con el modelo local [modelo] (si está descargado). */
     val respaldoLocal: Boolean = true,
+    /** Pedir hablantes a la nube (si el proveedor los da); en local se hace después con sherpa-onnx. */
+    val conHablantes: Boolean = false,
+    val numHablantes: Int? = null,
 )
 
 @Serializable
@@ -35,7 +38,7 @@ data class PalabraAsr(
     @SerialName("p") val prob: Float,
 )
 
-/** [hablante]: etiqueta del proveedor de nube si diariza (p. ej. `speaker_0`); la diarización propia llega en la fase 08. */
+/** [hablante]: etiqueta del proveedor de nube si diariza, con el número de trozo delante (p. ej. `1|speaker_0`). */
 data class SegmentoAsr(
     val inicioMs: Long, val finMs: Long, val texto: String, val confianza: Float, val palabras: List<PalabraAsr>,
     val hablante: String? = null,

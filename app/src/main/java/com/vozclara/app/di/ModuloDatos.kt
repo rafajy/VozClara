@@ -39,6 +39,9 @@ object ModuloDatos {
     fun transcripcionDao(bd: BaseDatos): TranscripcionDao = bd.transcripcionDao()
 
     @Provides
+    fun hablanteDao(bd: BaseDatos): com.vozclara.app.datos.bd.HablanteDao = bd.hablanteDao()
+
+    @Provides
     fun trabajoDao(bd: BaseDatos): TrabajoDao = bd.trabajoDao()
 
     @Provides

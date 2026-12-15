@@ -69,6 +69,10 @@ import com.vozclara.app.datos.bd.Segmento
 import com.vozclara.app.datos.bd.Trabajo
 import com.vozclara.app.motores.asr.AjustesTranscripcion
 import com.vozclara.app.motores.asr.MotorElegido
+import com.vozclara.app.motores.hablantes.AjustesHablantes
+import com.vozclara.app.motores.hablantes.PreajusteHablantes
+import com.vozclara.app.motores.hablantes.PreajustesHablantes
+import com.vozclara.app.motores.hablantes.Solapamiento
 import com.vozclara.app.motores.modelos.CalidadAsr
 import com.vozclara.app.motores.modelos.EstadoModelo
 import com.vozclara.app.trabajos.ColaTrabajos
@@ -146,8 +150,9 @@ private fun ColumnScope.ContenidoTranscribir(
                     val e = estados[av.modelo.id] ?: EstadoModelo.NoDescargado
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.falta_modelo_titulo), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.falta_modelo_texto, av.modelo.nombre, Formato.tamano(LocalContext.current, av.modelo.bytes)))
+                            Text(stringResource(if (av.hablantes) R.string.falta_huella_titulo else R.string.falta_modelo_titulo), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(if (av.hablantes) R.string.falta_huella_texto else R.string.falta_modelo_texto,
+                                av.modelo.nombre, Formato.tamano(LocalContext.current, av.modelo.bytes)))
                             when (e) {
                                 is EstadoModelo.Descargando -> LinearProgressIndicator(progress = { e.fraccion }, modifier = Modifier.fillMaxWidth())
                                 EstadoModelo.Verificando, is EstadoModelo.EnCola -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -201,6 +206,7 @@ private fun ColumnScope.ContenidoTranscribir(
             }
         }
         if (modo == ModoUso.AVANZADO) OpcionesAvanzadas(a, vm, estados)
+        if (modo != ModoUso.SIMPLE) OpcionesDeHablantes(modo, a.hablantes) { c -> vm.cambiar { it.copy(hablantes = c(it.hablantes)) } }
 
         Button(
             onClick = {
@@ -213,11 +219,24 @@ private fun ColumnScope.ContenidoTranscribir(
             Text(stringResource(if (activa != null) R.string.transcribir_otra_vez else R.string.accion_transcribir), Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.titleMedium)
         }
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        Button(
+            onClick = {
+                if (fragmento && modo != ModoUso.SIMPLE) vm.transcribir((desde * duracion).toLong(), (hasta * duracion).toLong(), conHablantes = true)
+                else vm.transcribir(conHablantes = true)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        ) {
             Icon(Icons.Rounded.Groups, contentDescription = null)
-            Text(stringResource(R.string.accion_transcribir_hablantes), Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.accion_transcribir_hablantes), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
-        Text(stringResource(R.string.hablantes_pronto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val act = activa
+        if (act != null) {
+            OutlinedButton(onClick = vm::reconocerHablantes, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Rounded.Groups, contentDescription = null)
+                Text(stringResource(if (act.conHablantes) R.string.accion_rehacer_hablantes else R.string.accion_anadir_hablantes), Modifier.padding(start = 8.dp))
+            }
+            Text(stringResource(R.string.accion_anadir_hablantes_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -230,6 +249,7 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, nombreProveedor:
                 t.etapa == ColaTrabajos.ETAPA_CANCELANDO -> stringResource(R.string.etapa_cancelando)
                 t.etapa == TranscripcionWorker.ETAPA_PREPARANDO -> stringResource(R.string.etapa_preparando)
                 t.etapa == TranscripcionWorker.ETAPA_CARGANDO -> stringResource(R.string.etapa_cargando)
+                t.etapa == TranscripcionWorker.ETAPA_HABLANTES -> stringResource(R.string.etapa_hablantes)
                 t.etapa.startsWith(TranscripcionWorker.ETAPA_NUBE) ->
                     stringResource(R.string.etapa_nube, nombreProveedor(t.etapa.removePrefix(TranscripcionWorker.ETAPA_NUBE)))
                 else -> stringResource(R.string.etapa_transcribiendo)
@@ -416,5 +436,64 @@ private fun Deslizador(titulo: String, valorTexto: String, valor: Float, rango: 
         }
         Slider(value = valor, onValueChange = alCambiar, valueRange = rango, steps = pasos,
             modifier = Modifier.semantics { contentDescription = titulo; stateDescription = valorTexto })
+    }
+}
+
+/** Opciones de hablantes. Medio: número y preajuste. Avanzado: además sensibilidad, rango, turno mínimo, solapamiento. */
+@Composable
+private fun OpcionesDeHablantes(modo: ModoUso, h: AjustesHablantes, cambiar: ((AjustesHablantes) -> AjustesHablantes) -> Unit) {
+    Titulo(stringResource(R.string.opciones_hablantes))
+    val automatico = stringResource(R.string.motor_automatico)
+    Deslizador(stringResource(R.string.opcion_num_hablantes), if (h.numero == 0) automatico else h.numero.toString(), h.numero.toFloat(), 0f..10f, 9) { v ->
+        cambiar { it.copy(numero = v.roundToInt()) }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            PreajusteHablantes.REDUCIR to R.string.preajuste_reducir,
+            PreajusteHablantes.EQUILIBRADO to R.string.preajuste_equilibrado,
+            PreajusteHablantes.SEPARAR to R.string.preajuste_separar,
+        ).forEach { (p, res) ->
+            // Elegir un preajuste vuelve a sus valores (sensibilidad y turno mínimo).
+            FilterChip(selected = h.preajuste == p, onClick = { cambiar { it.copy(preajuste = p, sensibilidad = null, turnoMinimoMs = null) } },
+                label = { Text(stringResource(res)) }, modifier = Modifier.heightIn(min = 48.dp))
+        }
+    }
+    Text(stringResource(when (h.preajuste) {
+        PreajusteHablantes.REDUCIR -> R.string.preajuste_reducir_desc
+        PreajusteHablantes.EQUILIBRADO -> R.string.preajuste_equilibrado_desc
+        PreajusteHablantes.SEPARAR -> R.string.preajuste_separar_desc
+    }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (modo != ModoUso.AVANZADO) return
+    val sens = h.sensibilidad ?: PreajustesHablantes.sensibilidad(h.preajuste)
+    Deslizador(stringResource(R.string.opcion_sensibilidad), sens.toString(), sens.toFloat(), 0f..100f, 19) { v ->
+        cambiar { it.copy(sensibilidad = (v / 5).roundToInt() * 5) }
+    }
+    if (h.numero == 0) {
+        val textoRango = stringResource(R.string.opcion_rango_hablantes)
+        val min = h.minimo.coerceIn(0, 10)
+        val max = (if (h.maximo == 0) 10 else h.maximo).coerceIn(min, 10)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(textoRango, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.rango_hablantes, if (min == 0) 1 else min, max), style = MaterialTheme.typography.bodyMedium)
+        }
+        RangeSlider(
+            value = min.toFloat()..max.toFloat(), valueRange = 0f..10f, steps = 9,
+            onValueChange = { r -> cambiar { it.copy(minimo = r.start.roundToInt(), maximo = r.endInclusive.roundToInt().let { m -> if (m >= 10) 0 else m }) } },
+            modifier = Modifier.padding(horizontal = 8.dp).semantics { contentDescription = textoRango },
+        )
+    }
+    val turno = h.turnoMinimoMs ?: PreajustesHablantes.turnoMinimoMs(h.preajuste)
+    Deslizador(stringResource(R.string.opcion_turno_minimo), stringResource(R.string.segundos_decimal, turno / 1000f), turno.toFloat(), 0f..3000f, 29) { v ->
+        cambiar { it.copy(turnoMinimoMs = (v / 100).roundToInt() * 100L) }
+    }
+    Titulo(stringResource(R.string.opcion_solapamiento))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Solapamiento.DOMINANTE to R.string.solapamiento_dominante, Solapamiento.VARIOS to R.string.solapamiento_varios).forEach { (s, res) ->
+            FilterChip(selected = h.solapamiento == s, onClick = { cambiar { it.copy(solapamiento = s) } }, label = { Text(stringResource(res)) },
+                modifier = Modifier.heightIn(min = 48.dp))
+        }
+    }
+    FilaInterruptor(stringResource(R.string.opcion_voces_conocidas), stringResource(R.string.opcion_voces_conocidas_desc), h.reconocerConocidas) { v ->
+        cambiar { it.copy(reconocerConocidas = v) }
     }
 }

@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 08
+Fase actual: 09
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -10,8 +10,8 @@ Fase actual: 08
 | 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
 | 05 | Motor de audio nativo y transcripción local | hecha (c05) | Probada en el móvil: monologo.wav (39 s) con large‑v3‑turbo‑q5_0 en ≈60 s, texto en español correcto y puntuado; progreso, vista previa y notificación con Cancelar; cancelar conserva la transcripción anterior; descarga del modelo base con SHA‑256 OK; 0 cierres |
 | 06 | Transcripción en la nube | hecha (c06) | Probada en el móvil: sin claves «Nube» deshabilitada con explicación y botón al asistente; clave inválida de Groq → «Probar conexión» muestra 401 claro y la transcripción falla con «Groq rechazó la clave…»; clave de prueba borrada; 0 cierres. 10 proveedores verificados, 64 tests |
-| 07 | Transcripción en vivo | hecha (c07) con corrección sin probar en el móvil | En el móvil: interruptor y selector OK («En el móvil · Whisper Base»), la grabación simulada de 39 s se guardó, pero **no apareció texto en vivo** (whisper tardaba >60 s por tramo). Causa reproducida y corregida en el PC (reintentos de temperatura); la corrección y las del verificador llegan en el próximo APK. 22 tests nuevos (86 en total) |
-| 08 | Reconocimiento de hablantes | pendiente | |
+| 07 | Transcripción en vivo | hecha (c07); texto en vivo **sin funcionar aún en el móvil** | c07 y c08: la grabación (también la simulada) se guarda, pero no sale texto en vivo. Causa encontrada tras la prueba de c08 (el VAD Silero v5 no recibía su contexto y nunca detectaba voz) y corregida en el código; se prueba con el APK de la fase 09 |
+| 08 | Reconocimiento de hablantes | hecha (c08) | Probada en el móvil: «Falta la huella de voz» → descarga en la app; conversacion_3voces (Whisper Base, Equilibrada) → 3 hablantes en orden correcto (≈18 s); número 2 + «Reducir» + «Volver a reconocer» → 2 (≈14 s); voz conocida «Ana» guardada y reconocida por su nombre. Las 24 copias «Prueba NN» borradas. 16 tests nuevos (102 en total) |
 | 09 | Pantalla Texto completa y exportación | pendiente | |
 | 10 | Editor de onda y tratamiento I (DSP clásico) | pendiente | |
 | 11 | Tratamiento de audio II (IA, perfiles, pre-escucha, registro) | pendiente | |
@@ -24,8 +24,10 @@ Fase actual: 08
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-- **Fase 07 · probar en el móvil la transcripción en vivo corregida** (ya está en el código, falta compilarla): con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO; grabando con el micrófono, la app no se bloquea y guarda el audio. El usuario eligió la opción (b): va en la compilación de la fase 08 y se prueba en su ventana del móvil, junto con lo de la fase 08.
-- **Fase 07 · borrar en el móvil las 24 copias «Prueba NN» creadas por error** durante la prueba (ids 24–47, ≈90 MB): con la pantalla bloqueada, un toque cayó en Laboratorio › «Crear audios de prueba» (dos veces).
+- **Fase 07 · probar en el móvil la transcripción en vivo** con el APK de la fase 09: con la simulación de `monologo.wav` el texto debe aparecer con < 5 s de retraso y quedar como transcripción VIVO. Si no sale, mirar `adb logcat -s VozClaraVivo` (en depuración registra la probabilidad del VAD cada 10 s, cada tramo y cada resultado de whisper).
+- **Fase 08 · probar en el móvil** (con el APK de la fase 09) que la primera palabra de cada turno («Ahora,», «Y…») ya va con su hablante, y que el nombre del hablante con su punto de color se lee bien en tema claro y oscuro.
+- **Fase 08 · OpenAI con diarización:** `gpt-4o-transcribe-diarize` (si sigue disponible) no está activado en `proveedores.json`. Comprobar su documentación actual e implementarlo (respuesta `diarized_json`) en la fase 09.
+- **Fase 08 · la barra inferior no respondió** estando en Ajustes › Laboratorio (hubo que pulsar «Volver» dos veces). Revisar la navegación desde las subpantallas de Ajustes en la fase 09.
 
 ## Avisos para el usuario
 (Claude Code anota aquí cualquier cosa que el usuario deba saber o hacer: móvil no detectado, funciones con alternativa, etc.)
@@ -57,4 +59,7 @@ Fase actual: 08
 - **Fase 07 · mejoras hechas tras la prueba y la revisión, que llegarán en el próximo APK** (sin gastar compilación): el audio se guarda **antes** de esperar al texto en vivo (antes, si la app se cerraba en esos segundos, se perdía la grabación); un fallo puntual de whisper ya no deja el vivo apagado el resto de la grabación; solo un hilo libera el VAD, whisper y el WebSocket (evita cierres y fugas al parar); cola con tope y aviso «se ha saltado alguna frase» si el móvil no da abasto; los tiempos siguen cuadrando aunque se descarte audio; toda la fila «Transcribir mientras grabo» responde al toque (antes solo el interruptor); nube: Speechmatics espera la confirmación de sesión, ElevenLabs no corta antes del último texto, códigos de cierre por servicio, AssemblyAI con `format_turns=true`, mensajes de conexiones antiguas ignorados.
 - **Fase 07 · streaming en la nube sin probar con cuentas reales** (no tengo claves): los 6 protocolos están comprobados con los mensajes de la documentación. Si tienes clave de Deepgram, AssemblyAI, Speechmatics, Gladia, Mistral o ElevenLabs, prueba: Grabar › Transcribir mientras grabo › (Medio) Nube.
 - **Fase 07 · sherpa-onnx no está en git** (58 MB): `scripts/compilar.sh` la descarga sola con `scripts/descargar_sherpa.sh`.
+- **Fase 08 · en el móvil quedan 2 grabaciones de prueba** de hoy («Grabación 2026-12-15 17:43» y «… 17:47», la segunda con el monólogo simulado) y una voz conocida «Ana» (Ajustes › Modelos de hablantes). Bórralas si quieres; se pueden reutilizar en la prueba del texto en vivo.
+- **Fase 08 · mejoras hechas tras la prueba y la revisión, que llegarán en el APK de la fase 09** (sin gastar compilación): el cambio de hablante se ajusta al final de frase (antes la primera palabra de cada turno quedaba en el anterior); Ajustes › «Modelos de hablantes» ya abre la huella y las voces conocidas; si falla el reconocimiento de hablantes la transcripción **se guarda sin hablantes** y se avisa (antes se perdía entera); una copia a medias de «Volver a reconocer hablantes» ya no queda en la base de datos; el ajuste a frases no puede vaciar un turno; el nombre del hablante usa el color de texto (contraste AA) y su color va en la barra y en un punto; audios muy largos no agotan la memoria al agrupar; las voces conocidas solo se comparan con huellas del mismo modelo; causa del texto en vivo corregida (ver fase 07).
+- **Fase 08 · sin probar con cuentas reales:** los hablantes de los servicios de nube (Deepgram, AssemblyAI, Speechmatics, Gladia, Mistral, ElevenLabs, Gemini). Las voces conocidas solo se reconocen con el reconocimiento del móvil (con etiquetas de la nube, los hablantes salen como «Hablante N»).
 - **Fase 07 · consejo para las pruebas por cable:** HyperOS bloquea la pantalla enseguida y los toques por cable acaban donde no deben. Si puedes, sube el tiempo de pantalla mientras el móvil esté conectado.

@@ -2,7 +2,32 @@ package com.vozclara.app.texto
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -45,6 +70,17 @@ import com.vozclara.app.comun.ui.PantallaSinAudioActivo
 import com.vozclara.app.datos.bd.Segmento
 import com.vozclara.app.datos.bd.Transcripcion
 import com.vozclara.app.datos.bd.TranscripcionDao
+import com.vozclara.app.datos.bd.AudioDao
+import com.vozclara.app.datos.bd.Hablante
+import com.vozclara.app.datos.bd.HablanteDao
+import com.vozclara.app.datos.bd.VozConocida
+import com.vozclara.app.datos.archivos.ArchivosAudio
+import com.vozclara.app.motores.hablantes.MotorHablantesLocal
+import com.vozclara.app.motores.hablantes.VocesConocidas
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import java.io.File
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,14 +93,27 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Texto agrupado en párrafos para mostrarlo (fase 05: texto plano; la pantalla completa llega en la fase 09). */
-data class TextoMostrado(val transcripcion: Transcripcion, val parrafos: List<String>)
+/** Turno de un hablante: segmentos seguidos del mismo hablante. */
+data class Bloque(val hablante: Hablante?, val inicioMs: Long, val texto: String)
+
+/**
+ * Texto agrupado en párrafos (sin hablantes) y en turnos (con hablantes) para mostrarlo
+ * (fase 05: texto plano; fase 08: turnos; la pantalla completa llega en la fase 09).
+ */
+data class TextoMostrado(
+    val transcripcion: Transcripcion, val parrafos: List<String>,
+    val bloques: List<Bloque> = emptyList(), val hablantes: List<Hablante> = emptyList(),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TextoViewModel @Inject constructor(
     global: EstadoGlobal,
-    dao: TranscripcionDao,
+    private val dao: TranscripcionDao,
+    private val hablanteDao: HablanteDao,
+    private val hablantes: MotorHablantesLocal,
+    private val audios: AudioDao,
+    private val archivos: ArchivosAudio,
     private val modelos: com.vozclara.app.motores.modelos.GestorModelos,
     private val nube: com.vozclara.app.motores.nube.GestorNube,
 ) : ViewModel() {
@@ -74,11 +123,83 @@ class TextoViewModel @Inject constructor(
 
     val texto: StateFlow<TextoMostrado?> = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observarActiva(id) }
-        .flatMapLatest { t -> if (t == null) flowOf(null) else dao.observarSegmentos(t.id).map { TextoMostrado(t, Parrafos.agrupar(it)) } }
+        .flatMapLatest { t ->
+            if (t == null) flowOf(null)
+            else combine(dao.observarSegmentos(t.id), hablanteDao.observar(t.id)) { segs, hs ->
+                TextoMostrado(t, Parrafos.agrupar(segs), if (t.conHablantes) Parrafos.turnos(segs, hs) else emptyList(), hs)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Mensajes del registro de voces (para el aviso inferior). */
+    private val _mensaje = MutableStateFlow<Int?>(null)
+    val mensaje: StateFlow<Int?> = _mensaje.asStateFlow()
+    fun mensajeVisto() { _mensaje.value = null }
+
+    fun renombrar(h: Hablante, nombre: String) {
+        val limpio = nombre.trim().take(60)
+        if (limpio.isEmpty()) return
+        viewModelScope.launch { hablanteDao.renombrar(h.id, limpio) }
+    }
+
+    /** true si la huella de voz está descargada (hace falta para guardar voces conocidas). */
+    fun puedeRegistrar(): Boolean = hablantes.disponible()
+
+    /**
+     * Guarda la voz de [h] como voz conocida con [nombre]: junta hasta 30 s de sus turnos más largos (hacen falta 10 s)
+     * y calcula su huella. El hablante pasa a llamarse así.
+     */
+    fun guardarVoz(t: Transcripcion, h: Hablante, nombre: String) {
+        val limpio = nombre.trim().take(60)
+        if (limpio.isEmpty()) return
+        viewModelScope.launch {
+            val segs = dao.segmentos(t.id).filter { it.hablanteId == h.id }
+            val voz = segs.sumOf { it.finMs - it.inicioMs }
+            if (voz < VOZ_MINIMA_MS) { _mensaje.value = R.string.voz_muestra_corta; return@launch }
+            val audio = audios.obtener(t.audioId) ?: return@launch
+            val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
+            if (!wav.isFile) { _mensaje.value = R.string.voz_sin_audio; return@launch }
+            val r = runCatching {
+                val tramos = segs.sortedByDescending { it.finMs - it.inicioMs }.map { it.inicioMs to it.finMs }
+                val huella = hablantes.huellaDeTramos(wav, tramos)
+                val vozId = hablanteDao.insertarVoz(
+                    VozConocida(
+                        nombre = limpio, huella = VocesConocidas.codificar(huella),
+                        modelo = modelos.huella?.id.orEmpty(), muestraRuta = audio.nombre, muestraMs = minOf(voz, 30_000),
+                    ),
+                )
+                hablanteDao.asociarVoz(h.id, vozId, limpio)
+            }
+            _mensaje.value = if (r.isSuccess) R.string.voz_guardada else R.string.voz_error
+        }
+    }
+
+    companion object { const val VOZ_MINIMA_MS = 10_000L }
 }
 
 object Parrafos {
+    /** Turnos: segmentos seguidos del mismo hablante (un turno muy largo se parte en una pausa ≥ 1,5 s). */
+    fun turnos(segmentos: List<Segmento>, hablantes: List<Hablante>): List<Bloque> {
+        val porId = hablantes.associateBy { it.id }
+        val res = ArrayList<Bloque>()
+        var actual: Bloque? = null
+        var finAnterior = -1L
+        for (s in segmentos) {
+            val h = s.hablanteId?.let { porId[it] }
+            val a = actual
+            val largo = a != null && a.texto.length > 900 && finAnterior >= 0 && s.inicioMs - finAnterior >= 1500
+            if (a != null && a.hablante?.id == h?.id && !largo) {
+                actual = a.copy(texto = a.texto + " " + s.texto.trim())
+            } else {
+                a?.let { res += it }
+                actual = Bloque(h, s.inicioMs, s.texto.trim())
+            }
+            finAnterior = s.finMs
+        }
+        actual?.let { res += it }
+        return res
+    }
+
     /** Nuevo párrafo tras una pausa ≥ 1,5 s o cuando el párrafo pasa de ~600 caracteres y acaba en punto. */
     fun agrupar(segmentos: List<Segmento>): List<String> {
         val res = ArrayList<String>()
@@ -126,7 +247,20 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
     val alcance = rememberCoroutineScope()
     val avisos = LocalAvisos.current
     val recursos = LocalResources.current
-    val completo = t.parrafos.joinToString("\n\n")
+    val conHablantes = t.bloques.isNotEmpty()
+    var verHablantes by rememberSaveable { mutableStateOf(true) }
+    val mostrarTurnos = conHablantes && verHablantes
+    val completo = if (mostrarTurnos) t.bloques.joinToString("\n\n") { b -> (b.hablante?.nombre?.let { "$it: " } ?: "") + b.texto }
+        else t.parrafos.joinToString("\n\n")
+    var editando by remember { mutableStateOf<Hablante?>(null) }
+    val mensaje by vm.mensaje.collectAsStateWithLifecycle()
+    mensaje?.let { m -> LaunchedEffect(m) { avisos.mostrar(recursos.getString(m)); vm.mensajeVisto() } }
+    editando?.let { h ->
+        DialogoHablante(h, puedeRegistrar = vm.puedeRegistrar(),
+            alRenombrar = { vm.renombrar(h, it); editando = null },
+            alGuardarVoz = { vm.guardarVoz(t.transcripcion, h, it); editando = null },
+            alCerrar = { editando = null })
+    }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -154,10 +288,69 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
                         Icon(Icons.Rounded.Share, contentDescription = null)
                         Text(stringResource(R.string.compartir), Modifier.padding(start = 8.dp))
                     }
+                    if (conHablantes) {
+                        FilterChip(selected = verHablantes, onClick = { verHablantes = !verHablantes },
+                            label = { Text(stringResource(R.string.texto_ver_hablantes)) },
+                            leadingIcon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
+                            modifier = Modifier.heightIn(min = 48.dp))
+                    }
                 }
             }
         }
         if (t.parrafos.isEmpty()) item { Text(stringResource(R.string.texto_vacio_resultado), style = MaterialTheme.typography.bodyLarge) }
-        items(t.parrafos) { p -> SelectionContainer { Text(p, style = MaterialTheme.typography.bodyLarge) } }
+        if (mostrarTurnos) items(t.bloques) { b -> TurnoDeHablante(b) { b.hablante?.takeIf { h -> !h.varios }?.let { editando = it } } }
+        else items(t.parrafos) { p -> SelectionContainer { Text(p, style = MaterialTheme.typography.bodyLarge) } }
     }
+}
+
+/** Turno con el nombre (en su color, tocable para renombrar o guardar la voz) y una marca lateral del mismo color. */
+@Composable
+private fun TurnoDeHablante(b: Bloque, alTocarNombre: () -> Unit) {
+    val color = b.hablante?.let { Color(it.colorArgb) } ?: MaterialTheme.colorScheme.outline
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            val nombre = b.hablante?.nombre ?: stringResource(R.string.hablante_desconocido)
+            val accion = stringResource(R.string.hablante_editar)
+            Row(
+                Modifier.heightIn(min = 48.dp).clickable(enabled = b.hablante?.varios == false, onClickLabel = accion, onClick = alTocarNombre),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // El color del hablante va en la barra y en el punto; el nombre, en el color de texto (contraste AA).
+                Box(Modifier.size(10.dp).background(color, CircleShape))
+                Text(nombre, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp))
+                Text(Formato.duracion(b.inicioMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SelectionContainer { Text(b.texto, style = MaterialTheme.typography.bodyLarge) }
+        }
+    }
+}
+
+/** Renombrar un hablante o guardar su voz como voz conocida (para reconocerla en otros audios). */
+@Composable
+private fun DialogoHablante(h: Hablante, puedeRegistrar: Boolean, alRenombrar: (String) -> Unit, alGuardarVoz: (String) -> Unit, alCerrar: () -> Unit) {
+    var nombre by rememberSaveable(h.id) { mutableStateOf(h.nombre) }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(R.string.hablante_dialogo_titulo)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = nombre, onValueChange = { nombre = it.take(60) }, singleLine = true,
+                    label = { Text(stringResource(R.string.hablante_nombre)) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth())
+                if (h.vozConocidaId == null) {
+                    Text(stringResource(if (puedeRegistrar) R.string.hablante_guardar_voz_desc else R.string.hablante_guardar_voz_sin_huella),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (puedeRegistrar && h.vozConocidaId == null) {
+                    OutlinedButton(onClick = { alGuardarVoz(nombre) }, enabled = nombre.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.hablante_guardar_voz))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { alRenombrar(nombre) }, enabled = nombre.isNotBlank()) { Text(stringResource(R.string.renombrar)) } },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
 }

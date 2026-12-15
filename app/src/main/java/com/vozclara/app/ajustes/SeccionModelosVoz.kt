@@ -51,12 +51,20 @@ import com.vozclara.app.motores.modelos.ModeloWhisper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.vozclara.app.datos.bd.HablanteDao
+import com.vozclara.app.datos.bd.VozConocida
 
 @HiltViewModel
 class ModelosVozViewModel @Inject constructor(
     private val gestor: GestorModelos,
     private val global: EstadoGlobal,
+    private val hablantes: HablanteDao,
 ) : ViewModel() {
+    /** Huella de voz para reconocer hablantes (fase 08). */
+    val huella: ModeloWhisper? get() = gestor.huella
+    val voces = hablantes.observarVoces()
+    fun borrarVoz(v: VozConocida) { viewModelScope.launch { hablantes.borrarVoz(v.id) } }
+
     val estados = gestor.estados
     val ajustes = global.ajustes
     val modoUso = global.modoUso
@@ -76,8 +84,9 @@ class ModelosVozViewModel @Inject constructor(
     fun predeterminadoDe(modelo: String?): String = modelo ?: CatalogoModelos.predeterminado(gestor.catalogo).id
 }
 
+/** [soloHablantes]: Ajustes › Modelos de hablantes (huella de voz y voces conocidas, sin Whisper ni nube). */
 @Composable
-fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeViewModel = hiltViewModel()) {
+fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeViewModel = hiltViewModel(), soloHablantes: Boolean = false) {
     val nube by nubeVm.ajustes.collectAsStateWithLifecycle()
     val configurados by nubeVm.configurados.collectAsStateWithLifecycle()
     val usos by nubeVm.usos.collectAsStateWithLifecycle()
@@ -87,13 +96,15 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
     val modo by vm.modoUso.collectAsStateWithLifecycle()
     val predeterminado = vm.predeterminadoDe(ajustes?.transcripcion?.modelo)
     var borrar by remember { mutableStateOf<ModeloWhisper?>(null) }
+    var borrarVoz by remember { mutableStateOf<VozConocida?>(null) }
+    val voces by vm.voces.collectAsStateWithLifecycle(emptyList())
     val contexto = LocalContext.current
     // Solo se recalcula cuando cambia algún estado (no en cada recomposición).
     val ocupado = remember(estados) { vm.ocupado() }
     val modelos = vm.catalogo.filter { !it.soloAvanzado || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado }
 
     LazyColumn(Modifier.fillMaxWidth()) {
-        item {
+        if (!soloHablantes) item {
             Text(
                 stringResource(R.string.modelos_local_titulo),
                 style = MaterialTheme.typography.titleSmall,
@@ -107,7 +118,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
-        items(modelos, key = { it.id }) { m ->
+        if (!soloHablantes) items(modelos, key = { it.id }) { m ->
             TarjetaModelo(
                 m = m,
                 estado = estados[m.id] ?: EstadoModelo.NoDescargado,
@@ -118,7 +129,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 alPredeterminado = { vm.hacerPredeterminado(m) },
             )
         }
-        item {
+        if (!soloHablantes) item {
             val instalados = modelos.filter { estados[it.id] is EstadoModelo.Descargado }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 FilaChips(
@@ -132,7 +143,58 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 )
             }
         }
-        ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
+        vm.huella?.let { h ->
+            item {
+                Text(
+                    stringResource(R.string.modelos_hablantes_titulo),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.modelos_hablantes_desc),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            item(key = h.id) {
+                TarjetaModelo(
+                    m = h, estado = estados[h.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
+                    alDescargar = { vm.descargar(h.id) }, alCancelar = { vm.cancelar(h.id) }, alBorrar = { borrar = h }, alPredeterminado = {},
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.voces_conocidas_titulo),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).semantics { heading() },
+                )
+                Text(
+                    stringResource(if (voces.isEmpty()) R.string.voces_conocidas_vacio else R.string.voces_conocidas_desc),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            items(voces, key = { "voz_${it.id}" }) { v ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(v.nombre, style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.voz_conocida_detalle, v.muestraRuta, Formato.duracion(v.muestraMs)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { borrarVoz = v }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.borrar)) }
+                }
+            }
+        }
+        if (!soloHablantes) ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
+    }
+    borrarVoz?.let { v ->
+        AlertDialog(
+            onDismissRequest = { borrarVoz = null },
+            title = { Text(stringResource(R.string.voz_borrar_titulo, v.nombre)) },
+            text = { Text(stringResource(R.string.voz_borrar_texto)) },
+            confirmButton = { TextButton(onClick = { vm.borrarVoz(v); borrarVoz = null }) { Text(stringResource(R.string.borrar)) } },
+            dismissButton = { TextButton(onClick = { borrarVoz = null }) { Text(stringResource(R.string.cancelar)) } },
+        )
     }
     if (asistente) AsistenteConectarGratis(nubeVm, alCerrar = { asistente = false })
 
@@ -149,7 +211,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
 
 @Composable
 private fun TarjetaModelo(
-    m: ModeloWhisper, estado: EstadoModelo, esPredeterminado: Boolean,
+    m: ModeloWhisper, estado: EstadoModelo, esPredeterminado: Boolean, esHuella: Boolean = false,
     alDescargar: () -> Unit, alCancelar: () -> Unit, alBorrar: () -> Unit, alPredeterminado: () -> Unit,
 ) {
     val contexto = LocalContext.current
@@ -157,7 +219,8 @@ private fun TarjetaModelo(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(m.nombre, style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(
+                if (esHuella) stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes))
+                else stringResource(
                     R.string.modelo_detalle, stringResource(nombreCalidad(m.calidad)), Formato.tamano(contexto, m.bytes),
                     puntos(m.precision), puntos(m.velocidad),
                 ),
@@ -182,7 +245,7 @@ private fun TarjetaModelo(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (estado) {
                     EstadoModelo.Descargado -> {
-                        Row(
+                        if (!esHuella) Row(
                             Modifier.heightIn(min = 48.dp).selectable(esPredeterminado, role = Role.RadioButton, onClick = alPredeterminado),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

@@ -9,6 +9,7 @@ import com.vozclara.app.datos.bd.Trabajo
 import com.vozclara.app.datos.bd.TrabajoDao
 import com.vozclara.app.datos.bd.TranscripcionDao
 import com.vozclara.app.motores.asr.OpcionesAsr
+import com.vozclara.app.motores.hablantes.OpcionesHablantes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -32,7 +33,18 @@ class ColaTrabajos @Inject constructor(
     val todos: Flow<List<Trabajo>> get() = trabajos.observarTodos()
     fun ultimo(audioId: Long, tipo: String): Flow<Trabajo?> = trabajos.observarUltimo(audioId, tipo)
 
-    suspend fun encolarTranscripcion(audioId: Long, opciones: OpcionesAsr, desdeMs: Long?, hastaMs: Long?): String {
+    /** Último trabajo de transcripción o de hablantes de un audio. */
+    fun ultimoAsr(audioId: Long): Flow<Trabajo?> = trabajos.observarUltimoDe(audioId, listOf(Trabajo.TIPO_TRANSCRIBIR, Trabajo.TIPO_HABLANTES))
+
+    /**
+     * Encola una transcripción ([hablantes] != null: con hablantes). Con [baseId] solo se reconocen los hablantes
+     * de esa transcripción (sin volver a transcribir).
+     */
+    suspend fun encolarTranscripcion(
+        audioId: Long, opciones: OpcionesAsr, desdeMs: Long?, hastaMs: Long?,
+        hablantes: OpcionesHablantes? = null, baseId: Long? = null,
+    ): String {
+        val tipo = if (baseId != null) Trabajo.TIPO_HABLANTES else Trabajo.TIPO_TRANSCRIBIR
         val peticion = OneTimeWorkRequestBuilder<TranscripcionWorker>()
             .setInputData(
                 workDataOf(
@@ -40,13 +52,15 @@ class ColaTrabajos @Inject constructor(
                     TranscripcionWorker.CLAVE_OPCIONES to json.encodeToString(OpcionesAsr.serializer(), opciones),
                     TranscripcionWorker.CLAVE_DESDE to (desdeMs ?: -1L),
                     TranscripcionWorker.CLAVE_HASTA to (hastaMs ?: -1L),
+                    TranscripcionWorker.CLAVE_HABLANTES to hablantes?.let { json.encodeToString(OpcionesHablantes.serializer(), it) },
+                    TranscripcionWorker.CLAVE_BASE to (baseId ?: -1L),
                 ),
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .addTag(ETIQUETA).addTag(Trabajo.TIPO_TRANSCRIBIR)
+            .addTag(ETIQUETA).addTag(tipo)
             .build()
         val id = peticion.id.toString()
-        trabajos.guardar(Trabajo(id = id, tipo = Trabajo.TIPO_TRANSCRIBIR, audioId = audioId))
+        trabajos.guardar(Trabajo(id = id, tipo = tipo, audioId = audioId))
         // Cada transcripción es un trabajo independiente (si una falla o se cancela, las demás siguen);
         // el orden y el «de una en una» los garantiza [turnoAsr].
         wm.enqueue(peticion)
@@ -83,5 +97,6 @@ class ColaTrabajos @Inject constructor(
         private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         fun leerOpciones(texto: String): OpcionesAsr = json.decodeFromString(OpcionesAsr.serializer(), texto)
         fun escribirOpciones(o: OpcionesAsr): String = json.encodeToString(OpcionesAsr.serializer(), o)
+        fun leerHablantes(texto: String): OpcionesHablantes = json.decodeFromString(OpcionesHablantes.serializer(), texto)
     }
 }

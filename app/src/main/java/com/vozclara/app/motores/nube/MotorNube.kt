@@ -82,6 +82,8 @@ class MotorNube @Inject constructor(
         val maximos = HashMap<String, Long>()
 
         var i = 0
+        /** Número de trozo: las etiquetas de hablante de la nube solo valen dentro de cada trozo. */
+        var numTrozo = 0
         var pos = audio.desdeMs
         var conservarDesde = audio.desdeMs
         var primerError: ErrorNube? = null
@@ -142,6 +144,7 @@ class MotorNube @Inject constructor(
                     gestor.contador.esperarTurno(p.id, p.limites.peticionesMin)
                     ApisNube.transcribir(p, credenciales!!, archivo, trozo.duracionMs, PeticionNube(
                         modelo = modelo, terminos = terminos, prompt = Prompt.inicial(opciones.vocabulario),
+                        hablantes = opciones.conHablantes && p.hablantes, numHablantes = opciones.numHablantes,
                     ))
                 }
             } catch (e: ErrorNube) {
@@ -169,7 +172,9 @@ class MotorNube @Inject constructor(
             gestor.contador.registrar(p.id, 1, trozo.duracionMs)
             ultimoMotor = p.id to modelo
             if (primerMotor == null) primerMotor = p.id to modelo
-            for (s in TroceadoNube.ajustar(trozo, resultado)) {
+            numTrozo++
+            for (s0 in TroceadoNube.ajustar(trozo, resultado)) {
+                val s = s0.copy(hablante = s0.hablante?.let { "$numTrozo|$it" })
                 val limpio = limpiar(s, opciones) ?: continue
                 segmentos += limpio
                 alSegmento(limpio)

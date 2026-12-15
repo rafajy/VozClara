@@ -98,7 +98,7 @@ private fun TarjetaTrabajo(m: TrabajoMostrado, alCancelar: (() -> Unit)?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                stringResource(R.string.trabajo_titulo, stringResource(R.string.trabajo_tipo_transcribir), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
+                stringResource(R.string.trabajo_titulo, stringResource(if (t.tipo == Trabajo.TIPO_HABLANTES) R.string.trabajo_tipo_hablantes else R.string.trabajo_tipo_transcribir), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
                 style = MaterialTheme.typography.titleMedium,
             )
             val estado = when (t.estado) {
@@ -110,7 +110,7 @@ private fun TarjetaTrabajo(m: TrabajoMostrado, alCancelar: (() -> Unit)?) {
                     else -> t.restanteS?.let { stringResource(R.string.progreso_restante, (t.progreso * 100).roundToInt(), Formato.duracion(it * 1000)) }
                         ?: stringResource(R.string.etapa_transcribiendo)
                 }
-                Trabajo.HECHO -> stringResource(R.string.trabajo_estado_hecho)
+                Trabajo.HECHO -> t.error ?: stringResource(R.string.trabajo_estado_hecho)
                 Trabajo.ERROR -> stringResource(R.string.trabajo_estado_error, t.error.orEmpty())
                 else -> stringResource(R.string.trabajo_estado_cancelado)
             }

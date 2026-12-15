@@ -51,14 +51,20 @@ object SelectorMotores {
     fun elegir(
         modo: ModoUso, a: AjustesTranscripcion, catalogo: Catalogo, instalado: (String) -> Boolean, hilosAuto: Int,
         nube: ContextoNube = ContextoNube(),
+        conHablantes: Boolean = false,
     ): Eleccion {
-        val local = elegirLocal(modo, a, catalogo, instalado, hilosAuto)
+        val numHablantes = if (conHablantes && modo != ModoUso.SIMPLE) a.hablantes.numero.takeIf { it in 1..10 } else null
+        val local = elegirLocal(modo, a, catalogo, instalado, hilosAuto).let {
+            if (it is Eleccion.Local) Eleccion.Local(it.opciones.copy(conHablantes = conHablantes, numHablantes = numHablantes)) else it
+        }
         val motor = if (modo == ModoUso.SIMPLE) MotorElegido.AUTOMATICO else a.motor
         if (motor == MotorElegido.LOCAL) return local
         val n = nube.ajustes
         val exacto = n.proveedor.takeIf { modo == ModoUso.AVANZADO && motor == MotorElegido.NUBE }
         val permitidos = ordenar(nube.catalogo, n).filter { it.id in nube.configurados }.let { l -> if (exacto != null) l.filter { it.id == exacto } else l }
+        // Con hablantes van primero los proveedores que los reconocen (los demás: hablantes en el móvil después).
         val cadena = permitidos.filter { !LogicaCupos.agotado(it, nube.usos[it.id] ?: EstadoUso()) }
+            .let { l -> if (conHablantes) l.sortedBy { if (it.hablantes) 0 else 1 } else l }
         val sinNube: MotivoSinNube? = when {
             n.soloLocal -> MotivoSinNube.SOLO_LOCAL
             permitidos.isEmpty() -> MotivoSinNube.SIN_CLAVES
@@ -68,7 +74,7 @@ object SelectorMotores {
         }
         val modeloLocal = (local as? Eleccion.Local)?.opciones?.modelo
         fun enNube(): Eleccion {
-            val base = (local as? Eleccion.Local)?.opciones ?: opcionesComunes(modo, a)
+            val base = (local as? Eleccion.Local)?.opciones ?: opcionesComunes(modo, a).copy(conHablantes = conHablantes, numHablantes = numHablantes)
             return Eleccion.Nube(
                 base.copy(
                     modelo = modeloLocal.orEmpty(),

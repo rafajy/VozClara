@@ -2,6 +2,7 @@ package com.vozclara.app.motores.asr.vivo
 
 import android.content.res.AssetManager
 import android.util.Log
+import com.vozclara.app.BuildConfig
 import com.vozclara.app.motores.asr.MotorWhisperLocal
 import com.vozclara.app.motores.asr.OpcionesAsr
 import com.vozclara.app.motores.asr.Prompt
@@ -74,7 +75,15 @@ class MotorVivoLocal(
             if (llenas == ventana.size) {
                 llenas = 0
                 val v = ventana.copyOf()
-                segmentador.procesar(v, d.probabilidad(v))?.let { encolar(it) }
+                val p = d.probabilidad(v)
+                if (p > maxProb) maxProb = p
+                // Diagnóstico (solo depuración): probabilidad máxima de voz cada 10 s.
+                if (BuildConfig.DEBUG && muestras - ultimoDiagnostico >= DetectorVoz.FRECUENCIA * 10L) {
+                    ultimoDiagnostico = muestras
+                    Log.d(TAG, "VAD ${d.javaClass.simpleName}: prob. máx. %.2f en los últimos 10 s".format(java.util.Locale.ROOT, maxProb))
+                    maxProb = 0f
+                }
+                segmentador.procesar(v, p)?.let { encolar(it) }
             }
         }
         val ahora = audioEnviadoMs
@@ -84,7 +93,11 @@ class MotorVivoLocal(
         }
     }
 
+    private var maxProb = 0f
+    private var ultimoDiagnostico = 0L
+
     private fun encolar(t: TramoVoz) {
+        if (BuildConfig.DEBUG) Log.d(TAG, "Tramo de voz cerrado: ${t.duracionMs} ms")
         provisional.set(null)
         if (!finales.offer(t)) {
             Log.w(TAG, "El vivo va con retraso: se salta un tramo de ${t.duracionMs} ms")
@@ -153,6 +166,7 @@ class MotorVivoLocal(
         }
         // Un fallo en un tramo no detiene el vivo: se registra y se sigue con el siguiente.
         if (r < 0) { Log.w(TAG, "whisper falló en un tramo ($r)"); return null }
+        if (BuildConfig.DEBUG) Log.d(TAG, "whisper: r=$r, ${salida.size} segmentos, ${salida.sumOf { it.texto.length }} caracteres")
         return if (r == 1) null else salida
     }
 

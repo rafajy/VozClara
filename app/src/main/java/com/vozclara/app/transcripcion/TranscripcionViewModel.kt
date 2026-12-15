@@ -44,13 +44,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.vozclara.app.motores.hablantes.OpcionesHablantes
+import com.vozclara.app.motores.hablantes.PreajustesHablantes
 
 /** Aviso que se muestra en Transcribir antes de empezar. */
 sealed interface AvisoTranscribir {
-    data class FaltaModelo(val modelo: ModeloWhisper) : AvisoTranscribir
+    /** [hablantes]: es la huella de voz (para reconocer hablantes), no un modelo de transcripción. */
+    data class FaltaModelo(val modelo: ModeloWhisper, val hablantes: Boolean = false) : AvisoTranscribir
     data class NubeNoDisponible(val motivo: MotivoSinNube) : AvisoTranscribir
     /** Primera vez que se envía audio a proveedores que entrenan con los datos: hay que aceptarlo. */
-    data class Privacidad(val proveedores: List<Proveedor>, val opciones: OpcionesAsr, val desdeMs: Long?, val hastaMs: Long?) : AvisoTranscribir
+    data class Privacidad(
+        val proveedores: List<Proveedor>, val opciones: OpcionesAsr, val desdeMs: Long?, val hastaMs: Long?,
+        val hablantes: OpcionesHablantes? = null,
+    ) : AvisoTranscribir
 }
 
 /** Proveedor conectado con su uso de hoy (para elegirlo y ver cuánto cupo le queda). */
@@ -75,7 +81,7 @@ class TranscripcionViewModel @Inject constructor(
 
     private val audioId = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
 
-    val trabajo: StateFlow<Trabajo?> = audioId.flatMapLatest { id -> if (id == null) flowOf(null) else cola.ultimo(id, Trabajo.TIPO_TRANSCRIBIR) }
+    val trabajo: StateFlow<Trabajo?> = audioId.flatMapLatest { id -> if (id == null) flowOf(null) else cola.ultimoAsr(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Segmentos que van saliendo del trabajo en curso (vista previa). */
@@ -116,8 +122,33 @@ class TranscripcionViewModel @Inject constructor(
         global.cambiarTranscripcion(cambio)
     }
 
-    /** Empieza a transcribir el audio activo (o el fragmento [desdeMs, hastaMs)). */
-    fun transcribir(desdeMs: Long? = null, hastaMs: Long? = null) {
+    /** Huella de voz para hablantes (catálogo) y si está descargada. */
+    val huella: ModeloWhisper? get() = modelos.huella
+
+    private fun opcionesHablantes(a: AjustesTranscripcion): OpcionesHablantes =
+        PreajustesHablantes.resolver(modo.value, a.hablantes, Cpu.nucleosGrandes())
+
+    /** Falta la huella de voz: aviso para descargarla (null si está descargada o no hay en el catálogo). */
+    private fun faltaHuella(): AvisoTranscribir? {
+        val h = modelos.huella ?: return null
+        return if (modelos.instalado(h.id)) null else AvisoTranscribir.FaltaModelo(h, hablantes = true)
+    }
+
+    /** «Añadir hablantes»: reconoce los hablantes de la transcripción activa sin volver a transcribir. */
+    fun reconocerHablantes() {
+        viewModelScope.launch {
+            val id = audioId.first() ?: return@launch
+            val base = activa.value ?: return@launch
+            val a = global.ajustes.first() ?: return@launch
+            val falta = withContext(Dispatchers.IO) { faltaHuella() }
+            if (falta != null) { _aviso.value = falta; return@launch }
+            _aviso.value = null
+            cola.encolarTranscripcion(id, OpcionesAsr(modelo = ""), null, null, opcionesHablantes(a.transcripcion), baseId = base.id)
+        }
+    }
+
+    /** Empieza a transcribir el audio activo (o el fragmento [desdeMs, hastaMs)); con [conHablantes], también quién habla. */
+    fun transcribir(desdeMs: Long? = null, hastaMs: Long? = null, conHablantes: Boolean = false) {
         viewModelScope.launch {
             val id = audioId.first() ?: return@launch
             val a = global.ajustes.first() ?: return@launch
@@ -129,14 +160,20 @@ class TranscripcionViewModel @Inject constructor(
                     usos = nube.contador.estados(), hayRed = hayRed(),
                     duracionMs = if (desdeMs != null && hastaMs != null) hastaMs - desdeMs else duracion,
                 )
-                SelectorMotores.elegir(modo.value, a.transcripcion, modelos.catalogo, modelos::instalado, Cpu.nucleosGrandes(), contextoNube)
+                SelectorMotores.elegir(modo.value, a.transcripcion, modelos.catalogo, modelos::instalado, Cpu.nucleosGrandes(), contextoNube, conHablantes)
+            }
+            val hablantes = if (conHablantes) opcionesHablantes(a.transcripcion) else null
+            // Con hablantes hace falta la huella de voz, salvo si el primer servicio de nube los reconoce él mismo.
+            if (conHablantes && (e is Eleccion.Local || (e is Eleccion.Nube && nube.proveedor(e.opciones.nube.first())?.hablantes != true))) {
+                val falta = withContext(Dispatchers.IO) { faltaHuella() }
+                if (falta != null) { _aviso.value = falta; return@launch }
             }
             when (e) {
-                is Eleccion.Local -> { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs) }
+                is Eleccion.Local -> { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
                 is Eleccion.Nube -> {
                     val pendientes = e.opciones.nube.mapNotNull { nube.proveedor(it) }.filter { it.entrenaConDatos && it.id !in a.nube.avisosAceptados }
-                    if (pendientes.isNotEmpty()) _aviso.value = AvisoTranscribir.Privacidad(pendientes, e.opciones, desdeMs, hastaMs)
-                    else { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs) }
+                    if (pendientes.isNotEmpty()) _aviso.value = AvisoTranscribir.Privacidad(pendientes, e.opciones, desdeMs, hastaMs, hablantes)
+                    else { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
                 }
                 is Eleccion.FaltaModelo -> _aviso.value = modelos.modelo(e.modeloId)?.let { AvisoTranscribir.FaltaModelo(it) }
                 is Eleccion.NubeNoDisponible -> _aviso.value = AvisoTranscribir.NubeNoDisponible(e.motivo)
@@ -150,7 +187,7 @@ class TranscripcionViewModel @Inject constructor(
         _aviso.value = null
         viewModelScope.launch {
             val id = audioId.first() ?: return@launch
-            cola.encolarTranscripcion(id, av.opciones, av.desdeMs, av.hastaMs)
+            cola.encolarTranscripcion(id, av.opciones, av.desdeMs, av.hastaMs, av.hablantes)
         }
     }
 

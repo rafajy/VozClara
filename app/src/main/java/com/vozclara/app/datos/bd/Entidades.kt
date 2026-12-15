@@ -190,12 +190,53 @@ data class Trabajo(
 
     companion object {
         const val TIPO_TRANSCRIBIR = "TRANSCRIBIR"
+        /** Reconocer hablantes sobre una transcripción ya hecha (fase 08). */
+        const val TIPO_HABLANTES = "HABLANTES"
         const val EN_COLA = "EN_COLA"
         const val EN_CURSO = "EN_CURSO"
         const val HECHO = "HECHO"
         const val ERROR = "ERROR"
         const val CANCELADO = "CANCELADO"
     }
+}
+
+// ── Hablantes (fase 08) ──
+
+/**
+ * Hablante de una transcripción. [etiqueta]: «H1», «H2»… (o la del proveedor de nube); [nombre]: el que ve el
+ * usuario («Hablante 1», o el de la voz conocida). [orden] = orden de aparición. «Varios» = varios a la vez.
+ */
+@Entity(
+    tableName = "hablante",
+    foreignKeys = [ForeignKey(entity = Transcripcion::class, parentColumns = ["id"], childColumns = ["transcripcionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("transcripcionId")],
+)
+data class Hablante(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val transcripcionId: Long,
+    val etiqueta: String,
+    val nombre: String,
+    val colorArgb: Int,
+    val vozConocidaId: Long? = null,
+    val orden: Int = 0,
+    val varios: Boolean = false,
+)
+
+/** Voz registrada por el usuario para reconocerla en otros audios. [huella]: vector float32 (little-endian) normalizado. */
+@Entity(tableName = "voz_conocida")
+data class VozConocida(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    val huella: ByteArray,
+    /** Modelo de huella con que se calculó (si cambia el modelo, hay que volver a registrarla). */
+    val modelo: String,
+    /** Audio y segundos de voz de donde salió la muestra. */
+    val muestraRuta: String = "",
+    val muestraMs: Long = 0,
+    val creadaEn: Long = System.currentTimeMillis(),
+) {
+    override fun equals(other: Any?) = other is VozConocida && other.id == id && other.nombre == nombre && other.huella.contentEquals(huella)
+    override fun hashCode() = id.hashCode() * 31 + nombre.hashCode()
 }
 
 /**

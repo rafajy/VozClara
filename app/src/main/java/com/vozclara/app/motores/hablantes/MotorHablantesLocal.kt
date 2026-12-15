@@ -1,0 +1,209 @@
+package com.vozclara.app.motores.hablantes
+
+import android.content.Context
+import com.k2fsa.sherpa.onnx.FastClusteringConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization
+import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarizationConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationModelConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationPyannoteModelConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
+import com.vozclara.app.motores.asr.AudioPcm
+import com.vozclara.app.motores.asr.ErrorTranscripcion
+import com.vozclara.app.motores.audio.PreparadorAsr
+import com.vozclara.app.motores.modelos.GestorModelos
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Hablantes en el móvil con sherpa-onnx (05_MODELOS_IA.md §2):
+ * 1. Segmentación pyannote 3.0 (dentro del APK) por bloques de 5 min: tramos de voz con cambios de hablante
+ *    (su agrupamiento interno se deja muy fino para no unir voces distintas en un mismo tramo).
+ * 2. Huella de voz (CAM++, descargable) de cada tramo, en ventanas de como mucho [OpcionesHablantes.ventanaMaxMs].
+ * 3. Agrupamiento propio de todas las ventanas del audio ([Agrupador]) y reconocimiento de voces conocidas.
+ */
+@Singleton
+class MotorHablantesLocal @Inject constructor(
+    @ApplicationContext private val contexto: Context,
+    private val modelos: GestorModelos,
+) : MotorHablantes {
+
+    /** true si la huella de voz está descargada. */
+    fun disponible(): Boolean = modelos.huella?.let { modelos.instalado(it.id) } == true
+
+    /** Id del modelo de huella actual (las voces conocidas guardan con cuál se calcularon). */
+    fun modeloHuella(): String = modelos.huella?.id.orEmpty()
+
+    override suspend fun diarizar(
+        audio: AudioPcm, opciones: OpcionesHablantes, conocidas: List<HuellaConocida>, progreso: (Float) -> Unit,
+    ): ResultadoHablantes = withContext(Dispatchers.Default) {
+        val huella = modelos.huella?.takeIf { modelos.instalado(it.id) } ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
+        val configHuella = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, opciones.hilos, false, "cpu")
+        val diarizador = runCatching {
+            OfflineSpeakerDiarization(
+                null,
+                OfflineSpeakerDiarizationConfig(
+                    OfflineSpeakerSegmentationModelConfig(
+                        OfflineSpeakerSegmentationPyannoteModelConfig(segmentacion().path, 0.1f), opciones.hilos, false, "cpu",
+                    ),
+                    configHuella, FastClusteringConfig(-1, UMBRAL_SEGMENTACION, false), 0.3f, 0.5f,
+                ),
+            )
+        }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
+        val extractor = runCatching { SpeakerEmbeddingExtractor(null, configHuella) }
+            .getOrElse { diarizador.release(); throw ErrorTranscripcion(MODELO_NO_CARGA) }
+        try {
+            val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
+            val ventanas = ArrayList<Pair<Long, Long>>()
+            val vectores = ArrayList<FloatArray?>()
+            var bloque = audio.desdeMs
+            while (bloque < audio.hastaMs) {
+                coroutineContext.ensureActive()
+                val fin = minOf(audio.hastaMs, bloque + BLOQUE_MS)
+                val muestras = PreparadorAsr.leer(audio.wav16k, bloque, fin)
+                val base = (bloque - audio.desdeMs).toFloat() / total
+                val peso = (fin - bloque).toFloat() / total
+                val tramos = diarizador.process(muestras).sortedBy { it.start }
+                progreso(base + peso * 0.6f)
+                for ((n, t) in tramos.withIndex()) {
+                    coroutineContext.ensureActive()
+                    val ini = (t.start * 1000).toLong()
+                    val dura = (t.end * 1000).toLong() - ini
+                    if (dura <= 0) continue
+                    val partes = ((dura + opciones.ventanaMaxMs - 1) / opciones.ventanaMaxMs).toInt().coerceAtLeast(1)
+                    for (k in 0 until partes) {
+                        val a = ini + dura * k / partes
+                        val b = ini + dura * (k + 1) / partes
+                        ventanas += (bloque + a) to (bloque + b)
+                        vectores += if (b - a >= VENTANA_MINIMA_MS) huellaDe(extractor, muestras, a, b) else null
+                    }
+                    progreso(base + peso * (0.6f + 0.4f * (n + 1) / tramos.size))
+                }
+                bloque = fin
+            }
+            agrupar(ventanas, vectores, opciones, conocidas)
+        } finally {
+            extractor.release()
+            diarizador.release()
+        }
+    }
+
+    /** Huella de voz (normalizada) de varios tramos del audio, juntando como mucho [maxMs] de voz. Para registrar voces. */
+    suspend fun huellaDeTramos(wav: File, tramos: List<Pair<Long, Long>>, maxMs: Long = 30_000): FloatArray = withContext(Dispatchers.Default) {
+        val huella = modelos.huella?.takeIf { modelos.instalado(it.id) } ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
+        val extractor = runCatching {
+            SpeakerEmbeddingExtractor(null, SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, 4, false, "cpu"))
+        }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
+        try {
+            val stream = extractor.createStream()
+            try {
+                var acumulado = 0L
+                for ((a, b) in tramos) {
+                    if (acumulado >= maxMs) break
+                    val hasta = minOf(b, a + (maxMs - acumulado))
+                    if (hasta <= a) continue
+                    stream.acceptWaveform(PreparadorAsr.leer(wav, a, hasta), PreparadorAsr.FRECUENCIA)
+                    acumulado += hasta - a
+                }
+                stream.inputFinished()
+                val v = if (extractor.isReady(stream)) extractor.compute(stream) else null
+                Agrupador.normalizar(v ?: throw ErrorTranscripcion(MUESTRA_CORTA))
+            } finally {
+                stream.release()
+            }
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun huellaDe(extractor: SpeakerEmbeddingExtractor, muestras: FloatArray, desdeMs: Long, hastaMs: Long): FloatArray? {
+        val a = (desdeMs * PreparadorAsr.FRECUENCIA / 1000).toInt().coerceIn(0, muestras.size)
+        val b = (hastaMs * PreparadorAsr.FRECUENCIA / 1000).toInt().coerceIn(a, muestras.size)
+        if (b - a < PreparadorAsr.FRECUENCIA / 4) return null
+        val stream = extractor.createStream()
+        return try {
+            stream.acceptWaveform(muestras.copyOfRange(a, b), PreparadorAsr.FRECUENCIA)
+            stream.inputFinished()
+            if (extractor.isReady(stream)) Agrupador.normalizar(extractor.compute(stream)) else null
+        } finally {
+            stream.release()
+        }
+    }
+
+    /** Copia la segmentación del APK a archivos (sherpa-onnx lee el modelo desde una ruta). */
+    @Synchronized
+    private fun segmentacion(): File {
+        val destino = File(contexto.filesDir, "modelos/hablantes/$SEGMENTACION")
+        val tam = runCatching { contexto.assets.openFd("hablantes/$SEGMENTACION").use { it.length } }.getOrDefault(-1L)
+        if (destino.isFile && (tam < 0 || destino.length() == tam)) return destino
+        destino.parentFile?.mkdirs()
+        val temporal = File(destino.path + ".tmp")
+        contexto.assets.open("hablantes/$SEGMENTACION").use { e -> temporal.outputStream().use { e.copyTo(it) } }
+        destino.delete()
+        temporal.renameTo(destino)
+        return destino
+    }
+
+    companion object {
+        const val HUELLA_NO_INSTALADA = "huella_no_instalada"
+        const val MODELO_NO_CARGA = "hablantes_no_carga"
+        const val MUESTRA_CORTA = "muestra_corta"
+        const val SEGMENTACION = "segmentacion_pyannote3_int8.onnx"
+        private const val BLOQUE_MS = 5 * 60_000L
+        private const val UMBRAL_SEGMENTACION = 0.2f
+        private const val VENTANA_MINIMA_MS = 400L
+
+        /**
+         * Agrupa las ventanas (lógica pura, con tests): las que tienen huella se agrupan; las demás toman el grupo de la
+         * ventana con huella más cercana en el tiempo. Después, voces conocidas.
+         */
+        fun agrupar(
+            ventanas: List<Pair<Long, Long>>, vectores: List<FloatArray?>, opciones: OpcionesHablantes, conocidas: List<HuellaConocida>,
+        ): ResultadoHablantes {
+            val conHuella = vectores.indices.filter { vectores[it] != null }
+            if (conHuella.isEmpty()) {
+                return ResultadoHablantes(
+                    ventanas.map { TurnoHablante(it.first, it.second, 0) },
+                    if (ventanas.isEmpty()) emptyList() else listOf(HablanteDetectado(0, FloatArray(0), null)),
+                )
+            }
+            val etiquetas = Agrupador.agrupar(conHuella.map { vectores[it]!! }, opciones.umbral, opciones.numFijo, opciones.minimo, opciones.maximo)
+            val grupo = IntArray(ventanas.size) { -1 }
+            for ((k, i) in conHuella.withIndex()) grupo[i] = etiquetas[k]
+            for (i in ventanas.indices) if (grupo[i] < 0) {
+                val centro = (ventanas[i].first + ventanas[i].second) / 2
+                val cerca = conHuella.minBy { j -> kotlin.math.abs((ventanas[j].first + ventanas[j].second) / 2 - centro) }
+                grupo[i] = grupo[cerca]
+            }
+            var numGrupos = (etiquetas.maxOrNull() ?: 0) + 1
+            fun centroides() = (0 until numGrupos).map { g -> Agrupador.centroide(conHuella.filter { grupo[it] == g }.map { vectores[it]!! }) }
+            // Grupos «fantasma» (muy poca voz en total): se unen al grupo más parecido, de menor a mayor.
+            while (opciones.grupoMinimoMs > 0 && numGrupos > maxOf(1, opciones.minimo ?: 1)) {
+                val voz = LongArray(numGrupos)
+                for (i in ventanas.indices) voz[grupo[i]] += ventanas[i].second - ventanas[i].first
+                val menor = voz.indices.minBy { voz[it] }
+                if (voz[menor] >= opciones.grupoMinimoMs) break
+                val c = centroides()
+                val destino = c.indices.filter { it != menor }.maxBy { Agrupador.similitud(c[menor], c[it]) }
+                for (i in grupo.indices) grupo[i] = when {
+                    grupo[i] == menor -> if (destino > menor) destino - 1 else destino
+                    grupo[i] > menor -> grupo[i] - 1
+                    else -> grupo[i]
+                }
+                numGrupos--
+            }
+            val centroides = centroides()
+            val emparejadas = if (opciones.reconocerConocidas) Agrupador.emparejar(centroides, conocidas.map { it.id to it.huella }) else emptyMap()
+            return ResultadoHablantes(
+                turnos = ventanas.indices.map { TurnoHablante(ventanas[it].first, ventanas[it].second, grupo[it]) },
+                hablantes = centroides.mapIndexed { g, c -> HablanteDetectado(g, c, emparejadas[g]) },
+            )
+        }
+    }
+}

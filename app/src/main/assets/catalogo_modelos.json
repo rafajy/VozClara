@@ -59,5 +59,19 @@
       "velocidad": 1,
       "ramMb": 2200
     }
+  ],
+  "hablantes": [
+    {
+      "id": "campplus-sv-zh-en-advanced",
+      "nombre": "Huella de voz CAM++ (3D-Speaker)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+      "bytes": 28281165,
+      "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+      "precision": 4,
+      "velocidad": 4,
+      "ramMb": 150,
+      "predeterminado": true
+    }
   ]
 }

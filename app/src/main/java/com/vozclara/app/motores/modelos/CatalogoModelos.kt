@@ -24,7 +24,11 @@ data class ModeloWhisper(
 )
 
 @Serializable
-data class Catalogo(val version: Int, val verificado: String = "", val whisper: List<ModeloWhisper>)
+data class Catalogo(
+    val version: Int, val verificado: String = "", val whisper: List<ModeloWhisper>,
+    /** Huellas de voz (embeddings) para reconocer hablantes (fase 08). Mismo formato; `calidad` no se usa. */
+    val hablantes: List<ModeloWhisper> = emptyList(),
+)
 
 /** Lee `assets/catalogo_modelos.json` (URL, tamaño y SHA-256 verificados de cada modelo). */
 object CatalogoModelos {
@@ -40,6 +44,10 @@ object CatalogoModelos {
         val deCalidad = catalogo.whisper.filter { it.calidad == calidad && !it.soloAvanzado }
         return deCalidad.firstOrNull { it.predeterminado } ?: deCalidad.lastOrNull()
     }
+
+    /** Huella de voz que se usa para hablantes: la predeterminada o la primera. */
+    fun huellaPredeterminada(catalogo: Catalogo): ModeloWhisper? =
+        catalogo.hablantes.firstOrNull { it.predeterminado } ?: catalogo.hablantes.firstOrNull()
 
     fun predeterminado(catalogo: Catalogo): ModeloWhisper =
         catalogo.whisper.firstOrNull { it.predeterminado } ?: catalogo.whisper.first()
