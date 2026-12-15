@@ -133,9 +133,18 @@ fun PantallaSinAudioActivo(
     alElegirAudio: () -> Unit,
     alGrabarImportar: () -> Unit,
     vm: AudioActivoViewModel = hiltViewModel(),
+    /** Herramientas de la pantalla para el audio activo (null = «Muy pronto»). */
+    contenido: (@Composable androidx.compose.foundation.layout.ColumnScope.(com.vozclara.app.datos.bd.AudioConEstado) -> Unit)? = null,
 ) {
     val audio by vm.audio.collectAsStateWithLifecycle()
     val elegido = audio
+    if (elegido != null && contenido != null) {
+        Column(Modifier.fillMaxSize()) {
+            TarjetaAudioActivo(elegido, alPulsar = alElegirAudio)
+            contenido(elegido)
+        }
+        return
+    }
     if (elegido != null) {
         // Hay audio activo: las herramientas de esta pantalla llegan en sus fases.
         Column(Modifier.fillMaxSize()) {

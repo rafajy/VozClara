@@ -8,21 +8,25 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 
 @Database(
-    entities = [Audio::class, AudioFts::class, Marcador::class, Etiqueta::class, AudioEtiqueta::class, EstadoSimulado::class],
+    entities = [Audio::class, AudioFts::class, Marcador::class, Etiqueta::class, AudioEtiqueta::class, EstadoSimulado::class,
+        Transcripcion::class, Segmento::class, SegmentoFts::class, Trabajo::class],
     version = BaseDatos.VERSION,
     exportSchema = true,
     // v2 (fase 02): tabla `marcador`. Añadir tablas es seguro con migración automática (esquemas en app/schemas/).
     // v3 (fase 04): etiquetas y estados simulados (solo tablas nuevas).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // v4 (fase 05): transcripcion, segmento (+FTS4) y trabajo (solo tablas nuevas).
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Conversores::class)
 abstract class BaseDatos : RoomDatabase() {
     abstract fun audioDao(): AudioDao
     abstract fun marcadorDao(): MarcadorDao
     abstract fun gestionDao(): GestionDao
+    abstract fun transcripcionDao(): TranscripcionDao
+    abstract fun trabajoDao(): TrabajoDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val NOMBRE = "vozclara.db"
     }
 }

@@ -37,5 +37,8 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
     fun cambiarAudioActivo(id: Long?) { ambito.launch { repositorio.cambiarAudioActivo(id) } }
     fun cambiarDiasPapelera(dias: Int) { ambito.launch { repositorio.cambiarDiasPapelera(dias) } }
     fun cambiarOrdenGestion(orden: String) { ambito.launch { repositorio.cambiarOrdenGestion(orden) } }
+    fun cambiarTranscripcion(cambio: (com.vozclara.app.motores.asr.AjustesTranscripcion) -> com.vozclara.app.motores.asr.AjustesTranscripcion) {
+        ambito.launch { repositorio.cambiarTranscripcion(cambio) }
+    }
     fun cambiarSimulacion(activa: Boolean, uri: String?) { ambito.launch { repositorio.cambiarSimulacion(activa, uri) } }
 }

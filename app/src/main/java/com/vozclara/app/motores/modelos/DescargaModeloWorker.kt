@@ -1,0 +1,131 @@
+package com.vozclara.app.motores.modelos
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.vozclara.app.R
+import com.vozclara.app.comun.Formato
+import com.vozclara.app.trabajos.Notificaciones
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Descarga un modelo del catálogo con reanudación (cabecera Range sobre `<id>.bin.parcial`),
+ * verifica su SHA-256 y lo deja como `<id>.bin`. Si falla la red, WorkManager reintenta.
+ */
+@HiltWorker
+class DescargaModeloWorker @AssistedInject constructor(
+    @Assisted contexto: Context,
+    @Assisted parametros: WorkerParameters,
+    private val gestor: GestorModelos,
+) : CoroutineWorker(contexto, parametros) {
+
+    private val idNotificacion = 2000 + (inputData.getString(CLAVE_ID)?.hashCode() ?: 0) % 1000
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val id = inputData.getString(CLAVE_ID) ?: return@withContext Result.failure()
+        val modelo = gestor.modelo(id) ?: return@withContext Result.failure()
+        if (gestor.instalado(id)) return@withContext Result.success()
+        runCatching { setForeground(info(modelo, 0L)) }
+        val parcial = gestor.parcial(id)
+        try {
+            descargar(modelo, parcial)
+            setProgress(workDataOf(CLAVE_VERIFICANDO to true, CLAVE_LEIDOS to modelo.bytes))
+            runCatching { setForeground(info(modelo, -1L)) }
+            val hash = sha256(parcial)
+            if (!hash.equals(modelo.sha256, ignoreCase = true)) {
+                parcial.delete()
+                return@withContext fallo(modelo, applicationContext.getString(R.string.modelo_error_verificacion))
+            }
+            val destino = gestor.archivo(id)
+            destino.delete()
+            if (!parcial.renameTo(destino)) return@withContext fallo(modelo, applicationContext.getString(R.string.modelo_error_guardar))
+            gestor.refrescar()
+            Notificaciones.avisar(applicationContext, idNotificacion, applicationContext.getString(R.string.modelo_descargado_titulo),
+                modelo.nombre, R.drawable.ic_notif_descargar)
+            Result.success()
+        } catch (e: IOException) {
+            if (runAttemptCount < 5) Result.retry() else fallo(modelo, applicationContext.getString(R.string.modelo_error_red))
+        }
+    }
+
+    override suspend fun getForegroundInfo() =
+        info(gestor.modelo(inputData.getString(CLAVE_ID).orEmpty()) ?: gestor.catalogo.whisper.first(), 0L)
+
+    private fun fallo(m: ModeloWhisper, mensaje: String): Result {
+        Notificaciones.avisar(applicationContext, idNotificacion, applicationContext.getString(R.string.modelo_error_titulo, m.nombre),
+            mensaje, R.drawable.ic_notif_descargar)
+        return Result.failure(workDataOf(CLAVE_ERROR to mensaje))
+    }
+
+    private suspend fun descargar(m: ModeloWhisper, parcial: File) {
+        var desde = if (parcial.exists()) parcial.length() else 0L
+        if (desde > m.bytes) { parcial.delete(); desde = 0L }
+        if (desde == m.bytes) return
+        val peticion = Request.Builder().url(m.url).apply { if (desde > 0) header("Range", "bytes=$desde-") }.build()
+        cliente.newCall(peticion).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val anadir = r.code == 206 && desde > 0
+            if (!anadir) desde = 0L
+            val cuerpo = r.body
+            FileOutputStream(parcial, anadir).use { salida ->
+                val entrada = cuerpo.byteStream()
+                val buf = ByteArray(256 * 1024)
+                var leidos = desde
+                var ultimo = 0L
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val n = entrada.read(buf)
+                    if (n < 0) break
+                    salida.write(buf, 0, n)
+                    leidos += n
+                    val ahora = System.currentTimeMillis()
+                    if (ahora - ultimo > 500) {
+                        ultimo = ahora
+                        setProgress(workDataOf(CLAVE_LEIDOS to leidos))
+                        runCatching { setForeground(info(m, leidos)) }
+                    }
+                }
+                if (leidos < m.bytes) throw IOException("Descarga incompleta")
+            }
+        }
+    }
+
+    private fun info(m: ModeloWhisper, leidos: Long) = Notificaciones.primerPlano(
+        applicationContext, id, idNotificacion,
+        applicationContext.getString(R.string.modelo_descargando_titulo, m.nombre),
+        if (leidos < 0) applicationContext.getString(R.string.modelo_verificando)
+        else applicationContext.getString(R.string.modelo_descargando_texto, Formato.tamano(applicationContext, leidos), Formato.tamano(applicationContext, m.bytes)),
+        if (leidos < 0) -1f else leidos.toFloat() / m.bytes, R.drawable.ic_notif_descargar,
+    )
+
+    companion object {
+        const val CLAVE_ID = "id"
+        const val CLAVE_LEIDOS = "leidos"
+        const val CLAVE_VERIFICANDO = "verificando"
+        const val CLAVE_ERROR = "error"
+
+        private val cliente by lazy {
+            OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).followRedirects(true).build()
+        }
+
+        fun sha256(f: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { e -> val b = ByteArray(1 shl 20); while (true) { val n = e.read(b); if (n < 0) break; md.update(b, 0, n) } }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
+}

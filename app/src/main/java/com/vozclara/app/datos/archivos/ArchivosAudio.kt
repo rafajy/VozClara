@@ -56,6 +56,8 @@ class ArchivosAudio @Inject constructor(@ApplicationContext private val contexto
 
     companion object {
         const val NOMBRE_ONDA = "onda_original.bin"
+        /** Caché del audio a 16 kHz mono para ASR (borrable: se regenera). */
+        const val NOMBRE_PCM16K = "pcm16k.wav"
         const val PREFIJO_IMPORTACION = "importando"
         const val PREFIJO_GRABACION = "grabando"
     }

@@ -1,0 +1,166 @@
+package com.vozclara.app.motores.asr
+
+import com.vozclara.app.motores.audio.PreparadorAsr
+import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.nativo.OyenteWhisper
+import com.vozclara.nativo.Whisper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Transcripción local con whisper.cpp. Trocea audios largos en tramos de ~10 min cortando en el punto más
+ * silencioso de los últimos 15 s de cada tramo (memoria acotada y progreso continuo).
+ * Un solo trabajo a la vez (el modelo ocupa 0,5–2 GB de RAM).
+ */
+@Singleton
+class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) : MotorTranscripcion {
+    override val id = ID
+    override val esLocal = true
+    override val soportaHablantes = false
+    override val soportaVivo = false
+    private val exclusivo = Mutex()
+
+    override suspend fun transcribir(
+        audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
+    ): ResultadoAsr = exclusivo.withLock {
+        val archivo = modelos.archivo(opciones.modelo)
+        if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
+        val ctx = withContext(Dispatchers.IO) { Whisper.cargar(archivo.path) }
+        if (ctx == 0L) throw ErrorTranscripcion(MODELO_NO_CARGA)
+        try {
+            val trozos = Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b -> masSilencioso(audio.wav16k, a, b) }
+            val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
+            val segmentos = ArrayList<SegmentoAsr>()
+            val prompt = Prompt.inicial(opciones.vocabulario)
+            for ((inicio, fin) in trozos) {
+                coroutineContext.ensureActive()
+                val pcm = withContext(Dispatchers.IO) { PreparadorAsr.leer(audio.wav16k, inicio, fin) }
+                val hechoAntes = inicio - audio.desdeMs
+                val oyente = object : OyenteWhisper {
+                    override fun progreso(porcentaje: Int) {
+                        progreso(((hechoAntes + (fin - inicio) * porcentaje / 100.0) / total).toFloat().coerceIn(0f, 1f), null)
+                    }
+                    override fun segmento(
+                        inicioMs: Long, finMs: Long, texto: ByteArray, bytesFichas: ByteArray, finesFichas: IntArray,
+                        iniciosFichaMs: LongArray, finesFichaMs: LongArray, probFichas: FloatArray,
+                    ) {
+                        val s = construirSegmento(inicio, inicioMs, finMs, texto, bytesFichas, finesFichas, iniciosFichaMs, finesFichaMs, probFichas, opciones)
+                            ?: return
+                        segmentos += s
+                        alSegmento(s)
+                        progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
+                    }
+                }
+                val r = ejecutarCancelable(ctx) {
+                    Whisper.transcribir(ctx, pcm, opciones.hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
+                        // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
+                        prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, oyente)
+                }
+                coroutineContext.ensureActive()
+                if (r == 1) return@withLock ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
+                if (r < 0) throw ErrorTranscripcion(FALLO_MOTOR)
+            }
+            progreso(1f, null)
+            ResultadoAsr(ID, opciones.modelo, segmentos)
+        } finally {
+            withContext(Dispatchers.IO) { Whisper.liberar(ctx) }
+        }
+    }
+
+    /** Ejecuta la llamada nativa bloqueante; si la corrutina se cancela, pide a whisper que pare. */
+    private suspend fun ejecutarCancelable(ctx: Long, llamada: () -> Int): Int = coroutineScope {
+        val vigilante = launch { try { awaitCancellation() } finally { Whisper.cancelar(ctx) } }
+        try { withContext(Dispatchers.Default) { llamada() } } finally { vigilante.cancelAndJoin() }
+    }
+
+    private fun construirSegmento(
+        desplazamiento: Long, inicioMs: Long, finMs: Long, texto: ByteArray, bytes: ByteArray, fines: IntArray,
+        inicios: LongArray, finesMs: LongArray, probs: FloatArray, o: OpcionesAsr,
+    ): SegmentoAsr? {
+        var palabras = TextoAsr.palabras(bytes, fines, inicios, finesMs, probs, desplazamiento)
+        if (o.quitarMuletillas) palabras = TextoAsr.quitarMuletillas(palabras)
+        var t = if (palabras.isNotEmpty()) TextoAsr.unir(palabras) else TextoAsr.normalizarEspacios(TextoAsr.utf8(texto))
+        if (!o.numerosEnCifras) t = TextoAsr.numerosALetras(t)
+        if (t.isBlank() || Prompt.esAlucinacion(t)) return null
+        val confianza = if (palabras.isEmpty()) 1f else palabras.map { it.prob }.average().toFloat()
+        return SegmentoAsr(inicioMs + desplazamiento, finMs + desplazamiento, t, confianza, palabras)
+    }
+
+    private fun masSilencioso(wav: File, desdeMs: Long, hastaMs: Long): Long {
+        val m = PreparadorAsr.leer(wav, desdeMs, hastaMs)
+        return desdeMs + Troceado.posicionMasSilenciosa(m, PreparadorAsr.FRECUENCIA)
+    }
+
+    companion object {
+        const val ID = "whisper_local"
+        // Claves de mensaje: el worker las traduce con strings.xml.
+        const val MODELO_NO_INSTALADO = "modelo_no_instalado"
+        const val MODELO_NO_CARGA = "modelo_no_carga"
+        const val FALLO_MOTOR = "fallo_motor"
+    }
+}
+
+/** Troceado de audios largos (lógica pura, con tests). */
+object Troceado {
+    const val TROZO_MS = 600_000L
+    const val BUSQUEDA_MS = 15_000L
+
+    /** Tramos [inicio, fin) que cubren [desde, hasta); cada corte se hace en el punto que devuelve [silencioEntre]. */
+    fun trozos(desde: Long, hasta: Long, silencioEntre: (Long, Long) -> Long): List<Pair<Long, Long>> {
+        val res = ArrayList<Pair<Long, Long>>()
+        var inicio = desde
+        while (hasta - inicio > TROZO_MS + BUSQUEDA_MS) {
+            val a = inicio + TROZO_MS - BUSQUEDA_MS
+            val b = inicio + TROZO_MS
+            val corte = silencioEntre(a, b).coerceIn(a, b)
+            res += inicio to corte
+            inicio = corte
+        }
+        res += inicio to hasta
+        return res
+    }
+
+    /** Milisegundo (relativo a [m]) del centro de la ventana de 100 ms con menos energía. */
+    fun posicionMasSilenciosa(m: FloatArray, frecuencia: Int): Long {
+        val v = frecuencia / 10
+        if (m.size < v) return 0
+        var mejor = 0; var minimo = Double.MAX_VALUE
+        var i = 0
+        while (i + v <= m.size) {
+            var e = 0.0
+            for (k in i until i + v) e += m[k] * m[k]
+            if (e < minimo) { minimo = e; mejor = i }
+            i += v / 2
+        }
+        return (mejor + v / 2).toLong() * 1000 / frecuencia
+    }
+}
+
+/** Prompt inicial: vocabulario del usuario + una frase en español bien puntuada (mejora puntuación y mayúsculas). */
+object Prompt {
+    private const val ESTILO = "Hola, ¿qué tal? Bien, gracias. Esta es la transcripción, en español, de una grabación."
+
+    fun inicial(vocabulario: String): String {
+        val terminos = vocabulario.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return if (terminos.isEmpty()) ESTILO else "$ESTILO Términos: ${terminos.joinToString(", ")}."
+    }
+
+    /** Frases que whisper inventa en silencios o que repiten el prompt. */
+    fun esAlucinacion(t: String): Boolean {
+        val n = t.lowercase().trim()
+        return n.contains("esta es la transcripción, en español") ||
+            n.startsWith("subtítulos realizados por") || n.startsWith("subtítulos por la comunidad") ||
+            n == "¡gracias por ver el video!" || n == "gracias por ver el vídeo."
+    }
+}

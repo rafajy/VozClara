@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             ACCION_GRABAR -> vm.pedir(Peticion.GRABAR)
             ACCION_ABRIR_GRABAR -> vm.pedir(Peticion.ABRIR_GRABAR)
+            ACCION_ABRIR_TEXTO -> vm.pedir(Peticion.ABRIR_TEXTO)
+            ACCION_ABRIR_TRANSCRIBIR -> vm.pedir(Peticion.ABRIR_TRANSCRIBIR)
             Intent.ACTION_SEND -> vm.importarCompartidos(listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)))
             Intent.ACTION_SEND_MULTIPLE -> vm.importarCompartidos(IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty())
         }
@@ -110,5 +112,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACCION_GRABAR = "com.vozclara.app.action.GRABAR"
         const val ACCION_ABRIR_GRABAR = "com.vozclara.app.action.ABRIR_GRABAR"
+        const val ACCION_ABRIR_TEXTO = "com.vozclara.app.action.ABRIR_TEXTO"
+        const val ACCION_ABRIR_TRANSCRIBIR = "com.vozclara.app.action.ABRIR_TRANSCRIBIR"
     }
 }

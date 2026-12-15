@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "verificado": "2026-12-15",
+  "whisper": [
+    {
+      "id": "ggml-base-q5_1",
+      "nombre": "Whisper Base (q5_1)",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
+      "bytes": 59707625,
+      "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+      "precision": 2,
+      "velocidad": 5,
+      "ramMb": 400
+    },
+    {
+      "id": "ggml-small-q5_1",
+      "nombre": "Whisper Small (q5_1)",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+      "bytes": 190085487,
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+      "precision": 3,
+      "velocidad": 4,
+      "ramMb": 700
+    },
+    {
+      "id": "ggml-large-v3-turbo-q5_0",
+      "nombre": "Whisper Large v3 Turbo (q5_0)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+      "bytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "precision": 4,
+      "velocidad": 3,
+      "ramMb": 1200,
+      "predeterminado": true
+    },
+    {
+      "id": "ggml-large-v3-turbo-q8_0",
+      "nombre": "Whisper Large v3 Turbo (q8_0)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin",
+      "bytes": 874188075,
+      "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+      "precision": 4,
+      "velocidad": 3,
+      "ramMb": 1500,
+      "soloAvanzado": true
+    },
+    {
+      "id": "ggml-large-v3-q5_0",
+      "nombre": "Whisper Large v3 (q5_0)",
+      "calidad": "PRECISO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-q5_0.bin",
+      "bytes": 1081140203,
+      "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+      "precision": 5,
+      "velocidad": 1,
+      "ramMb": 2200
+    }
+  ]
+}

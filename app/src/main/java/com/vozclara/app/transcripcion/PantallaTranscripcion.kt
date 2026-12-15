@@ -1,18 +1,326 @@
 package com.vozclara.app.transcripcion
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vozclara.app.R
+import com.vozclara.app.ajustes.nombreCalidad
+import com.vozclara.app.comun.Formato
+import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.ui.PantallaSinAudioActivo
+import com.vozclara.app.datos.bd.AudioConEstado
+import com.vozclara.app.datos.bd.Segmento
+import com.vozclara.app.datos.bd.Trabajo
+import com.vozclara.app.motores.asr.AjustesTranscripcion
+import com.vozclara.app.motores.asr.MotorElegido
+import com.vozclara.app.motores.modelos.CalidadAsr
+import com.vozclara.app.motores.modelos.EstadoModelo
+import com.vozclara.app.trabajos.TranscripcionWorker
+import kotlin.math.roundToInt
 
 @Composable
-fun PantallaTranscripcion(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit) {
+fun PantallaTranscripcion(
+    alElegirAudio: () -> Unit,
+    alGrabarImportar: () -> Unit,
+    alVerTexto: () -> Unit = {},
+    alAbrirModelos: () -> Unit = {},
+    vm: TranscripcionViewModel = hiltViewModel(),
+) {
     PantallaSinAudioActivo(
         icono = Icons.Rounded.Subtitles,
         texto = stringResource(R.string.vacio_transcribir),
         alElegirAudio = alElegirAudio,
         alGrabarImportar = alGrabarImportar,
+    ) { audio -> ContenidoTranscribir(audio, vm, alVerTexto, alAbrirModelos) }
+}
+
+@Composable
+private fun ColumnScope.ContenidoTranscribir(
+    audio: AudioConEstado, vm: TranscripcionViewModel, alVerTexto: () -> Unit, alAbrirModelos: () -> Unit,
+) {
+    val modo by vm.modo.collectAsStateWithLifecycle()
+    val a by vm.ajustes.collectAsStateWithLifecycle()
+    val trabajo by vm.trabajo.collectAsStateWithLifecycle()
+    val previa by vm.vistaPrevia.collectAsStateWithLifecycle()
+    val activa by vm.activa.collectAsStateWithLifecycle()
+    val aviso by vm.aviso.collectAsStateWithLifecycle()
+    val estados by vm.estadosModelos.collectAsStateWithLifecycle()
+    val duracion = audio.audio.duracionMs
+
+    var fragmento by rememberSaveable(audio.audio.id) { mutableStateOf(false) }
+    var desde by rememberSaveable(audio.audio.id) { mutableFloatStateOf(0f) }
+    var hasta by rememberSaveable(audio.audio.id) { mutableFloatStateOf(1f) }
+
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val t = trabajo
+        if (t != null && t.activo) {
+            TarjetaProgreso(t, previa) { vm.cancelar(t) }
+            return@Column
+        }
+        when {
+            t?.estado == Trabajo.ERROR -> TarjetaMensaje(stringResource(R.string.transcribir_error_titulo), t.error.orEmpty(), error = true)
+            t?.estado == Trabajo.CANCELADO -> TarjetaMensaje(stringResource(R.string.transcribir_cancelada), null)
+        }
+        if (activa != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.transcribir_lista), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.transcribir_lista_detalle, activa!!.modelo, Formato.duracion(activa!!.duracionProcesoMs)),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FilledTonalButton(onClick = alVerTexto, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ver_texto)) }
+                }
+            }
+        }
+
+        aviso?.let { av ->
+            when (av) {
+                is AvisoTranscribir.FaltaModelo -> {
+                    val e = estados[av.modelo.id] ?: EstadoModelo.NoDescargado
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.falta_modelo_titulo), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.falta_modelo_texto, av.modelo.nombre, Formato.tamano(LocalContext.current, av.modelo.bytes)))
+                            when (e) {
+                                is EstadoModelo.Descargando -> LinearProgressIndicator(progress = { e.fraccion }, modifier = Modifier.fillMaxWidth())
+                                EstadoModelo.Verificando, is EstadoModelo.EnCola -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                                EstadoModelo.Descargado -> Text(stringResource(R.string.falta_modelo_listo))
+                                else -> Unit
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (e is EstadoModelo.NoDescargado || e is EstadoModelo.Error) {
+                                    Button(onClick = { vm.descargar(av.modelo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.modelo_descargar)) }
+                                }
+                                TextButton(onClick = alAbrirModelos, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ver_modelos)) }
+                            }
+                        }
+                    }
+                }
+                AvisoTranscribir.NubeNoDisponible -> TarjetaMensaje(stringResource(R.string.nube_no_disponible_titulo), stringResource(R.string.nube_no_disponible_texto))
+            }
+        }
+
+        if (modo != ModoUso.SIMPLE) {
+            OpcionesMedio(a, vm::cambiar)
+            if (duracion > 2_000) {
+                FilaInterruptor(stringResource(R.string.opcion_fragmento), stringResource(R.string.opcion_fragmento_desc), fragmento) { fragmento = it }
+                if (fragmento) {
+                    RangeSlider(
+                        value = desde..hasta,
+                        onValueChange = { desde = it.start; hasta = it.endInclusive },
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    Text(
+                        stringResource(R.string.fragmento_rango, Formato.duracion((desde * duracion).toLong()), Formato.duracion((hasta * duracion).toLong())),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                }
+            }
+        }
+        if (modo == ModoUso.AVANZADO) OpcionesAvanzadas(a, vm, estados)
+
+        Button(
+            onClick = {
+                if (fragmento && modo != ModoUso.SIMPLE) vm.transcribir((desde * duracion).toLong(), (hasta * duracion).toLong())
+                else vm.transcribir()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        ) {
+            Icon(Icons.Rounded.Subtitles, contentDescription = null)
+            Text(stringResource(if (activa != null) R.string.transcribir_otra_vez else R.string.accion_transcribir), Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.titleMedium)
+        }
+        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+            Icon(Icons.Rounded.Groups, contentDescription = null)
+            Text(stringResource(R.string.accion_transcribir_hablantes), Modifier.padding(start = 8.dp))
+        }
+        Text(stringResource(R.string.hablantes_pronto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, alCancelar: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val etapa = when {
+                t.estado == Trabajo.EN_COLA -> stringResource(R.string.etapa_en_cola)
+                t.etapa == TranscripcionWorker.ETAPA_PREPARANDO -> stringResource(R.string.etapa_preparando)
+                t.etapa == TranscripcionWorker.ETAPA_CARGANDO -> stringResource(R.string.etapa_cargando)
+                else -> stringResource(R.string.etapa_transcribiendo)
+            }
+            Text(etapa, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            LinearProgressIndicator(progress = { t.progreso }, modifier = Modifier.fillMaxWidth())
+            val pct = (t.progreso * 100).roundToInt()
+            Text(
+                t.restanteS?.let { stringResource(R.string.progreso_restante, pct, Formato.duracion(it * 1000)) } ?: stringResource(R.string.progreso_pct, pct),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (previa.isNotEmpty()) {
+                Text(stringResource(R.string.vista_previa), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(previa.takeLast(8).joinToString(" ") { it.texto }, style = MaterialTheme.typography.bodyLarge)
+            }
+            OutlinedButton(onClick = alCancelar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancelar)) }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaMensaje(titulo: String, texto: String?, error: Boolean = false) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleSmall)
+            if (!texto.isNullOrBlank()) Text(texto, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun OpcionesMedio(a: AjustesTranscripcion, cambiar: ((AjustesTranscripcion) -> AjustesTranscripcion) -> Unit) {
+    Titulo(stringResource(R.string.opcion_motor))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(MotorElegido.AUTOMATICO to R.string.motor_automatico, MotorElegido.LOCAL to R.string.motor_local, MotorElegido.NUBE to R.string.motor_nube)
+            .forEach { (m, res) ->
+                FilterChip(selected = a.motor == m, onClick = { cambiar { it.copy(motor = m) } }, label = { Text(stringResource(res)) },
+                    modifier = Modifier.heightIn(min = 48.dp))
+            }
+    }
+    Titulo(stringResource(R.string.opcion_calidad))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CalidadAsr.entries.forEach { c ->
+            FilterChip(selected = a.calidad == c, onClick = { cambiar { it.copy(calidad = c, modelo = null) } },
+                label = { Text(stringResource(nombreCalidad(c))) }, modifier = Modifier.heightIn(min = 48.dp))
+        }
+    }
+    OutlinedTextField(
+        value = a.vocabulario,
+        onValueChange = { v -> cambiar { it.copy(vocabulario = v.take(500)) } },
+        label = { Text(stringResource(R.string.opcion_vocabulario)) },
+        supportingText = { Text(stringResource(R.string.opcion_vocabulario_desc)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
     )
+    FilaInterruptor(stringResource(R.string.opcion_muletillas), stringResource(R.string.opcion_muletillas_desc), a.quitarMuletillas) { v ->
+        cambiar { it.copy(quitarMuletillas = v) }
+    }
+    FilaInterruptor(stringResource(R.string.opcion_numeros), stringResource(if (a.numerosEnCifras) R.string.opcion_numeros_cifras else R.string.opcion_numeros_letras),
+        a.numerosEnCifras) { v -> cambiar { it.copy(numerosEnCifras = v) } }
+}
+
+@Composable
+private fun OpcionesAvanzadas(a: AjustesTranscripcion, vm: TranscripcionViewModel, estados: Map<String, EstadoModelo>) {
+    Titulo(stringResource(R.string.opcion_modelo_exacto))
+    val automatico = stringResource(R.string.modelo_segun_calidad)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = a.modelo == null, onClick = { vm.cambiar { it.copy(modelo = null) } }, label = { Text(automatico) },
+            modifier = Modifier.heightIn(min = 48.dp))
+        vm.catalogo.forEach { m ->
+            val listo = estados[m.id] is EstadoModelo.Descargado
+            FilterChip(
+                selected = a.modelo == m.id,
+                onClick = { vm.cambiar { it.copy(modelo = m.id, calidad = m.calidad) } },
+                label = { Text(if (listo) m.nombre else stringResource(R.string.modelo_sin_descargar, m.nombre)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    Deslizador(stringResource(R.string.opcion_haz), if (a.haz == 0) automatico else a.haz.toString(), a.haz.toFloat(), 0f..8f, 7) { v ->
+        vm.cambiar { it.copy(haz = v.roundToInt()) }
+    }
+    Deslizador(stringResource(R.string.opcion_temperatura), "%.2f".format(a.temperatura), a.temperatura, 0f..1f, 9) { v ->
+        vm.cambiar { it.copy(temperatura = (v * 10).roundToInt() / 10f) }
+    }
+    Deslizador(stringResource(R.string.opcion_umbral_no_voz), "%.2f".format(a.umbralNoVoz), a.umbralNoVoz, 0f..1f, 19) { v ->
+        vm.cambiar { it.copy(umbralNoVoz = (v * 20).roundToInt() / 20f) }
+    }
+    Deslizador(stringResource(R.string.opcion_hilos), if (a.hilos == 0) automatico else a.hilos.toString(), a.hilos.toFloat(), 0f..8f, 7) { v ->
+        vm.cambiar { it.copy(hilos = v.roundToInt()) }
+    }
+    Deslizador(stringResource(R.string.opcion_max_segmento), if (a.maxLongitudSegmento == 0) stringResource(R.string.sin_limite) else a.maxLongitudSegmento.toString(),
+        a.maxLongitudSegmento.toFloat(), 0f..200f, 19) { v -> vm.cambiar { it.copy(maxLongitudSegmento = (v / 10).roundToInt() * 10) } }
+    Text(stringResource(R.string.vad_pronto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Titulo(texto: String) {
+    Text(texto, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+}
+
+@Composable
+private fun FilaInterruptor(titulo: String, descripcion: String, valor: Boolean, alCambiar: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(valor, role = Role.Switch, onValueChange = alCambiar),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(descripcion, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = valor, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun Deslizador(titulo: String, valorTexto: String, valor: Float, rango: ClosedFloatingPointRange<Float>, pasos: Int, alCambiar: (Float) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(valorTexto, style = MaterialTheme.typography.bodyMedium)
+        }
+        Slider(value = valor, onValueChange = alCambiar, valueRange = rango, steps = pasos)
+    }
 }

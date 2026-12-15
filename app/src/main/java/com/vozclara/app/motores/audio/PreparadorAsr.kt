@@ -1,0 +1,89 @@
+package com.vozclara.app.motores.audio
+
+import android.content.Context
+import com.vozclara.nativo.Remuestreador
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.roundToInt
+
+/**
+ * Prepara el audio para ASR: decodifica (MediaCodec), mezcla a mono, remuestrea a 16 kHz con el
+ * remuestreador sinc de `:nativo` y lo guarda como WAV PCM 16 bits (`pcm16k.wav`, caché borrable).
+ */
+object PreparadorAsr {
+    const val FRECUENCIA = 16_000
+    private const val CABECERA = 44
+
+    /** Crea (o reutiliza si es más reciente que el original) el WAV de 16 kHz. [progreso] 0–1. Devuelve su duración en ms. */
+    fun preparar(contexto: Context, original: File, destino: File, progreso: (Float) -> Unit, cancelado: () -> Boolean): Long {
+        if (destino.isFile && destino.lastModified() >= original.lastModified() && destino.length() > CABECERA) {
+            return duracionMs(destino)
+        }
+        val temporal = File(destino.parentFile, destino.name + ".tmp")
+        val pistas = DecodificadorAudio.abrir(contexto, FuenteMedia.Archivo(original))
+        val durTotalUs = runCatching { pistas.formatoAudio.getLong(android.media.MediaFormat.KEY_DURATION) }.getOrDefault(0L)
+        var remuestreador: Remuestreador? = null
+        var frecuenciaEntrada = 0
+        var escritas = 0L
+        var leidasEntrada = 0L
+        var mono = FloatArray(0)
+        var cancelada = false
+        RandomAccessFile(temporal, "rw").use { raf ->
+            raf.setLength(0)
+            raf.write(ByteArray(CABECERA))
+            fun escribir(m: FloatArray) {
+                if (m.isEmpty()) return
+                val bb = ByteBuffer.allocate(m.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                for (x in m) bb.putShort((x.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
+                raf.write(bb.array())
+                escritas += m.size
+            }
+            try {
+                DecodificadorAudio.decodificar(pistas) { bloque, n, frec, canales ->
+                    if (cancelado()) { cancelada = true; return@decodificar false }
+                    if (remuestreador == null || frec != frecuenciaEntrada) {
+                        remuestreador?.let { escribir(it.terminar()); it.close() }
+                        frecuenciaEntrada = frec
+                        remuestreador = if (frec == FRECUENCIA) null else Remuestreador(frec, FRECUENCIA)
+                    }
+                    val muestras = n / canales
+                    if (mono.size < muestras) mono = FloatArray(muestras)
+                    for (i in 0 until muestras) {
+                        var s = 0f
+                        for (c in 0 until canales) s += bloque[i * canales + c]
+                        mono[i] = s / canales
+                    }
+                    leidasEntrada += muestras
+                    val r = remuestreador
+                    escribir(if (r == null) mono.copyOf(muestras) else r.procesar(mono, muestras))
+                    if (durTotalUs > 0 && frec > 0) progreso((leidasEntrada * 1_000_000.0 / frec / durTotalUs).toFloat().coerceIn(0f, 1f))
+                    true
+                }
+                remuestreador?.let { escribir(it.terminar()) }
+            } finally {
+                remuestreador?.close()
+            }
+            raf.seek(0)
+            raf.write(EscritorWav.cabeceraWav(FRECUENCIA, 1, 16, escritas * 2))
+        }
+        if (cancelada) { temporal.delete(); throw InterruptedException("cancelado") }
+        destino.delete()
+        temporal.renameTo(destino)
+        return escritas * 1000 / FRECUENCIA
+    }
+
+    fun duracionMs(wav: File): Long = (wav.length() - CABECERA).coerceAtLeast(0) / 2 * 1000 / FRECUENCIA
+
+    /** Lee [desdeMs, hastaMs) del WAV de 16 kHz como flotantes en [-1, 1]. */
+    fun leer(wav: File, desdeMs: Long, hastaMs: Long): FloatArray {
+        val desde = desdeMs * FRECUENCIA / 1000
+        val hasta = minOf(hastaMs * FRECUENCIA / 1000, (wav.length() - CABECERA) / 2)
+        val n = (hasta - desde).coerceAtLeast(0).toInt()
+        val bytes = ByteArray(n * 2)
+        RandomAccessFile(wav, "r").use { it.seek(CABECERA + desde * 2); it.readFully(bytes) }
+        val sb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(n) { sb.get(it) / 32768f }
+    }
+}

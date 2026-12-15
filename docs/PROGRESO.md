@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 05
+Fase actual: 06
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Fase actual: 05
 | 02 | Grabar e importar | hecha (c02) | Probada en el móvil: grabación 39 s con pausa y marcador (AAC 48 kHz), 4 importados (mp3, wav, m4a, mp4) con duración exacta, acceso directo «Grabar», opciones de Medio, 0 cierres |
 | 03 | Reproductor global y mini-reproductor | hecha (c03) | Probada en el móvil: reproducir desde Gestión, sigue al navegar, barra arrastrable, ±10 s (Medio), velocidad (Avanzado), notificación con controles, ✕ y fin cierran el mini-reproductor, nombre → Texto; grabación FLAC/Opus/WAV 24 bits y con pantalla apagada OK; 0 cierres |
 | 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
-| 05 | Motor de audio nativo y transcripción local | pendiente | |
+| 05 | Motor de audio nativo y transcripción local | hecha (c05) | Probada en el móvil: monologo.wav (39 s) con large‑v3‑turbo‑q5_0 en ≈60 s, texto en español correcto y puntuado; progreso, vista previa y notificación con Cancelar; cancelar conserva la transcripción anterior; descarga del modelo base con SHA‑256 OK; 0 cierres |
 | 06 | Transcripción en la nube | pendiente | |
 | 07 | Transcripción en vivo | pendiente | |
 | 08 | Reconocimiento de hablantes | pendiente | |
@@ -43,3 +43,7 @@ Fase actual: 05
 - **Fase 04 · audios de prueba:** en el móvil quedan 12 audios «Prueba NN · …» (≈118 MB) creados desde Ajustes › Laboratorio. Para borrarlos: mantén pulsado uno en Gestión › selecciona los demás › Borrar (y vacía la papelera). «Quitar estados simulados» deja los estados reales.
 - **Fase 04 · mejoras hechas tras la prueba en el móvil, que llegarán en el APK de la fase 05** (sin gastar compilación): la papelera decía «Se borrará en 29 días» justo después de borrar (ahora 30); el botón «Papelera (N)» ya no se parte en dos líneas. Y lo que marcó el verificador: acortar los días de la papelera pide confirmación diciendo cuántos audios se borrarían; exportar avisa si algún audio no se pudo copiar (sin dejar archivos a medias) y no se pierde si Android recrea la pantalla; la búsqueda ya no puede saltar el cursor al escribir deprisa y filtra fuera del hilo principal; «Deshacer» no desaparece solo con TalkBack activo; duplicar copia también los marcadores; el espacio ocupado no cuenta grabaciones/importaciones en curso; textos montados a mano pasados a strings.xml.
 - **Fase 04 · pruébalo tú:** compartir y exportar audios (abren el selector del sistema, que no se puede manejar bien por cable) y el diálogo de etiquetas.
+- **Fase 05 · modelo copiado por cable:** el modelo «Equilibrado» (574 MB) se copió al móvil por USB para la prueba; el modelo «Base» (60 MB) se descargó desde la app. Puedes borrarlos o descargar otros en Ajustes › Modelos de voz.
+- **Fase 05 · velocidad:** 39 s de audio tardan ≈60 s con «Equilibrado» (8 hilos, sin i8mm). La prueba de rendimiento (fase 14) medirá cada modelo; «Rápido» es mucho más ágil.
+- **Fase 05 · cancelar tarda unos segundos** (≈14 s en la prueba): whisper solo comprueba la cancelación entre bloques de cálculo. Se revisará en la fase 07 (transcripción en vivo).
+- **Fase 05 · pruébalo tú:** la notificación «Transcripción lista» (tócala → abre Texto), copiar y compartir el texto, el modo Medio (calidad, vocabulario, quitar muletillas, números en letras) y transcribir solo un fragmento.

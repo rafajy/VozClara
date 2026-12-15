@@ -124,6 +124,7 @@ fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltV
                 }
             }
         }
+        SeccionAjustes.MODELOS_VOZ -> SeccionModelosVoz()
         SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados)
         else -> EstadoVacio(
             icono = seccion.icono,

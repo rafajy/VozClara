@@ -12,6 +12,10 @@ enum class Peticion {
     GRABAR,
     /** Abrir Grabar e importar (p. ej., desde la notificación o tras compartir archivos). */
     ABRIR_GRABAR,
+    /** Abrir Texto del audio activo (notificación «Transcripción lista»). */
+    ABRIR_TEXTO,
+    /** Abrir Transcribir (notificación de progreso o de error). */
+    ABRIR_TRANSCRIBIR,
 }
 
 @Singleton

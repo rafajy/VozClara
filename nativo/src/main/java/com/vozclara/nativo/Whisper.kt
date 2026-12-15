@@ -1,0 +1,51 @@
+package com.vozclara.nativo
+
+/** Recibe lo que va saliendo de whisper.cpp. Se llama en el mismo hilo que [Whisper.transcribir]. */
+interface OyenteWhisper {
+    /** Porcentaje 0–100 del fragmento que se está transcribiendo. */
+    fun progreso(porcentaje: Int)
+
+    /**
+     * Nuevo segmento. Los textos llegan como bytes UTF-8 (una ficha puede partir un carácter).
+     * [finesFichas] marca dónde acaba cada ficha dentro de [bytesFichas]; tiempos en ms.
+     */
+    fun segmento(
+        inicioMs: Long, finMs: Long, texto: ByteArray,
+        bytesFichas: ByteArray, finesFichas: IntArray, iniciosFichaMs: LongArray, finesFichaMs: LongArray, probFichas: FloatArray,
+    )
+}
+
+/** Puente con whisper.cpp (v1.9.6). Un contexto por modelo cargado; no es seguro usar el mismo desde dos hilos. */
+object Whisper {
+    init { Nativo.disponible() }
+
+    /** Carga un modelo GGML. Devuelve 0 si no se puede. */
+    external fun cargar(ruta: String): Long
+    external fun liberar(contexto: Long)
+    /** Pide que pare la transcripción en curso lo antes posible (desde cualquier hilo). */
+    external fun cancelar(contexto: Long)
+    external fun infoSistema(): String
+
+    /** PCM mono a 16 kHz en [-1, 1]. Devuelve 0 si termina, 1 si se canceló y < 0 si falla. */
+    external fun transcribir(
+        contexto: Long, pcm: FloatArray, hilos: Int, haz: Int, temperatura: Float, umbralNoVoz: Float,
+        prompt: String?, maxLongitud: Int, oyente: OyenteWhisper,
+    ): Int
+}
+
+/** Remuestreador sinc enventanado en C++ (mono, por bloques). Llamar a [cerrar] al terminar. */
+class Remuestreador(frecEntrada: Int, frecSalida: Int) : AutoCloseable {
+    private var h: Long = crear(frecEntrada, frecSalida)
+
+    fun procesar(entrada: FloatArray, n: Int = entrada.size): FloatArray = procesar(h, entrada, n)
+    fun terminar(): FloatArray = terminar(h)
+    override fun close() { if (h != 0L) { liberar(h); h = 0L } }
+
+    private companion object {
+        init { Nativo.disponible() }
+        @JvmStatic external fun crear(fin: Int, fout: Int): Long
+        @JvmStatic external fun procesar(h: Long, entrada: FloatArray, n: Int): FloatArray
+        @JvmStatic external fun terminar(h: Long): FloatArray
+        @JvmStatic external fun liberar(h: Long)
+    }
+}

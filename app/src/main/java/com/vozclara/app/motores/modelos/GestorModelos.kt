@@ -1,0 +1,118 @@
+package com.vozclara.app.motores.modelos
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Estado de un modelo local en este móvil. */
+sealed interface EstadoModelo {
+    data object NoDescargado : EstadoModelo
+    data class EnCola(val parcialBytes: Long) : EstadoModelo
+    data class Descargando(val leidos: Long, val total: Long) : EstadoModelo {
+        val fraccion: Float get() = if (total > 0) (leidos.toFloat() / total).coerceIn(0f, 1f) else 0f
+    }
+    data object Verificando : EstadoModelo
+    data object Descargado : EstadoModelo
+    data class Error(val mensaje: String) : EstadoModelo
+}
+
+/**
+ * Catálogo, descarga (WorkManager, con reanudación y SHA-256) y borrado de modelos Whisper.
+ * Los modelos viven en `files/modelos/whisper/<id>.bin`; la descarga parcial en `<id>.bin.parcial`.
+ */
+@Singleton
+class GestorModelos @Inject constructor(@ApplicationContext private val contexto: Context) {
+    val catalogo: Catalogo by lazy { CatalogoModelos.leer(contexto) }
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val trabajo by lazy { WorkManager.getInstance(contexto) }
+
+    /** Cambia cada vez que se añade o borra un archivo de modelo. */
+    private val versionArchivos = MutableStateFlow(0)
+
+    val estados: StateFlow<Map<String, EstadoModelo>> by lazy {
+        combine(versionArchivos, trabajo.getWorkInfosByTagFlow(ETIQUETA)) { _, infos -> calcular(infos) }
+            .stateIn(alcance, SharingStarted.Eagerly, calcular(emptyList()))
+    }
+
+    fun carpeta(): File = File(contexto.filesDir, "modelos/whisper").apply { mkdirs() }
+    fun archivo(id: String): File = File(carpeta(), "$id.bin")
+    fun parcial(id: String): File = File(carpeta(), "$id.bin.parcial")
+    fun modelo(id: String): ModeloWhisper? = catalogo.whisper.firstOrNull { it.id == id }
+
+    /** Un modelo está instalado si su archivo existe y mide lo que dice el catálogo. */
+    fun instalado(id: String): Boolean {
+        val m = modelo(id) ?: return false
+        val f = archivo(id)
+        return f.isFile && f.length() == m.bytes
+    }
+
+    fun instalados(): List<ModeloWhisper> = catalogo.whisper.filter { instalado(it.id) }
+
+    /** Ocupación en disco de los modelos instalados y parciales. */
+    fun bytesOcupados(): Long = carpeta().listFiles()?.sumOf { it.length() } ?: 0L
+
+    fun refrescar() { versionArchivos.value++ }
+
+    fun descargar(id: String) {
+        val m = modelo(id) ?: return
+        val peticion = OneTimeWorkRequestBuilder<DescargaModeloWorker>()
+            .setInputData(workDataOf(DescargaModeloWorker.CLAVE_ID to m.id))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build())
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .addTag(ETIQUETA).addTag(etiquetaDe(m.id))
+            .build()
+        trabajo.enqueueUniqueWork(nombreTrabajo(m.id), ExistingWorkPolicy.KEEP, peticion)
+    }
+
+    /** Cancela la descarga; la parte ya descargada se conserva para reanudar. */
+    fun cancelar(id: String) { trabajo.cancelUniqueWork(nombreTrabajo(id)) }
+
+    suspend fun borrar(id: String) = withContext(Dispatchers.IO) {
+        cancelar(id)
+        archivo(id).delete(); parcial(id).delete()
+        refrescar()
+    }
+
+    private fun calcular(infos: List<WorkInfo>): Map<String, EstadoModelo> = catalogo.whisper.associate { m ->
+        val info = infos.filter { etiquetaDe(m.id) in it.tags }.maxByOrNull { if (it.state.isFinished) 0 else 1 }
+        val estado: EstadoModelo = when {
+            info != null && info.state == WorkInfo.State.RUNNING -> {
+                val p = info.progress
+                if (p.getBoolean(DescargaModeloWorker.CLAVE_VERIFICANDO, false)) EstadoModelo.Verificando
+                else EstadoModelo.Descargando(p.getLong(DescargaModeloWorker.CLAVE_LEIDOS, parcial(m.id).length()), m.bytes)
+            }
+            info != null && (info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED) ->
+                EstadoModelo.EnCola(parcial(m.id).length())
+            instalado(m.id) -> EstadoModelo.Descargado
+            info != null && info.state == WorkInfo.State.FAILED ->
+                EstadoModelo.Error(info.outputData.getString(DescargaModeloWorker.CLAVE_ERROR).orEmpty())
+            else -> EstadoModelo.NoDescargado
+        }
+        m.id to estado
+    }
+
+    companion object {
+        const val ETIQUETA = "descarga_modelo"
+        fun etiquetaDe(id: String) = "modelo:$id"
+        fun nombreTrabajo(id: String) = "descarga_$id"
+    }
+}

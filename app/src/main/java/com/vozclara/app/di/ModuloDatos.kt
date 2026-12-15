@@ -6,6 +6,8 @@ import com.vozclara.app.datos.bd.AudioDao
 import com.vozclara.app.datos.bd.BaseDatos
 import com.vozclara.app.datos.bd.GestionDao
 import com.vozclara.app.datos.bd.MarcadorDao
+import com.vozclara.app.datos.bd.TrabajoDao
+import com.vozclara.app.datos.bd.TranscripcionDao
 import com.vozclara.app.datos.bd.Migraciones
 import dagger.Module
 import dagger.Provides
@@ -31,4 +33,10 @@ object ModuloDatos {
 
     @Provides
     fun gestionDao(bd: BaseDatos): GestionDao = bd.gestionDao()
+
+    @Provides
+    fun transcripcionDao(bd: BaseDatos): TranscripcionDao = bd.transcripcionDao()
+
+    @Provides
+    fun trabajoDao(bd: BaseDatos): TrabajoDao = bd.trabajoDao()
 }

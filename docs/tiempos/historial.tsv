@@ -35,3 +35,15 @@
 03	fase	5	Instalación y prueba de humo	movil	3	0.3
 03	fase	6	Pruebas funcionales en el móvil	movil	10	6.3
 03	fase	7	Revisión del verificador e informe	revision	10	6.5
+04	fase	1	Planificación de la fase	dev	10	1.3
+04	fase	2.1	Datos: etiquetas, estados simulados, migración v3 y RepositorioAudios (papelera, duplicar, espacio)	dev	6	1.2
+04	fase	2.2	Lógica de filtros Y/O, búsqueda y orden + tests de todas las combinaciones	dev	4	1.7
+04	fase	2.3	GestionViewModel y lista: iconos de estado, chips de filtro, búsqueda, orden, favoritos	dev	6	1.7
+04	fase	2.4	Selección múltiple, deslizar, menú ⋮ (renombrar, duplicar, info, etiquetas, compartir, exportar)	dev	6	1.3
+04	fase	2.5	Papelera 30 días, espacio ocupado y datos de prueba en Laboratorio	dev	3	0.9
+04	fase	2.6	Corrección pendiente (mini-reproductor igual en 3 modos), iconos en Recientes y documentos	dev	3	1.1
+04	fase	3	Verificación interna (compilar, tests, lint)	dev	25	1.6
+04	fase	4	Compilación del APK	dev	5	0.3
+04	fase	5	Instalación y prueba de humo	movil	3	0.4
+04	fase	6	Pruebas funcionales en el móvil	movil	8	5.2
+04	fase	7	Revisión del verificador e informe	revision	10	6.0

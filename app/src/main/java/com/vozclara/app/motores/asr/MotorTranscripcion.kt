@@ -1,0 +1,53 @@
+package com.vozclara.app.motores.asr
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.File
+
+/** Audio preparado para ASR: WAV PCM 16 bits mono a 16 kHz (caché `pcm16k.wav`) y, si hace falta, un fragmento. */
+data class AudioPcm(val wav16k: File, val duracionMs: Long, val desdeMs: Long = 0, val hastaMs: Long = duracionMs)
+
+/** Opciones resueltas (sin «automático») que recibe un motor. */
+@Serializable
+data class OpcionesAsr(
+    val modelo: String,
+    val vocabulario: String = "",
+    val quitarMuletillas: Boolean = false,
+    val numerosEnCifras: Boolean = true,
+    val haz: Int = 1,
+    val temperatura: Float = 0f,
+    val umbralNoVoz: Float = 0.6f,
+    val hilos: Int = 4,
+    val maxLongitudSegmento: Int = 0,
+)
+
+@Serializable
+data class PalabraAsr(
+    @SerialName("t") val texto: String,
+    @SerialName("i") val inicioMs: Long,
+    @SerialName("f") val finMs: Long,
+    @SerialName("p") val prob: Float,
+)
+
+data class SegmentoAsr(val inicioMs: Long, val finMs: Long, val texto: String, val confianza: Float, val palabras: List<PalabraAsr>)
+
+data class ResultadoAsr(val motor: String, val modelo: String, val segmentos: List<SegmentoAsr>, val cancelado: Boolean = false)
+
+/** Error con mensaje para el usuario (ya en español). */
+class ErrorTranscripcion(mensaje: String) : Exception(mensaje)
+
+/**
+ * Motor de transcripción (docs/02_ARQUITECTURA.md). Además de `progreso(fracción, texto nuevo)`,
+ * [alSegmento] recibe cada segmento en cuanto sale, para guardarlo y mostrar la vista previa.
+ */
+interface MotorTranscripcion {
+    val id: String
+    val esLocal: Boolean
+    val soportaHablantes: Boolean
+    val soportaVivo: Boolean
+
+    suspend fun transcribir(
+        audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit,
+        alSegmento: (SegmentoAsr) -> Unit = {},
+    ): ResultadoAsr
+}

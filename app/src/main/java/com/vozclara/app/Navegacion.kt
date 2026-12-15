@@ -93,7 +93,12 @@ fun AppVozClara(
 ) {
     val nav = rememberNavController()
     LaunchedEffect(peticion) {
-        if (peticion != null) { nav.irADestino(RutaCaptura); alPeticionHecha() }
+        when (peticion) {
+            null -> Unit
+            Peticion.ABRIR_TEXTO -> { nav.irADestino(RutaTexto); alPeticionHecha() }
+            Peticion.ABRIR_TRANSCRIBIR -> { nav.irADestino(RutaTranscripcion); alPeticionHecha() }
+            else -> { nav.irADestino(RutaCaptura); alPeticionHecha() }
+        }
     }
     val entrada by nav.currentBackStackEntryAsState()
     val destino = entrada?.destination
@@ -196,8 +201,11 @@ fun AppVozClara(
                 composable<RutaInicio> { PantallaInicio(alIrA = { nav.irADestino(it.ruta) }) }
                 composable<RutaCaptura> { PantallaCaptura(alIrA = { nav.irADestino(it.ruta) }) }
                 composable<RutaTratamiento> { PantallaTratamiento(elegirAudio, grabarImportar) }
-                composable<RutaTranscripcion> { PantallaTranscripcion(elegirAudio, grabarImportar) }
-                composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar) }
+                composable<RutaTranscripcion> {
+                    PantallaTranscripcion(elegirAudio, grabarImportar, alVerTexto = { nav.irADestino(RutaTexto) },
+                        alAbrirModelos = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_VOZ.name)) { launchSingleTop = true } })
+                }
+                composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar, alTranscribir = { nav.irADestino(RutaTranscripcion) }) }
                 composable<RutaResumen> { PantallaResumen(elegirAudio, grabarImportar) }
                 composable<RutaGestion> { PantallaGestion(grabarImportar, alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } }) }
                 composable<RutaPapelera> { PantallaPapelera() }

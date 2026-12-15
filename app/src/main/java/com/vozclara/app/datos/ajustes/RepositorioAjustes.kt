@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.vozclara.app.captura.AjustesGrabacion
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.TemaApp
+import com.vozclara.app.motores.asr.AjustesTranscripcion
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -36,6 +37,8 @@ data class Ajustes(
     val diasPapelera: Int = DIAS_PAPELERA_DEFECTO,
     /** Orden de la lista de Gestión (nombre de `gestion.Orden`). */
     val ordenGestion: String = "",
+    /** Opciones de Transcribir y modelo de voz predeterminado. */
+    val transcripcion: AjustesTranscripcion = AjustesTranscripcion(),
 ) {
     companion object {
         const val DIAS_PAPELERA_DEFECTO = 30
@@ -58,6 +61,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val SIMULACION_URI = stringPreferencesKey("lab_simulacion_uri")
         val DIAS_PAPELERA = androidx.datastore.preferences.core.intPreferencesKey("dias_papelera")
         val ORDEN_GESTION = stringPreferencesKey("orden_gestion")
+        val TRANSCRIPCION = stringPreferencesKey("transcripcion")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -77,6 +81,9 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
 
     suspend fun cambiarDiasPapelera(dias: Int) = almacen.edit { it[Claves.DIAS_PAPELERA] = dias }
     suspend fun cambiarOrdenGestion(orden: String) = almacen.edit { it[Claves.ORDEN_GESTION] = orden }
+    suspend fun cambiarTranscripcion(cambio: (AjustesTranscripcion) -> AjustesTranscripcion) = almacen.edit {
+        it[Claves.TRANSCRIPCION] = json.encodeToString(AjustesTranscripcion.serializer(), cambio(leerTranscripcion(it[Claves.TRANSCRIPCION])))
+    }
 
     companion object {
         fun leer(p: Preferences): Ajustes = Ajustes(
@@ -90,6 +97,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             simulacionUri = p[Claves.SIMULACION_URI],
             diasPapelera = p[Claves.DIAS_PAPELERA]?.takeIf { it > 0 } ?: Ajustes.DIAS_PAPELERA_DEFECTO,
             ordenGestion = p[Claves.ORDEN_GESTION].orEmpty(),
+            transcripcion = leerTranscripcion(p[Claves.TRANSCRIPCION]),
         )
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -97,6 +105,9 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         /** Lee las opciones de grabación; si el JSON está dañado o es de otra versión, usa los valores por defecto. */
         fun leerGrabacion(texto: String?): AjustesGrabacion =
             texto?.let { runCatching { json.decodeFromString(AjustesGrabacion.serializer(), it) }.getOrNull() } ?: AjustesGrabacion()
+
+        fun leerTranscripcion(texto: String?): AjustesTranscripcion =
+            texto?.let { runCatching { json.decodeFromString(AjustesTranscripcion.serializer(), it) }.getOrNull() } ?: AjustesTranscripcion()
 
         inline fun <reified E : Enum<E>> enumSeguro(texto: String?, defecto: E): E =
             enumValues<E>().firstOrNull { it.name == texto } ?: defecto

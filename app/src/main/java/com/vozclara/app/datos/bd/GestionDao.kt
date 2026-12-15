@@ -88,8 +88,10 @@ interface GestionDao {
     companion object {
         const val SELECT_CON_ESTADO = "SELECT a.*, " +
             "COALESCE(e.tratado, 0) AS tratado, " +
-            "COALESCE(e.transcrito, 0) AS transcrito, " +
-            "COALESCE(e.conHablantes, 0) AS conHablantes, " +
+            "(COALESCE(e.transcrito, 0) OR EXISTS (SELECT 1 FROM transcripcion t WHERE t.audioId = a.id " +
+            "AND t.activa = 1 AND t.tipo = 'COMPLETA')) AS transcrito, " +
+            "(COALESCE(e.conHablantes, 0) OR EXISTS (SELECT 1 FROM transcripcion t WHERE t.audioId = a.id " +
+            "AND t.activa = 1 AND t.conHablantes = 1)) AS conHablantes, " +
             "COALESCE(e.resumido, 0) AS resumido " +
             "FROM audio a LEFT JOIN estado_simulado e ON e.audioId = a.id"
     }

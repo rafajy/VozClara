@@ -100,3 +100,100 @@ data class AudioConEstado(
     val conHablantes: Boolean,
     val resumido: Boolean,
 )
+
+// ── Transcripciones (fase 05) ──
+
+/** Una transcripción de un audio. Mientras se está haciendo, `activa = false` y `enCurso = true`. */
+@Entity(
+    tableName = "transcripcion",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class Transcripcion(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    /** Motor que la hizo: `whisper_local`, o el id del proveedor de nube. */
+    val motor: String,
+    /** Modelo concreto (p. ej. `ggml-large-v3-turbo-q5_0`). */
+    val modelo: String,
+    /** ORIGINAL o TRATADO. */
+    val fuente: String = FUENTE_ORIGINAL,
+    /** VIVO o COMPLETA. */
+    val tipo: String = TIPO_COMPLETA,
+    val conHablantes: Boolean = false,
+    val creadaEn: Long = System.currentTimeMillis(),
+    val duracionProcesoMs: Long = 0,
+    val activa: Boolean = false,
+    val enCurso: Boolean = true,
+    /** Si solo se transcribió un fragmento, sus límites en el audio original. */
+    val fragmentoInicioMs: Long? = null,
+    val fragmentoFinMs: Long? = null,
+    /** Opciones usadas (JSON), para el resumen técnico y repetir con los mismos ajustes. */
+    val opcionesJson: String = "",
+) {
+    companion object {
+        const val FUENTE_ORIGINAL = "ORIGINAL"
+        const val FUENTE_TRATADO = "TRATADO"
+        const val TIPO_COMPLETA = "COMPLETA"
+        const val TIPO_VIVO = "VIVO"
+    }
+}
+
+/** Un segmento de texto con sus tiempos. `palabrasJson` = lista de {t, i, f, p} (texto, inicio, fin, probabilidad). */
+@Entity(
+    tableName = "segmento",
+    foreignKeys = [ForeignKey(entity = Transcripcion::class, parentColumns = ["id"], childColumns = ["transcripcionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("transcripcionId")],
+)
+data class Segmento(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val transcripcionId: Long,
+    val inicioMs: Long,
+    val finMs: Long,
+    val texto: String,
+    val hablanteId: Long? = null,
+    val confianza: Float = 1f,
+    val palabrasJson: String = "[]",
+)
+
+/** Índice de texto completo de los segmentos (búsqueda global, fase 13). */
+@Fts4(contentEntity = Segmento::class)
+@Entity(tableName = "segmento_fts")
+data class SegmentoFts(val texto: String)
+
+/** Estado de un trabajo largo (WorkManager) que la interfaz observa. */
+@Entity(
+    tableName = "trabajo",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class Trabajo(
+    /** UUID del trabajo de WorkManager. */
+    @PrimaryKey val id: String,
+    /** TRANSCRIBIR (y en otras fases TRATAR, HABLANTES, RESUMIR…). */
+    val tipo: String,
+    val audioId: Long,
+    /** EN_COLA, EN_CURSO, HECHO, ERROR o CANCELADO. */
+    val estado: String = EN_COLA,
+    val progreso: Float = 0f,
+    /** Etapa visible («Preparando audio», «Cargando modelo», «Transcribiendo»…). */
+    val etapa: String = "",
+    val error: String? = null,
+    /** Id del resultado (p. ej. la transcripción) cuando existe. */
+    val resultadoId: Long? = null,
+    /** Segundos estimados que faltan (null = aún no se sabe). */
+    val restanteS: Long? = null,
+    val creadoEn: Long = System.currentTimeMillis(),
+    val actualizadoEn: Long = System.currentTimeMillis(),
+) {
+    val activo: Boolean get() = estado == EN_COLA || estado == EN_CURSO
+
+    companion object {
+        const val TIPO_TRANSCRIBIR = "TRANSCRIBIR"
+        const val EN_COLA = "EN_COLA"
+        const val EN_CURSO = "EN_CURSO"
+        const val HECHO = "HECHO"
+        const val ERROR = "ERROR"
+        const val CANCELADO = "CANCELADO"
+    }
+}

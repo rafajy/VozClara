@@ -2,6 +2,10 @@ package com.vozclara.app
 
 import android.app.Application
 import android.content.Intent
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import com.vozclara.app.trabajos.ColaTrabajos
+import com.vozclara.app.trabajos.Notificaciones
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -17,7 +21,9 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class VozClaraApp : Application() {
+class VozClaraApp : Application(), Configuration.Provider {
+    @Inject lateinit var fabricaWorkers: HiltWorkerFactory
+    @Inject lateinit var cola: ColaTrabajos
     @Inject lateinit var archivos: ArchivosAudio
     @Inject lateinit var repositorio: RepositorioAudios
     @Inject lateinit var ajustes: RepositorioAjustes
@@ -27,7 +33,14 @@ class VozClaraApp : Application() {
         archivos.limpiarTemporalesInterrumpidos()
         publicarAtajoGrabar()
         purgarPapelera()
+        Notificaciones.crearCanales(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { cola.repararInterrumpidos(getString(R.string.trabajo_interrumpido)) }
+        }
     }
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(fabricaWorkers).build()
 
     /** Borra los audios que llevan en la papelera más días de los configurados (por defecto 30). */
     private fun purgarPapelera() {

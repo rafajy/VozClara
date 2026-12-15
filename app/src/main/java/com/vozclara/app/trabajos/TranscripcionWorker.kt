@@ -1,0 +1,191 @@
+package com.vozclara.app.trabajos
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.vozclara.app.MainActivity
+import com.vozclara.app.R
+import com.vozclara.app.datos.archivos.ArchivosAudio
+import com.vozclara.app.datos.bd.AudioDao
+import com.vozclara.app.datos.bd.Segmento
+import com.vozclara.app.datos.bd.Trabajo
+import com.vozclara.app.datos.bd.TrabajoDao
+import com.vozclara.app.datos.bd.Transcripcion
+import com.vozclara.app.datos.bd.TranscripcionDao
+import com.vozclara.app.motores.asr.AudioPcm
+import com.vozclara.app.motores.asr.ErrorTranscripcion
+import com.vozclara.app.motores.asr.MotorWhisperLocal
+import com.vozclara.app.motores.asr.PalabraAsr
+import com.vozclara.app.motores.asr.SegmentoAsr
+import com.vozclara.app.motores.audio.FormatoNoCompatible
+import com.vozclara.app.motores.audio.PreparadorAsr
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Transcribe un audio en primer plano: prepara el PCM de 16 kHz, carga el modelo y guarda cada segmento
+ * en cuanto sale (vista previa). Al terminar deja la transcripción como activa; si se cancela o falla, la borra.
+ */
+@HiltWorker
+class TranscripcionWorker @AssistedInject constructor(
+    @Assisted contexto: Context,
+    @Assisted parametros: WorkerParameters,
+    private val audios: AudioDao,
+    private val archivos: ArchivosAudio,
+    private val transcripciones: TranscripcionDao,
+    private val trabajos: TrabajoDao,
+    private val motor: MotorWhisperLocal,
+) : CoroutineWorker(contexto, parametros) {
+
+    private val idTrabajo = id.toString()
+    private val idNotificacion = 3000 + (id.hashCode() and 0x3ff)
+    private var nombreAudio = ""
+    private var ultimaActualizacion = 0L
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val audioId = inputData.getLong(CLAVE_AUDIO, -1)
+        val opciones = runCatching { ColaTrabajos.leerOpciones(inputData.getString(CLAVE_OPCIONES).orEmpty()) }.getOrNull()
+        val audio = audios.obtener(audioId)
+        if (audio == null || opciones == null) {
+            trabajos.terminar(idTrabajo, Trabajo.ERROR, texto(R.string.trabajo_error_audio), null)
+            return@withContext Result.failure()
+        }
+        nombreAudio = audio.nombre
+        val inicio = System.currentTimeMillis()
+        var transcripcionId: Long? = null
+        try {
+            etapa(ETAPA_PREPARANDO, 0f, null)
+            runCatching { setForeground(primerPlano(0f, texto(R.string.etapa_preparando))) }
+            val original = archivos.absoluta(audio.rutaOriginal)
+            val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
+            val duracion = PreparadorAsr.preparar(applicationContext, original, wav, { p ->
+                actualizar(ETAPA_PREPARANDO, p * PESO_PREPARAR, null)
+            }, { isStopped })
+            coroutineContext.ensureActive()
+
+            val desde = inputData.getLong(CLAVE_DESDE, -1).takeIf { it >= 0 }?.coerceAtMost(duracion) ?: 0L
+            val hasta = inputData.getLong(CLAVE_HASTA, -1).takeIf { it > desde }?.coerceAtMost(duracion) ?: duracion
+            val esFragmento = desde > 0 || hasta < duracion
+            transcripcionId = transcripciones.insertar(
+                Transcripcion(
+                    audioId = audio.id, motor = motor.id, modelo = opciones.modelo,
+                    fragmentoInicioMs = desde.takeIf { esFragmento }, fragmentoFinMs = hasta.takeIf { esFragmento },
+                    opcionesJson = ColaTrabajos.escribirOpciones(opciones),
+                ),
+            )
+            trabajos.ponerResultado(idTrabajo, transcripcionId)
+            etapa(ETAPA_CARGANDO, PESO_PREPARAR, null)
+            runCatching { setForeground(primerPlano(PESO_PREPARAR, texto(R.string.etapa_cargando))) }
+
+            val inicioAsr = System.currentTimeMillis()
+            val resultado = coroutineScope {
+                // Los segmentos llegan desde el hilo nativo: se guardan en orden con un canal.
+                val canal = Channel<SegmentoAsr>(Channel.UNLIMITED)
+                val guardador = launch {
+                    for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, s)))
+                }
+                try {
+                    motor.transcribir(AudioPcm(wav, duracion, desde, hasta), opciones, { p, _ ->
+                        val total = PESO_PREPARAR + p * (1 - PESO_PREPARAR)
+                        val transcurrido = System.currentTimeMillis() - inicioAsr
+                        val restante = if (p > 0.03f) ((transcurrido / p) * (1 - p) / 1000).toLong() else null
+                        actualizar(ETAPA_TRANSCRIBIENDO, total, restante)
+                    }, { s -> canal.trySend(s) })
+                } finally {
+                    canal.close()
+                    guardador.join()
+                }
+            }
+            if (resultado.cancelado) throw CancellationException()
+            transcripciones.activar(transcripcionId, audio.id, System.currentTimeMillis() - inicio)
+            trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
+            trabajos.terminar(idTrabajo, Trabajo.HECHO, null, transcripcionId)
+            Notificaciones.avisar(applicationContext, idNotificacion, texto(R.string.notif_transcripcion_lista), nombreAudio,
+                R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
+            Result.success()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                transcripcionId?.let { transcripciones.borrar(it) }
+                trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
+            }
+            throw e
+        } catch (e: InterruptedException) {
+            withContext(NonCancellable) {
+                transcripcionId?.let { transcripciones.borrar(it) }
+                trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
+            }
+            Result.failure()
+        } catch (e: Throwable) {
+            val mensaje = when (e) {
+                is ErrorTranscripcion -> when (e.message) {
+                    MotorWhisperLocal.MODELO_NO_INSTALADO -> texto(R.string.trabajo_error_sin_modelo)
+                    MotorWhisperLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_modelo_carga)
+                    else -> texto(R.string.trabajo_error_motor)
+                }
+                is FormatoNoCompatible -> texto(R.string.trabajo_error_formato)
+                is OutOfMemoryError -> texto(R.string.trabajo_error_memoria)
+                else -> texto(R.string.trabajo_error_generico, e.javaClass.simpleName)
+            }
+            withContext(NonCancellable) {
+                transcripcionId?.let { transcripciones.borrar(it) }
+                trabajos.terminar(idTrabajo, Trabajo.ERROR, mensaje, null)
+            }
+            Notificaciones.avisar(applicationContext, idNotificacion, texto(R.string.notif_transcripcion_error), mensaje,
+                R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TRANSCRIBIR)
+            Result.failure()
+        }
+    }
+
+    /** Android 10–11 ejecutan los trabajos urgentes como servicio en primer plano y piden esta notificación. */
+    override suspend fun getForegroundInfo() = primerPlano(0f, texto(R.string.etapa_preparando))
+
+    private fun texto(res: Int, vararg args: Any): String = applicationContext.getString(res, *args)
+
+    private suspend fun etapa(etapa: String, progreso: Float, restante: Long?) =
+        trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, progreso, etapa, restante)
+
+    /** Desde callbacks (hilos nativo o de decodificación): guarda como mucho dos veces por segundo. */
+    private fun actualizar(etapa: String, progreso: Float, restante: Long?) {
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimaActualizacion < 500) return
+        ultimaActualizacion = ahora
+        kotlinx.coroutines.runBlocking { etapa(etapa, progreso, restante) }
+        val textoEtapa = texto(if (etapa == ETAPA_PREPARANDO) R.string.etapa_preparando else R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
+        runCatching { kotlinx.coroutines.runBlocking { setForeground(primerPlano(progreso, textoEtapa)) } }
+    }
+
+    private fun primerPlano(progreso: Float, textoEtapa: String) = Notificaciones.primerPlano(
+        applicationContext, id, idNotificacion, texto(R.string.notif_transcribiendo, nombreAudio), textoEtapa, progreso,
+        R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TRANSCRIBIR,
+    )
+
+    companion object {
+        const val CLAVE_AUDIO = "audio"
+        const val CLAVE_OPCIONES = "opciones"
+        const val CLAVE_DESDE = "desde"
+        const val CLAVE_HASTA = "hasta"
+        const val ETAPA_PREPARANDO = "preparando"
+        const val ETAPA_CARGANDO = "cargando"
+        const val ETAPA_TRANSCRIBIENDO = "transcribiendo"
+        private const val PESO_PREPARAR = 0.1f
+        private val json = Json { encodeDefaults = true }
+
+        fun aEntidad(transcripcionId: Long, s: SegmentoAsr) = Segmento(
+            transcripcionId = transcripcionId, inicioMs = s.inicioMs, finMs = s.finMs, texto = s.texto, confianza = s.confianza,
+            palabrasJson = json.encodeToString(ListSerializer(PalabraAsr.serializer()), s.palabras),
+        )
+    }
+}
