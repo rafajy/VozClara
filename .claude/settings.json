@@ -11,11 +11,7 @@
       "Read(~/.gnupg/**)",
       "Read(~/.mozilla/**)",
       "Read(~/.config/google-chrome/**)",
-      "Read(~/.config/chromium/**)",
-      "Read(~/Documentos/**)",
-      "Read(~/Documents/**)",
-      "Read(~/Imágenes/**)",
-      "Read(~/Pictures/**)"
+      "Read(~/.config/chromium/**)"
     ],
     "blockWritesOutsideWorkingDirectories": true
   },
@@ -28,7 +24,10 @@
       {
         "matcher": "*",
         "hooks": [
-          { "type": "command", "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"pre $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\"" }
+          {
+            "type": "command",
+            "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"pre $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\""
+          }
         ]
       }
     ],
@@ -36,7 +35,10 @@
       {
         "matcher": "*",
         "hooks": [
-          { "type": "command", "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"post $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\"" }
+          {
+            "type": "command",
+            "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/docs/tiempos\" && echo \"post $(date +%s)\" >> \"$CLAUDE_PROJECT_DIR/docs/tiempos/latidos.log\""
+          }
         ]
       }
     ]
