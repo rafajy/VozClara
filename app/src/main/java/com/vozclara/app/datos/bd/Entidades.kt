@@ -197,3 +197,20 @@ data class Trabajo(
         const val CANCELADO = "CANCELADO"
     }
 }
+
+/**
+ * Uso de un proveedor de nube en un día (UTC, `yyyy-MM-dd`): peticiones, audio enviado y tokens (resúmenes, fase 12).
+ * [agotado] = el proveedor avisó de que el cupo del día (o el crédito) se acabó: el selector lo salta hasta el día siguiente.
+ */
+@Entity(tableName = "uso_proveedor", primaryKeys = ["proveedor", "dia"])
+data class UsoProveedor(
+    val proveedor: String,
+    val dia: String,
+    val peticiones: Int = 0,
+    val audioMs: Long = 0,
+    val tokens: Long = 0,
+    val agotado: Boolean = false,
+)
+
+/** Suma de uso en un periodo. */
+data class SumaUso(val peticiones: Int, val audioMs: Long, val tokens: Long)

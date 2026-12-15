@@ -66,8 +66,11 @@ class TextoViewModel @Inject constructor(
     global: EstadoGlobal,
     dao: TranscripcionDao,
     private val modelos: com.vozclara.app.motores.modelos.GestorModelos,
+    private val nube: com.vozclara.app.motores.nube.GestorNube,
 ) : ViewModel() {
-    fun nombreModelo(id: String): String = modelos.modelo(id)?.nombre ?: id
+    /** «Whisper Large v3 Turbo (q5_0)» en local; «Groq · whisper-large-v3-turbo» en la nube. */
+    fun nombreModelo(t: Transcripcion): String =
+        nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
 
     val texto: StateFlow<TextoMostrado?> = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observarActiva(id) }
@@ -129,7 +132,7 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion.modelo), Formato.fecha(t.transcripcion.creadaEn)),
+                    stringResource(R.string.texto_origen, vm.nombreModelo(t.transcripcion), Formato.fecha(t.transcripcion.creadaEn)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

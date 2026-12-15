@@ -54,7 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vozclara.app.R
+import com.vozclara.app.ajustes.AsistenteConectarGratis
+import com.vozclara.app.ajustes.NubeViewModel
 import com.vozclara.app.ajustes.nombreCalidad
+import com.vozclara.app.motores.asr.MotivoSinNube
+import com.vozclara.app.motores.nube.LogicaCupos
+import com.vozclara.app.motores.nube.TipoProveedor
+import androidx.compose.material3.AlertDialog
 import com.vozclara.app.comun.Formato
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.ui.PantallaSinAudioActivo
@@ -97,7 +103,12 @@ private fun ColumnScope.ContenidoTranscribir(
     val activa by vm.activa.collectAsStateWithLifecycle()
     val aviso by vm.aviso.collectAsStateWithLifecycle()
     val estados by vm.estadosModelos.collectAsStateWithLifecycle()
+    val sinNube by vm.sinNube.collectAsStateWithLifecycle()
+    val conectados by vm.conectados.collectAsStateWithLifecycle()
+    val ajustesNube by vm.ajustesNube.collectAsStateWithLifecycle()
     val duracion = audio.audio.duracionMs
+    var asistente by rememberSaveable { mutableStateOf(false) }
+    if (asistente) AsistenteConectarGratis(hiltViewModel<NubeViewModel>(), alCerrar = { asistente = false }, alVerTodos = alAbrirModelos)
 
     var fragmento by rememberSaveable(audio.audio.id) { mutableStateOf(false) }
     var desde by rememberSaveable(audio.audio.id) { mutableFloatStateOf(0f) }
@@ -109,7 +120,7 @@ private fun ColumnScope.ContenidoTranscribir(
     ) {
         val t = trabajo
         if (t != null && t.activo) {
-            TarjetaProgreso(t, previa) { vm.cancelar(t) }
+            TarjetaProgreso(t, previa, vm::nombreProveedor) { vm.cancelar(t) }
             return@Column
         }
         when {
@@ -121,7 +132,7 @@ private fun ColumnScope.ContenidoTranscribir(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.transcribir_lista), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(R.string.transcribir_lista_detalle, vm.nombreModelo(activa!!.modelo), Formato.duracion(activa!!.duracionProcesoMs)),
+                        stringResource(R.string.transcribir_lista_detalle, vm.nombreModelo(activa!!), Formato.duracion(activa!!.duracionProcesoMs)),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FilledTonalButton(onClick = alVerTexto, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ver_texto)) }
@@ -152,12 +163,27 @@ private fun ColumnScope.ContenidoTranscribir(
                         }
                     }
                 }
-                AvisoTranscribir.NubeNoDisponible -> TarjetaMensaje(stringResource(R.string.nube_no_disponible_titulo), stringResource(R.string.nube_no_disponible_texto))
+                is AvisoTranscribir.NubeNoDisponible -> {
+                    TarjetaMensaje(stringResource(R.string.nube_no_disponible_titulo), stringResource(textoSinNube(av.motivo)))
+                    if (av.motivo == MotivoSinNube.SIN_CLAVES) {
+                        FilledTonalButton(onClick = { asistente = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nube_ir_ajustes)) }
+                    }
+                }
+                is AvisoTranscribir.Privacidad -> AlertDialog(
+                    onDismissRequest = vm::cerrarAviso,
+                    title = { Text(stringResource(R.string.nube_privacidad_titulo)) },
+                    text = { Text(stringResource(R.string.nube_privacidad_texto, av.proveedores.joinToString(", ") { it.nombre })) },
+                    confirmButton = { TextButton(onClick = { vm.aceptarPrivacidad(av) }) { Text(stringResource(R.string.nube_privacidad_aceptar)) } },
+                    dismissButton = { TextButton(onClick = vm::cerrarAviso) { Text(stringResource(R.string.cancelar)) } },
+                )
             }
         }
 
         if (modo != ModoUso.SIMPLE) {
-            OpcionesMedio(a, vm::cambiar)
+            OpcionesMedio(a, vm::cambiar, sinNube, alConectar = { asistente = true })
+            if (a.motor != MotorElegido.LOCAL && sinNube == null) {
+                OpcionesNube(modo, a.motor, ajustesNube.proveedor, conectados) { id -> vm.cambiarNube { it.copy(proveedor = id) } }
+            }
             if (duracion > 2_000) {
                 FilaInterruptor(stringResource(R.string.opcion_fragmento), stringResource(R.string.opcion_fragmento_desc), fragmento) { fragmento = it }
                 if (fragmento) {
@@ -196,7 +222,7 @@ private fun ColumnScope.ContenidoTranscribir(
 }
 
 @Composable
-private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, alCancelar: () -> Unit) {
+private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, nombreProveedor: (String) -> String, alCancelar: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val etapa = when {
@@ -204,6 +230,8 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, alCancelar: () -
                 t.etapa == ColaTrabajos.ETAPA_CANCELANDO -> stringResource(R.string.etapa_cancelando)
                 t.etapa == TranscripcionWorker.ETAPA_PREPARANDO -> stringResource(R.string.etapa_preparando)
                 t.etapa == TranscripcionWorker.ETAPA_CARGANDO -> stringResource(R.string.etapa_cargando)
+                t.etapa.startsWith(TranscripcionWorker.ETAPA_NUBE) ->
+                    stringResource(R.string.etapa_nube, nombreProveedor(t.etapa.removePrefix(TranscripcionWorker.ETAPA_NUBE)))
                 else -> stringResource(R.string.etapa_transcribiendo)
             }
             Text(etapa, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -239,14 +267,24 @@ private fun TarjetaMensaje(titulo: String, texto: String?, error: Boolean = fals
 }
 
 @Composable
-private fun OpcionesMedio(a: AjustesTranscripcion, cambiar: ((AjustesTranscripcion) -> AjustesTranscripcion) -> Unit) {
+private fun OpcionesMedio(
+    a: AjustesTranscripcion, cambiar: ((AjustesTranscripcion) -> AjustesTranscripcion) -> Unit, sinNube: MotivoSinNube?, alConectar: () -> Unit,
+) {
     Titulo(stringResource(R.string.opcion_motor))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(MotorElegido.AUTOMATICO to R.string.motor_automatico, MotorElegido.LOCAL to R.string.motor_local, MotorElegido.NUBE to R.string.motor_nube)
             .forEach { (m, res) ->
-                FilterChip(selected = a.motor == m, onClick = { cambiar { it.copy(motor = m) } }, label = { Text(stringResource(res)) },
-                    modifier = Modifier.heightIn(min = 48.dp))
+                // Sin claves (o en modo solo local) «Nube» queda deshabilitada y se explica por qué debajo.
+                val habilitado = m != MotorElegido.NUBE || sinNube == null
+                FilterChip(selected = a.motor == m && habilitado, onClick = { cambiar { it.copy(motor = m) } }, label = { Text(stringResource(res)) },
+                    enabled = habilitado, modifier = Modifier.heightIn(min = 48.dp))
             }
+    }
+    if (sinNube != null) {
+        Text(stringResource(textoSinNube(sinNube)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sinNube == MotivoSinNube.SIN_CLAVES) {
+            TextButton(onClick = alConectar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nube_ir_ajustes)) }
+        }
     }
     Titulo(stringResource(R.string.opcion_calidad))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,6 +312,46 @@ private fun OpcionesMedio(a: AjustesTranscripcion, cambiar: ((AjustesTranscripci
     }
     FilaInterruptor(stringResource(R.string.opcion_numeros), stringResource(if (a.numerosEnCifras) R.string.opcion_numeros_cifras else R.string.opcion_numeros_letras),
         a.numerosEnCifras) { v -> cambiar { it.copy(numerosEnCifras = v) } }
+}
+
+/** Medio: qué servicio se usará y cuánto le queda hoy. Avanzado y «Nube»: elegir el servicio exacto. */
+@Composable
+private fun OpcionesNube(modo: ModoUso, motor: MotorElegido, exacto: String?, conectados: List<ProveedorConUso>, alElegir: (String?) -> Unit) {
+    if (conectados.isEmpty()) return
+    if (modo == ModoUso.AVANZADO && motor == MotorElegido.NUBE) {
+        Titulo(stringResource(R.string.nube_proveedor))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = exacto == null || conectados.none { it.proveedor.id == exacto }, onClick = { alElegir(null) },
+                label = { Text(stringResource(R.string.motor_automatico)) }, modifier = Modifier.heightIn(min = 48.dp))
+            conectados.forEach { c ->
+                FilterChip(selected = exacto == c.proveedor.id, onClick = { alElegir(c.proveedor.id) },
+                    label = { Text(stringResource(R.string.nube_etiqueta_chip, c.proveedor.nombre, stringResource(textoTipo(c.proveedor.tipo)))) },
+                    modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
+    }
+    val elegido = conectados.firstOrNull { it.proveedor.id == exacto && modo == ModoUso.AVANZADO && motor == MotorElegido.NUBE }
+        ?: conectados.firstOrNull { !LogicaCupos.agotado(it.proveedor, it.uso) } ?: conectados.first()
+    val p = elegido.proveedor
+    val partes = buildList {
+        add(stringResource(R.string.nube_se_usara, stringResource(R.string.nube_etiqueta_chip, p.nombre, stringResource(textoTipo(p.tipo)))))
+        if (LogicaCupos.agotado(p, elegido.uso)) add(stringResource(R.string.nube_agotado_hoy))
+        else LogicaCupos.audioRestanteS(p, elegido.uso)?.let { add(stringResource(R.string.nube_uso_queda, Formato.duracion(it * 1000))) }
+    }
+    Text(partes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private fun textoSinNube(m: MotivoSinNube): Int = when (m) {
+    MotivoSinNube.SOLO_LOCAL -> R.string.nube_solo_local
+    MotivoSinNube.SIN_CLAVES -> R.string.nube_sin_claves
+    MotivoSinNube.AGOTADOS -> R.string.nube_agotados
+    MotivoSinNube.SIN_RED -> R.string.nube_sin_red
+}
+
+private fun textoTipo(t: TipoProveedor): Int = when (t) {
+    TipoProveedor.GRATIS -> R.string.nube_tipo_gratis
+    TipoProveedor.CREDITO -> R.string.nube_tipo_credito
+    TipoProveedor.PAGO -> R.string.nube_tipo_pago
 }
 
 @Composable

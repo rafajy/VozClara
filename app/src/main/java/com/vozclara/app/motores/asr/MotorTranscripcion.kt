@@ -19,6 +19,12 @@ data class OpcionesAsr(
     val umbralNoVoz: Float = 0.6f,
     val hilos: Int = 4,
     val maxLongitudSegmento: Int = 0,
+    /** Nube: proveedores por orden de preferencia (vacío = local). Si uno agota su cupo se pasa al siguiente. */
+    val nube: List<String> = emptyList(),
+    /** Nube: modelo de cada proveedor de [nube]. */
+    val modelosNube: Map<String, String> = emptyMap(),
+    /** Nube: si todos agotan el cupo, se sigue con el modelo local [modelo] (si está descargado). */
+    val respaldoLocal: Boolean = true,
 )
 
 @Serializable
@@ -29,7 +35,11 @@ data class PalabraAsr(
     @SerialName("p") val prob: Float,
 )
 
-data class SegmentoAsr(val inicioMs: Long, val finMs: Long, val texto: String, val confianza: Float, val palabras: List<PalabraAsr>)
+/** [hablante]: etiqueta del proveedor de nube si diariza (p. ej. `speaker_0`); la diarización propia llega en la fase 08. */
+data class SegmentoAsr(
+    val inicioMs: Long, val finMs: Long, val texto: String, val confianza: Float, val palabras: List<PalabraAsr>,
+    val hablante: String? = null,
+)
 
 data class ResultadoAsr(val motor: String, val modelo: String, val segmentos: List<SegmentoAsr>, val cancelado: Boolean = false)
 

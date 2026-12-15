@@ -4,6 +4,7 @@ import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.motores.asr.AjustesTranscripcion
 import com.vozclara.app.motores.asr.Eleccion
 import com.vozclara.app.motores.asr.MotorElegido
+import com.vozclara.app.motores.asr.MotivoSinNube
 import com.vozclara.app.motores.asr.SelectorMotores
 import com.vozclara.app.motores.modelos.CalidadAsr
 import com.vozclara.app.motores.modelos.CatalogoModelos
@@ -43,7 +44,7 @@ class SelectorMotoresTest {
         val e = elegir(ModoUso.MEDIO, a, "ggml-large-v3-q5_0") as Eleccion.Local
         assertEquals(5, e.opciones.haz)
         assertTrue(e.opciones.quitarMuletillas)
-        assertEquals(Eleccion.NubeNoDisponible, elegir(ModoUso.MEDIO, a.copy(motor = MotorElegido.NUBE), "ggml-large-v3-q5_0"))
+        assertEquals(Eleccion.NubeNoDisponible(MotivoSinNube.SIN_CLAVES), elegir(ModoUso.MEDIO, a.copy(motor = MotorElegido.NUBE), "ggml-large-v3-q5_0"))
     }
 
     @Test fun avanzadoUsaModeloYParametrosExactos() {

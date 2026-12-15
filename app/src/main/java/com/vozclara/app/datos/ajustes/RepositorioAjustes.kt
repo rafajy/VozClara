@@ -12,6 +12,7 @@ import com.vozclara.app.captura.AjustesGrabacion
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.TemaApp
 import com.vozclara.app.motores.asr.AjustesTranscripcion
+import com.vozclara.app.motores.nube.AjustesNube
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -39,6 +40,8 @@ data class Ajustes(
     val ordenGestion: String = "",
     /** Opciones de Transcribir y modelo de voz predeterminado. */
     val transcripcion: AjustesTranscripcion = AjustesTranscripcion(),
+    /** Proveedores de nube, «Solo servicios gratuitos» y modo solo local (las claves van cifradas aparte). */
+    val nube: AjustesNube = AjustesNube(),
 ) {
     companion object {
         const val DIAS_PAPELERA_DEFECTO = 30
@@ -62,6 +65,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val DIAS_PAPELERA = androidx.datastore.preferences.core.intPreferencesKey("dias_papelera")
         val ORDEN_GESTION = stringPreferencesKey("orden_gestion")
         val TRANSCRIPCION = stringPreferencesKey("transcripcion")
+        val NUBE = stringPreferencesKey("nube")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -85,6 +89,10 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         it[Claves.TRANSCRIPCION] = json.encodeToString(AjustesTranscripcion.serializer(), cambio(leerTranscripcion(it[Claves.TRANSCRIPCION])))
     }
 
+    suspend fun cambiarNube(cambio: (AjustesNube) -> AjustesNube) = almacen.edit {
+        it[Claves.NUBE] = json.encodeToString(AjustesNube.serializer(), cambio(leerNube(it[Claves.NUBE])))
+    }
+
     companion object {
         fun leer(p: Preferences): Ajustes = Ajustes(
             modoUso = enumSeguro(p[Claves.MODO], ModoUso.SIMPLE),
@@ -98,6 +106,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             diasPapelera = p[Claves.DIAS_PAPELERA]?.takeIf { it > 0 } ?: Ajustes.DIAS_PAPELERA_DEFECTO,
             ordenGestion = p[Claves.ORDEN_GESTION].orEmpty(),
             transcripcion = leerTranscripcion(p[Claves.TRANSCRIPCION]),
+            nube = leerNube(p[Claves.NUBE]),
         )
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -108,6 +117,9 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
 
         fun leerTranscripcion(texto: String?): AjustesTranscripcion =
             texto?.let { runCatching { json.decodeFromString(AjustesTranscripcion.serializer(), it) }.getOrNull() } ?: AjustesTranscripcion()
+
+        fun leerNube(texto: String?): AjustesNube =
+            texto?.let { runCatching { json.decodeFromString(AjustesNube.serializer(), it) }.getOrNull() } ?: AjustesNube()
 
         inline fun <reified E : Enum<E>> enumSeguro(texto: String?, defecto: E): E =
             enumValues<E>().firstOrNull { it.name == texto } ?: defecto

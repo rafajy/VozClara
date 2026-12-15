@@ -21,6 +21,10 @@ import com.vozclara.app.motores.asr.PalabraAsr
 import com.vozclara.app.motores.asr.SegmentoAsr
 import com.vozclara.app.motores.audio.FormatoNoCompatible
 import com.vozclara.app.motores.audio.PreparadorAsr
+import com.vozclara.app.motores.nube.CambioProveedor
+import com.vozclara.app.motores.nube.ErrorNube
+import com.vozclara.app.motores.nube.MotorNube
+import com.vozclara.app.motores.nube.TipoErrorNube
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -51,6 +55,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private val transcripciones: TranscripcionDao,
     private val trabajos: TrabajoDao,
     private val motor: MotorWhisperLocal,
+    private val nube: MotorNube,
     private val cola: ColaTrabajos,
 ) : CoroutineWorker(contexto, parametros) {
 
@@ -101,14 +106,22 @@ class TranscripcionWorker @AssistedInject constructor(
             val esFragmento = desde > 0 || hasta < duracion
             transcripcionId = transcripciones.insertar(
                 Transcripcion(
-                    audioId = audio.id, motor = motor.id, modelo = opciones.modelo,
+                    audioId = audio.id,
+                    motor = opciones.nube.firstOrNull() ?: motor.id,
+                    modelo = opciones.nube.firstOrNull()?.let { opciones.modelosNube[it] } ?: opciones.modelo,
                     fragmentoInicioMs = desde.takeIf { esFragmento }, fragmentoFinMs = hasta.takeIf { esFragmento },
                     opcionesJson = ColaTrabajos.escribirOpciones(opciones),
                 ),
             )
             trabajos.ponerResultado(idTrabajo, transcripcionId)
-            etapa(ETAPA_CARGANDO, PESO_PREPARAR, null)
-            runCatching { setForeground(primerPlano(PESO_PREPARAR, texto(R.string.etapa_cargando))) }
+            val enNube = opciones.nube.isNotEmpty()
+            if (enNube) {
+                etapa(ETAPA_NUBE + opciones.nube.first(), PESO_PREPARAR, null)
+                runCatching { setForeground(primerPlano(PESO_PREPARAR, texto(R.string.etapa_enviando))) }
+            } else {
+                etapa(ETAPA_CARGANDO, PESO_PREPARAR, null)
+                runCatching { setForeground(primerPlano(PESO_PREPARAR, texto(R.string.etapa_cargando))) }
+            }
 
             val inicioAsr = System.currentTimeMillis()
             val resultado = coroutineScope {
@@ -117,19 +130,28 @@ class TranscripcionWorker @AssistedInject constructor(
                 val guardador = launch {
                     for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, s)))
                 }
+                fun avance(p: Float, etapa: String) {
+                    val total = PESO_PREPARAR + p * (1 - PESO_PREPARAR)
+                    val transcurrido = System.currentTimeMillis() - inicioAsr
+                    val restante = if (p > 0.03f) ((transcurrido / p) * (1 - p) / 1000).toLong() else null
+                    actualizar(etapa, total, restante)
+                }
                 try {
-                    motor.transcribir(AudioPcm(wav, duracion, desde, hasta), opciones, { p, _ ->
-                        val total = PESO_PREPARAR + p * (1 - PESO_PREPARAR)
-                        val transcurrido = System.currentTimeMillis() - inicioAsr
-                        val restante = if (p > 0.03f) ((transcurrido / p) * (1 - p) / 1000).toLong() else null
-                        actualizar(ETAPA_TRANSCRIBIENDO, total, restante)
-                    }, { s -> canal.trySend(s) })
+                    val pcm = AudioPcm(wav, duracion, desde, hasta)
+                    if (enNube) {
+                        nube.transcribir(pcm, opciones, { p, prov ->
+                            avance(p, prov?.let { ETAPA_NUBE + it.id } ?: ETAPA_TRANSCRIBIENDO)
+                        }, { s -> canal.trySend(s) }, ::avisarCambio)
+                    } else {
+                        motor.transcribir(pcm, opciones, { p, _ -> avance(p, ETAPA_TRANSCRIBIENDO) }, { s -> canal.trySend(s) })
+                    }
                 } finally {
                     canal.close()
                     guardador.join()
                 }
             }
             if (resultado.cancelado) throw CancellationException()
+            if (enNube) transcripciones.cambiarMotor(transcripcionId, resultado.motor, resultado.modelo)
             transcripciones.activar(transcripcionId, audio.id, System.currentTimeMillis() - inicio)
             trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, transcripcionId)
@@ -149,6 +171,7 @@ class TranscripcionWorker @AssistedInject constructor(
                     MotorWhisperLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_modelo_carga)
                     else -> texto(R.string.trabajo_error_motor)
                 }
+                is ErrorNube -> mensajeNube(e)
                 is FormatoNoCompatible -> texto(R.string.trabajo_error_formato)
                 is OutOfMemoryError -> texto(R.string.trabajo_error_memoria)
                 else -> texto(R.string.trabajo_error_generico)
@@ -179,6 +202,35 @@ class TranscripcionWorker @AssistedInject constructor(
         else trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
     }
 
+    /** «Groq ha agotado el cupo de hoy; uso Mistral» (notificación aparte, que no desaparece sola). */
+    private fun avisarCambio(c: CambioProveedor) {
+        val motivo = when (c.motivo) {
+            TipoErrorNube.CUPO -> texto(R.string.nube_motivo_cupo, c.de.nombre)
+            TipoErrorNube.CREDITO -> texto(R.string.nube_motivo_credito, c.de.nombre)
+            TipoErrorNube.CLAVE -> texto(R.string.nube_motivo_clave, c.de.nombre)
+            TipoErrorNube.LIMITE -> texto(R.string.nube_motivo_limite, c.de.nombre)
+            else -> texto(R.string.nube_motivo_fallo, c.de.nombre)
+        }
+        val siguiente = c.a?.nombre?.let { texto(R.string.nube_cambio_a, it) } ?: texto(R.string.nube_cambio_local)
+        Notificaciones.avisar(applicationContext, idAviso + 1, texto(R.string.nube_cambio_titulo), "$motivo; $siguiente",
+            R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TRANSCRIBIR)
+    }
+
+    private fun mensajeNube(e: ErrorNube): String {
+        val nombre = e.proveedor?.nombre ?: texto(R.string.nube_el_servicio)
+        return when (e.tipo) {
+            TipoErrorNube.CLAVE -> texto(R.string.nube_error_clave, nombre)
+            TipoErrorNube.CUPO -> texto(R.string.nube_error_cupo)
+            TipoErrorNube.CREDITO -> texto(R.string.nube_error_credito, nombre)
+            TipoErrorNube.RED -> texto(R.string.nube_error_red)
+            TipoErrorNube.SERVIDOR -> texto(R.string.nube_error_servidor, nombre)
+            TipoErrorNube.GRANDE -> texto(R.string.nube_error_grande, nombre)
+            TipoErrorNube.LIMITE -> texto(R.string.nube_error_limite)
+            TipoErrorNube.SOLO_LOCAL -> texto(R.string.nube_error_solo_local)
+            TipoErrorNube.PETICION, TipoErrorNube.RESPUESTA -> texto(R.string.nube_error_peticion, nombre, e.codigo.takeIf { it > 0 }?.toString() ?: "—")
+        }
+    }
+
     /** Android 10–11 ejecutan los trabajos urgentes como servicio en primer plano y piden esta notificación. */
     override suspend fun getForegroundInfo() = primerPlano(0f, texto(R.string.etapa_preparando))
 
@@ -193,7 +245,11 @@ class TranscripcionWorker @AssistedInject constructor(
         if (ahora - ultimaActualizacion < 500) return
         ultimaActualizacion = ahora
         kotlinx.coroutines.runBlocking { etapa(etapa, progreso, restante) }
-        val textoEtapa = texto(if (etapa == ETAPA_PREPARANDO) R.string.etapa_preparando else R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
+        val textoEtapa = when {
+            etapa == ETAPA_PREPARANDO -> texto(R.string.etapa_preparando)
+            etapa.startsWith(ETAPA_NUBE) -> texto(R.string.etapa_nube_pct, nube.nombre(etapa.removePrefix(ETAPA_NUBE)), (progreso * 100).toInt())
+            else -> texto(R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
+        }
         runCatching { kotlinx.coroutines.runBlocking { setForeground(primerPlano(progreso, textoEtapa)) } }
     }
 
@@ -210,6 +266,8 @@ class TranscripcionWorker @AssistedInject constructor(
         const val ETAPA_PREPARANDO = "preparando"
         const val ETAPA_CARGANDO = "cargando"
         const val ETAPA_TRANSCRIBIENDO = "transcribiendo"
+        /** Seguido del id del proveedor: «nube:groq». */
+        const val ETAPA_NUBE = "nube:"
         private const val PESO_PREPARAR = 0.1f
         private val json = Json { encodeDefaults = true }
 

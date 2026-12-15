@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 06
+Fase actual: 07
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Fase actual: 06
 | 03 | Reproductor global y mini-reproductor | hecha (c03) | Probada en el móvil: reproducir desde Gestión, sigue al navegar, barra arrastrable, ±10 s (Medio), velocidad (Avanzado), notificación con controles, ✕ y fin cierran el mini-reproductor, nombre → Texto; grabación FLAC/Opus/WAV 24 bits y con pantalla apagada OK; 0 cierres |
 | 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
 | 05 | Motor de audio nativo y transcripción local | hecha (c05) | Probada en el móvil: monologo.wav (39 s) con large‑v3‑turbo‑q5_0 en ≈60 s, texto en español correcto y puntuado; progreso, vista previa y notificación con Cancelar; cancelar conserva la transcripción anterior; descarga del modelo base con SHA‑256 OK; 0 cierres |
-| 06 | Transcripción en la nube | pendiente | |
+| 06 | Transcripción en la nube | hecha (c06) | Probada en el móvil: sin claves «Nube» deshabilitada con explicación y botón al asistente; clave inválida de Groq → «Probar conexión» muestra 401 claro y la transcripción falla con «Groq rechazó la clave…»; clave de prueba borrada; 0 cierres. 10 proveedores verificados, 64 tests |
 | 07 | Transcripción en vivo | pendiente | |
 | 08 | Reconocimiento de hablantes | pendiente | |
 | 09 | Pantalla Texto completa y exportación | pendiente | |
@@ -48,4 +48,7 @@ Fase actual: 06
 - **Fase 05 · cancelar tarda unos segundos** (≈14 s en la prueba): whisper solo comprueba la cancelación entre bloques de cálculo. Ahora la tarjeta muestra «Cancelando…»; acortar la espera se revisará en la fase 07 (transcripción en vivo).
 - **Fase 05 · pruébalo tú:** la notificación «Transcripción lista» (tócala → abre Texto), copiar y compartir el texto, el modo Medio (calidad, vocabulario, quitar muletillas, números en letras) y transcribir solo un fragmento.
 - **Fase 05 · mejoras hechas tras la revisión, que llegarán en el APK de la fase 06** (sin gastar compilación): cancelar ya libera el modelo de la memoria; la cola sigue con los demás audios si uno falla o se cancela; los avisos «Transcripción lista», «No se pudo transcribir» y «Modelo descargado» ya no desaparecen solos; el vocabulario no salta el cursor al escribir; una cancelación justo entre dos tramos ya no se pierde; el modo Medio respeta el modelo predeterminado; «Cancelando…»; pantalla Trabajos con la cola real y número de trabajos en el icono ⏳; nombres de modelo legibles; deslizadores con etiqueta para TalkBack; mensaje de error genérico en español.
+- **Fase 06 · pruébalo tú con una clave real:** crea la cuenta gratuita de Groq (Ajustes › Modelos de voz › «Conectar servicios gratuitos»), pega la clave, «Probar conexión» y transcribe en modo Medio con motor «Nube». Mira que el texto salga bien y que el contador «Peticiones hoy» suba. Para Gemini y Mistral la app te pedirá aceptar un aviso de privacidad la primera vez.
+- **Fase 06 · sin probar con cuentas reales:** no tengo claves de los servicios, así que el formato de las respuestas se ha comprobado con los ejemplos de su documentación (tests), no contra los servidores. Si alguno falla con «no aceptó la petición», dímelo y lo ajusto (los modelos también se pueden cambiar en Ajustes, modo Avanzado).
+- **Fase 06 · mejoras hechas tras la revisión, que llegarán en el APK de la fase 07** (sin gastar compilación): «Probar conexión» con clave válida podía cerrar la app (lectura de red en el hilo principal); las claves con caracteres invisibles se rechazan al guardar (antes podían cerrar la app y quedar en el registro del sistema); un límite por hora o por minuto (Groq 1.800 s/h, Gemini por minuto) ya no bloquea el servicio todo el día, solo el tiempo indicado; el solape entre trozos ya no repite palabras; cualquier fallo raro de un servicio pasa al siguiente en vez de cortar; AssemblyAI/Speechmatics/Gladia tienen tope de espera y no vuelven a subir el audio por un corte de red; el modo solo local se respeta también en trabajos ya en cola y en «Probar»; si la nube falla por red también se termina en el móvil; ante «archivo demasiado grande» se reintenta con trozos más pequeños.
 - **Fase 05 · pendiente:** transcribir solo un fragmento sustituye de momento a la transcripción completa como «activa» (la anterior no se borra); en la fase 09 (versiones) se podrá elegir entre ellas.

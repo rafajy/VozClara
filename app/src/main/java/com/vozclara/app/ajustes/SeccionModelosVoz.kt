@@ -10,23 +10,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +74,11 @@ class ModelosVozViewModel @Inject constructor(
 }
 
 @Composable
-fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel()) {
+fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeViewModel = hiltViewModel()) {
+    val nube by nubeVm.ajustes.collectAsStateWithLifecycle()
+    val configurados by nubeVm.configurados.collectAsStateWithLifecycle()
+    val usos by nubeVm.usos.collectAsStateWithLifecycle()
+    var asistente by rememberSaveable { mutableStateOf(false) }
     val estados by vm.estados.collectAsStateWithLifecycle()
     val ajustes by vm.ajustes.collectAsStateWithLifecycle()
     val modo by vm.modoUso.collectAsStateWithLifecycle()
@@ -114,14 +115,9 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel()) {
                 alPredeterminado = { vm.hacerPredeterminado(m) },
             )
         }
-        item {
-            ListItem(
-                leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-                supportingContent = { Text(stringResource(R.string.modelos_nube_pronto)) },
-                modifier = Modifier.padding(top = 8.dp),
-            ) { Text(stringResource(R.string.modelos_nube_titulo)) }
-        }
+        ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
     }
+    if (asistente) AsistenteConectarGratis(nubeVm, alCerrar = { asistente = false })
 
     borrar?.let { m ->
         AlertDialog(

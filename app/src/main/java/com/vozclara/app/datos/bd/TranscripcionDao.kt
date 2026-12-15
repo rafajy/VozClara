@@ -28,6 +28,12 @@ interface TranscripcionDao {
     @Query("SELECT * FROM segmento WHERE transcripcionId = :id ORDER BY inicioMs, id")
     suspend fun segmentos(id: Long): List<Segmento>
 
+    @Query("UPDATE transcripcion SET motor = :motor, modelo = :modelo WHERE id = :id")
+    suspend fun cambiarMotor(id: Long, motor: String, modelo: String)
+
+    @Query("DELETE FROM segmento WHERE transcripcionId = :id")
+    suspend fun borrarSegmentos(id: Long)
+
     @Query("DELETE FROM transcripcion WHERE id = :id")
     suspend fun borrar(id: Long)
 
