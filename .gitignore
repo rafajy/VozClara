@@ -9,3 +9,5 @@ firma/
 .entorno
 docs/tiempos/actual.json
 docs/tiempos/latidos.log
+.cxx/
+.kotlin/

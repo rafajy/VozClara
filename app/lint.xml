@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- VozClara solo se distribuye para arm64-v8a (móvil objetivo de gama alta; ver CLAUDE.md §4). -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+</lint>

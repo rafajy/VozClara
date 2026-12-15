@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema de la ventana (antes de que Compose pinte). Evita el destello blanco en modo oscuro. -->
+    <style name="Theme.VozClara" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_ventana</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- Tema de arranque (pantalla de inicio del sistema, compatible con Android 10-11). -->
+    <style name="Theme.VozClara.Arranque" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fondo_ventana</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/icono_fondo</item>
+        <item name="postSplashScreenTheme">@style/Theme.VozClara</item>
+    </style>
+</resources>

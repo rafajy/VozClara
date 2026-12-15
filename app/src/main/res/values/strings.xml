@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_name se genera desde app-config/app.properties (resValue). -->
+
+    <!-- Destinos -->
+    <string name="destino_grabar">Grabar</string>
+    <string name="destino_tratar">Tratar</string>
+    <string name="destino_transcribir">Transcribir</string>
+    <string name="destino_texto">Texto</string>
+    <string name="destino_resumir">Resumir</string>
+    <string name="destino_gestion">Gestión</string>
+    <string name="destino_ajustes">Ajustes</string>
+    <string name="destino_busqueda">Búsqueda</string>
+    <string name="destino_trabajos">Trabajos</string>
+
+    <!-- Títulos de pantalla -->
+    <string name="titulo_grabar">Grabar e importar</string>
+    <string name="titulo_tratar">Tratar audio</string>
+    <string name="titulo_transcribir">Transcribir</string>
+    <string name="titulo_texto">Ver texto</string>
+    <string name="titulo_resumir">Resumir</string>
+    <string name="titulo_gestion">Gestión de audios</string>
+
+    <!-- Barra superior -->
+    <string name="cd_logo_inicio">Ir a Inicio</string>
+    <string name="cd_buscar">Buscar en todos los audios</string>
+    <string name="cd_trabajos">Trabajos en segundo plano: ninguno activo</string>
+    <string name="cd_modo">Cambiar modo de uso. Modo actual: %1$s</string>
+    <string name="cd_ajustes">Abrir ajustes</string>
+    <string name="cd_atras">Volver</string>
+    <string name="chip_modo">Modo %1$s</string>
+
+    <!-- Modos de uso -->
+    <string name="modo_simple">Simple</string>
+    <string name="modo_medio">Medio</string>
+    <string name="modo_avanzado">Avanzado</string>
+    <string name="modo_simple_desc">Una acción por pantalla; todo se elige solo.</string>
+    <string name="modo_medio_desc">Perfiles, niveles y elección local o nube.</string>
+    <string name="modo_avanzado_desc">Control total de motores, modelos y parámetros.</string>
+    <string name="modo_menu_titulo">Modo de uso</string>
+    <string name="modo_cambiado">Modo %1$s activado</string>
+
+    <!-- Inicio -->
+    <string name="inicio_saludo">Hola, ¿qué quieres hacer hoy?</string>
+    <string name="inicio_grabar_ahora">Grabar ahora</string>
+    <string name="inicio_hacerlo_todo">Hacerlo todo</string>
+    <string name="inicio_hacerlo_todo_sin_audio">Primero graba o importa un audio.</string>
+    <string name="inicio_sub_grabar">Graba o trae un audio</string>
+    <string name="inicio_sub_tratar">Quita ruido y mejora la voz</string>
+    <string name="inicio_sub_transcribir">Convierte la voz en texto</string>
+    <string name="inicio_sub_texto">Lee y edita la transcripción</string>
+    <string name="inicio_sub_resumir">Obtén lo esencial</string>
+    <string name="inicio_sub_gestion">Todos tus audios</string>
+    <string name="inicio_recientes">Recientes</string>
+    <string name="inicio_recientes_vacio">Aquí verás tus 3 últimos audios.</string>
+
+    <!-- Audio activo y estados vacíos -->
+    <string name="audio_activo_ninguno">Ningún audio elegido</string>
+    <string name="audio_activo_ninguno_desc">Elige un audio de tu lista o graba uno nuevo.</string>
+    <string name="accion_elegir_audio">Elegir audio</string>
+    <string name="accion_grabar_importar">Grabar o importar</string>
+    <string name="vacio_tratar">Cuando elijas un audio, aquí podrás quitar ruido y mejorar la voz.</string>
+    <string name="vacio_transcribir">Cuando elijas un audio, aquí podrás convertirlo en texto.</string>
+    <string name="vacio_texto">Aquí aparecerá la transcripción del audio para leerla y editarla.</string>
+    <string name="vacio_resumir">Aquí obtendrás un resumen con lo esencial del audio.</string>
+    <string name="vacio_grabar_titulo">Graba o importa tu primer audio</string>
+    <string name="vacio_grabar_desc">Pronto podrás grabar con el micrófono o traer audios y vídeos desde otras apps.</string>
+    <string name="accion_grabar">Grabar</string>
+    <string name="accion_importar">Importar</string>
+    <string name="proximamente">Disponible en una próxima versión.</string>
+    <string name="vacio_gestion_titulo">Aún no tienes audios</string>
+    <string name="vacio_gestion_desc">Los audios que grabes o importes aparecerán aquí.</string>
+    <string name="vacio_busqueda_titulo">Busca en todos tus audios</string>
+    <string name="vacio_busqueda_desc">Podrás buscar en nombres, transcripciones y resúmenes.</string>
+    <string name="vacio_trabajos_titulo">No hay trabajos en curso</string>
+    <string name="vacio_trabajos_desc">Aquí verás el progreso de tratar, transcribir y resumir.</string>
+
+    <!-- Ajustes -->
+    <string name="ajustes_apariencia">Apariencia</string>
+    <string name="ajustes_apariencia_desc">Tema, color y tamaño de texto</string>
+    <string name="ajustes_info_proceso">Información de procesamiento</string>
+    <string name="ajustes_info_proceso_desc">Resumen técnico, avisos e historial</string>
+    <string name="ajustes_modelos_voz">Modelos de voz</string>
+    <string name="ajustes_modelos_voz_desc">Modelos locales y servicios de transcripción</string>
+    <string name="ajustes_modelos_resumen">Modelos de resumen</string>
+    <string name="ajustes_modelos_resumen_desc">Proveedores, claves y plantillas</string>
+    <string name="ajustes_modelos_hablantes">Modelos de hablantes</string>
+    <string name="ajustes_modelos_hablantes_desc">Separar voces y voces conocidas</string>
+    <string name="ajustes_rendimiento_config">Configuración de rendimiento</string>
+    <string name="ajustes_rendimiento_config_desc">Hilos, aceleración, batería y Wi-Fi</string>
+    <string name="ajustes_rendimiento_voz">Rendimiento de voz</string>
+    <string name="ajustes_rendimiento_voz_desc">Mide la velocidad de cada modelo en este móvil</string>
+    <string name="ajustes_laboratorio">Laboratorio y cachés</string>
+    <string name="ajustes_laboratorio_desc">Funciones experimentales y limpieza</string>
+    <string name="ajustes_diagnostico">Diagnóstico y recursos</string>
+    <string name="ajustes_diagnostico_desc">Dispositivo, registro de errores y guía</string>
+    <string name="ajustes_generales">Ajustes generales</string>
+    <string name="ajustes_generales_desc">Modo de uso, grabación y acciones automáticas</string>
+    <string name="ajustes_privacidad">Privacidad y bloqueo</string>
+    <string name="ajustes_privacidad_desc">Bloqueo, modo solo local y borrado de datos</string>
+    <string name="ajustes_almacenamiento">Almacenamiento</string>
+    <string name="ajustes_almacenamiento_desc">Espacio usado, papelera y copia de seguridad</string>
+    <string name="ajustes_seccion_vacia">Las opciones de esta sección llegarán en próximas versiones.</string>
+    <string name="ajustes_tema">Tema</string>
+    <string name="tema_sistema">Seguir al sistema</string>
+    <string name="tema_claro">Claro</string>
+    <string name="tema_oscuro">Oscuro</string>
+    <string name="ajustes_color_dinamico">Color dinámico (Material You)</string>
+    <string name="ajustes_color_dinamico_desc">Toma los colores del fondo de pantalla</string>
+    <string name="ajustes_color_dinamico_no">Necesita Android 12 o posterior</string>
+    <string name="ajustes_modo_defecto">Modo de uso</string>
+    <string name="ajustes_version">Versión %1$s · %2$s</string>
+    <string name="ajustes_nativo_ok">motor nativo %1$s</string>
+    <string name="ajustes_nativo_no">motor nativo no disponible</string>
+
+    <!-- Bienvenida -->
+    <string name="bienvenida_1_titulo">Te damos la bienvenida a VozClara</string>
+    <string name="bienvenida_1_texto">Graba o importa audios, mejora su sonido, conviértelos en texto, separa quién habla y obtén resúmenes.</string>
+    <string name="bienvenida_2_titulo">Tu voz, en tu móvil</string>
+    <string name="bienvenida_2_texto">Por defecto todo se procesa en el móvil, sin conexión. Si quieres más velocidad o calidad, puedes conectar servicios en la nube, muchos gratuitos.</string>
+    <string name="bienvenida_3_titulo">¿Cómo prefieres usarla?</string>
+    <string name="bienvenida_3_texto">Puedes cambiarlo cuando quieras con el botón de modo de la barra superior.</string>
+    <string name="bienvenida_saltar">Saltar</string>
+    <string name="bienvenida_siguiente">Siguiente</string>
+    <string name="bienvenida_empezar">Empezar</string>
+    <string name="cd_pagina">Página %1$d de %2$d</string>
+</resources>

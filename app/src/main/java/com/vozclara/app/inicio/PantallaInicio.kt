@@ -1,0 +1,155 @@
+package com.vozclara.app.inicio
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.vozclara.app.Destino
+import com.vozclara.app.R
+import com.vozclara.app.comun.ui.LocalAvisos
+import com.vozclara.app.datos.bd.Audio
+import com.vozclara.app.datos.bd.AudioDao
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
+
+@HiltViewModel
+class InicioViewModel @Inject constructor(dao: AudioDao) : ViewModel() {
+    val recientes: StateFlow<List<Audio>> = dao.observarRecientes(3)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+}
+
+@Composable
+fun PantallaInicio(
+    alIrA: (Destino) -> Unit,
+    vm: InicioViewModel = hiltViewModel(),
+) {
+    val recientes by vm.recientes.collectAsStateWithLifecycle()
+    val avisos = LocalAvisos.current
+    val sinAudio = stringResource(R.string.inicio_hacerlo_todo_sin_audio)
+    val pronto = stringResource(R.string.proximamente)
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Text(stringResource(R.string.inicio_saludo), style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(16.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExtendedFloatingActionButton(
+                        onClick = { alIrA(Destino.GRABAR) },
+                        icon = { Icon(Icons.Rounded.Mic, contentDescription = null) },
+                        text = { Text(stringResource(R.string.inicio_grabar_ahora)) },
+                    )
+                    FilledTonalButton(
+                        onClick = { avisos.mostrar(if (recientes.isEmpty()) sinAudio else pronto) },
+                        modifier = Modifier.heightIn(min = 56.dp),
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.inicio_hacerlo_todo))
+                    }
+                }
+            }
+        }
+        items(Destino.entries) { d -> TarjetaFuncion(d) { alIrA(d) } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                stringResource(R.string.inicio_recientes),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .semantics { heading() },
+            )
+        }
+        if (recientes.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    stringResource(R.string.inicio_recientes_vacio),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(recientes, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { a ->
+                ListItem { Text(a.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaFuncion(d: Destino, alPulsar: () -> Unit) {
+    val esquema = MaterialTheme.colorScheme
+    val (fondo: Color, texto: Color) = when (d.ordinal % 3) {
+        0 -> esquema.primaryContainer to esquema.onPrimaryContainer
+        1 -> esquema.secondaryContainer to esquema.onSecondaryContainer
+        else -> esquema.tertiaryContainer to esquema.onTertiaryContainer
+    }
+    Card(
+        onClick = alPulsar,
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = fondo, contentColor = texto),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 120.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Icon(d.iconoSeleccionado, contentDescription = null, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(d.titulo), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(d.subtitulo),
+                style = MaterialTheme.typography.bodySmall,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

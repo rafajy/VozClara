@@ -1,0 +1,71 @@
+package com.vozclara.app
+
+import android.os.Bundle
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vozclara.app.bienvenida.PantallaBienvenida
+import com.vozclara.app.comun.EstadoGlobal
+import com.vozclara.app.comun.ModoUso
+import com.vozclara.app.comun.tema.TemaVozClara
+import com.vozclara.app.comun.tema.esTemaOscuro
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+
+@HiltViewModel
+class PrincipalViewModel @Inject constructor(private val global: EstadoGlobal) : ViewModel() {
+    val ajustes = global.ajustes
+    val modo = global.modoUso
+    fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
+    fun terminarBienvenida(m: ModoUso) {
+        global.cambiarModo(m)
+        global.marcarBienvenidaVista()
+    }
+}
+
+/** Única Activity de VozClara. */
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    private val vm: PrincipalViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // La pantalla de arranque se mantiene hasta leer los ajustes (evita parpadeo de tema o de bienvenida).
+        installSplashScreen().setKeepOnScreenCondition { vm.ajustes.value == null }
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val ajustes by vm.ajustes.collectAsStateWithLifecycle()
+            val modo by vm.modo.collectAsStateWithLifecycle()
+            val a = ajustes ?: return@setContent
+            val oscuro = esTemaOscuro(a.tema)
+            // Iconos de las barras del sistema acordes al tema elegido en la app (no solo al del sistema).
+            LaunchedEffect(oscuro) {
+                val estilo = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { oscuro }
+                enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+            }
+            TemaVozClara(tema = a.tema, colorDinamico = a.colorDinamico) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    if (!a.bienvenidaVista) {
+                        PantallaBienvenida(modoInicial = a.modoUso, alTerminar = vm::terminarBienvenida)
+                    } else {
+                        AppVozClara(modo = modo, alCambiarModo = vm::cambiarModo)
+                    }
+                }
+            }
+        }
+    }
+}

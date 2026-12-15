@@ -1,0 +1,165 @@
+package com.vozclara.app
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.vozclara.app.ajustes.PantallaAjustes
+import com.vozclara.app.ajustes.PantallaSeccionAjustes
+import com.vozclara.app.ajustes.SeccionAjustes
+import com.vozclara.app.busqueda.PantallaBusqueda
+import com.vozclara.app.captura.PantallaCaptura
+import com.vozclara.app.comun.ModoUso
+import com.vozclara.app.comun.ui.Avisos
+import com.vozclara.app.comun.ui.BarraSuperior
+import com.vozclara.app.comun.ui.LocalAvisos
+import com.vozclara.app.comun.ui.nombreRes
+import com.vozclara.app.gestion.PantallaGestion
+import com.vozclara.app.inicio.PantallaInicio
+import com.vozclara.app.resumen.PantallaResumen
+import com.vozclara.app.texto.PantallaTexto
+import com.vozclara.app.trabajos.PantallaTrabajos
+import com.vozclara.app.transcripcion.PantallaTranscripcion
+import com.vozclara.app.tratamiento.PantallaTratamiento
+import kotlinx.coroutines.launch
+
+/** Navega a uno de los 6 destinos principales conservando el estado de cada uno (pila con Inicio en la base). */
+fun NavHostController.irADestino(ruta: Any) {
+    navigate(ruta) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+fun NavHostController.irAInicio() {
+    navigate(RutaInicio) {
+        popUpTo(graph.findStartDestination().id) { inclusive = false }
+        launchSingleTop = true
+    }
+}
+
+private fun NavDestination?.es(ruta: Any): Boolean = this?.hierarchy?.any { it.hasRoute(ruta::class) } == true
+
+/** Esqueleto de la app: barra superior, contenido (NavHost), avisos y barra inferior de 6 destinos. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit) {
+    val nav = rememberNavController()
+    val entrada by nav.currentBackStackEntryAsState()
+    val destino = entrada?.destination
+    val snackbar = remember { SnackbarHostState() }
+    val ambito = rememberCoroutineScope()
+    val avisos = remember { Avisos { t -> ambito.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(t) } } }
+    val recursos = LocalResources.current
+
+    val seccion = entrada?.takeIf { destino.es(RutaAjustesSeccion("")) }?.toRoute<RutaAjustesSeccion>()?.seccion
+    val titulo = when {
+        destino.es(RutaInicio) -> stringResource(R.string.app_name)
+        destino.es(RutaAjustes) -> stringResource(R.string.destino_ajustes)
+        seccion != null -> stringResource(SeccionAjustes.desde(seccion).titulo)
+        destino.es(RutaBusqueda) -> stringResource(R.string.destino_busqueda)
+        destino.es(RutaTrabajos) -> stringResource(R.string.destino_trabajos)
+        else -> Destino.entries.firstOrNull { destino.es(it.ruta) }?.let { stringResource(it.titulo) }.orEmpty()
+    }
+    val principal = destino.es(RutaInicio) || Destino.entries.any { destino.es(it.ruta) }
+
+    CompositionLocalProvider(LocalAvisos provides avisos) {
+        Scaffold(
+            topBar = {
+                BarraSuperior(
+                    titulo = titulo,
+                    modo = modo,
+                    mostrarAtras = !principal,
+                    alAtras = { nav.popBackStack() },
+                    alLogo = { nav.irAInicio() },
+                    alBuscar = { nav.navigate(RutaBusqueda) { launchSingleTop = true } },
+                    alTrabajos = { nav.navigate(RutaTrabajos) { launchSingleTop = true } },
+                    alCambiarModo = { m ->
+                        alCambiarModo(m)
+                        avisos.mostrar(recursos.getString(R.string.modo_cambiado, recursos.getString(m.nombreRes())))
+                    },
+                    alAjustes = { nav.navigate(RutaAjustes) { launchSingleTop = true } },
+                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    Destino.entries.forEach { d ->
+                        val seleccionado = destino.es(d.ruta)
+                        NavigationBarItem(
+                            selected = seleccionado,
+                            onClick = { nav.irADestino(d.ruta) },
+                            icon = {
+                                Icon(
+                                    if (seleccionado) d.iconoSeleccionado else d.icono,
+                                    // Seleccionado: la etiqueta visible ya lo nombra (evita doble lectura en TalkBack).
+                                    contentDescription = if (seleccionado) null else stringResource(d.etiqueta),
+                                )
+                            },
+                            label = { Text(stringResource(d.etiqueta), maxLines = 1) },
+                            alwaysShowLabel = false,
+                        )
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { relleno ->
+            val elegirAudio = { nav.irADestino(RutaGestion) }
+            val grabarImportar = { nav.irADestino(RutaCaptura) }
+            NavHost(
+                navController = nav,
+                startDestination = RutaInicio,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(relleno)
+                    .consumeWindowInsets(relleno),
+                enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 } },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 10 } },
+                popExitTransition = { fadeOut(tween(120)) },
+            ) {
+                composable<RutaInicio> { PantallaInicio(alIrA = { nav.irADestino(it.ruta) }) }
+                composable<RutaCaptura> { PantallaCaptura() }
+                composable<RutaTratamiento> { PantallaTratamiento(elegirAudio, grabarImportar) }
+                composable<RutaTranscripcion> { PantallaTranscripcion(elegirAudio, grabarImportar) }
+                composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar) }
+                composable<RutaResumen> { PantallaResumen(elegirAudio, grabarImportar) }
+                composable<RutaGestion> { PantallaGestion(grabarImportar) }
+                composable<RutaAjustes> { PantallaAjustes(alAbrir = { nav.navigate(RutaAjustesSeccion(it.name)) }) }
+                composable<RutaAjustesSeccion> { e -> PantallaSeccionAjustes(SeccionAjustes.desde(e.toRoute<RutaAjustesSeccion>().seccion)) }
+                composable<RutaBusqueda> { PantallaBusqueda() }
+                composable<RutaTrabajos> { PantallaTrabajos() }
+            }
+        }
+    }
+}
