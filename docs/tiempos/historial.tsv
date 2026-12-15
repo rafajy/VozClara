@@ -84,3 +84,14 @@
 07	fase	5	Instalación y prueba de humo	movil	3	0.3
 07	fase	6	Pruebas funcionales en el móvil	movil	8	7.2
 07	fase	7	Revisión del verificador e informe	revision	10	9.3
+08	fase	1	Planificación de la fase	dev	15	6.3
+08	fase	2.1	Modelos de hablantes (segmentación en el APK, huella CAM++ descargable)	dev	6	1.8
+08	fase	2.2	Motor local: diarización sherpa + agrupamiento propio + alineación palabra→hablante, con tests	dev	14	4.0
+08	fase	2.3	BD v6 (Hablante, VozConocida) y worker: transcribir con hablantes y reconocer sobre transcripción existente; nube con diarización	dev	12	2.4
+08	fase	2.4	Pantalla Transcribir por modos (botones y opciones de hablantes) y Texto con bloques por hablante	dev	10	2.5
+08	fase	2.5	Voces conocidas: registrar y reconocer	dev	6	0.6
+08	fase	3	Verificación interna (compilar, tests, lint)	dev	30	2.1
+08	fase	4	Compilación del APK	dev	10	0.5
+08	fase	5	Instalación y prueba de humo	movil	3	0.4
+08	fase	6	Pruebas funcionales en el móvil	movil	5	0.0
+08	fase	7	Revisión del verificador e informe	revision	10	15.2
