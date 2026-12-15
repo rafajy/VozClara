@@ -1,12 +1,12 @@
 # Progreso
 
-Fase actual: 03
+Fase actual: 04
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
 | 01 | Esqueleto, tema y navegación | hecha (c01) | Probada en el móvil (2412DPC0AG, Android 16): bienvenida, 6 destinos, Ajustes 12 secciones, tema y modo persistentes, JNI arm64 OK, 0 cierres |
 | 02 | Grabar e importar | hecha (c02) | Probada en el móvil: grabación 39 s con pausa y marcador (AAC 48 kHz), 4 importados (mp3, wav, m4a, mp4) con duración exacta, acceso directo «Grabar», opciones de Medio, 0 cierres |
-| 03 | Reproductor global y mini-reproductor | pendiente | |
+| 03 | Reproductor global y mini-reproductor | hecha (c03) | Probada en el móvil: reproducir desde Gestión, sigue al navegar, barra arrastrable, ±10 s (Medio), velocidad (Avanzado), notificación con controles, ✕ y fin cierran el mini-reproductor, nombre → Texto; grabación FLAC/Opus/WAV 24 bits y con pantalla apagada OK; 0 cierres |
 | 04 | Gestión de audios completa | pendiente | |
 | 05 | Motor de audio nativo y transcripción local | pendiente | |
 | 06 | Transcripción en la nube | pendiente | |
@@ -33,5 +33,7 @@ Fase actual: 03
 - **Fase 02 · mosaico de ajustes rápidos:** hay que añadirlo a mano una vez (desliza el panel de ajustes rápidos › editar › arrastra «Grabar»).
 - **Fase 02 · al abrir la app tras instalar volvió a salir la bienvenida** (la instalación no borra datos; probablemente no se había completado en la prueba de la fase 01). Se completó en modo Simple.
 - **Fase 02 · correcciones del verificador hechas tras la prueba en el móvil, que llegarán en el APK de la fase 03** (sin gastar compilación): error del micrófono a mitad de grabación (antes se quedaba bloqueado), arranque del servicio con configuración no válida, liberación del bloqueo de suspensión, aviso propio si el formato elegido no se puede grabar (y tasa AAC limitada a 16 kHz), limpieza de grabaciones interrumpidas por un cierre del proceso (se pierden: recuperar el WAV queda para la fase 15), nombres de fuente de micrófono en español y formato visible en Gestión.
-- **Pendiente de probar en el móvil en la fase 03:** grabar en Avanzado con FLAC, Opus y WAV de 24 bits; recorte al importar; pausa y marcador desde la notificación con la pantalla apagada.
+- **Fase 03 · probado lo pendiente de la fase 02:** grabación en FLAC, Opus y WAV de 24 bits correcta y reproducible; la grabación sigue con la pantalla apagada. **Pruébalo tú:** el recorte al importar (necesita el selector de archivos) y los botones Pausar/Marcar de la notificación de grabación (están en la notificación, pero HyperOS no deja desplegarla por cable).
+- **Fase 03 · mejoras hechas tras la prueba en el móvil, que llegarán en el APK de la fase 04** (sin gastar compilación): en modo Avanzado el mini-reproductor pone los botones en una segunda fila (antes el nombre se cortaba a «Graba…»); «Reproducir» del diálogo «Grabación guardada» ya reproduce con el mini-reproductor (antes decía «Muy pronto»); y lo que marcó el verificador: la barra de progreso ya no salta mal al cambiar de audio, zona táctil de 48 dp, un audio que no se puede leer cierra el reproductor y avisa, empezar a grabar pausa lo que suena, otras apps no pueden cargar audios en el reproductor, animación de muelle.
+- **Fase 03 · detalle conocido:** en grabaciones Opus la duración de Gestión puede marcar 1 s más que la del reproductor (relleno del códec); se revisará al calcular duraciones en la fase 04.
 - El APK de depuración ocupa ≈72 MB por la librería de iconos sin reducir; la versión final (R8) será mucho menor.

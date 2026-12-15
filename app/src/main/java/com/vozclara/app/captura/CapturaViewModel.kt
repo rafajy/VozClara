@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.vozclara.app.reproductor.ControlReproductor
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +31,7 @@ class CapturaViewModel @Inject constructor(
     private val importador: ImportadorAudios,
     private val peticiones: PeticionesApp,
     private val audioDao: AudioDao,
+    private val reproductor: ControlReproductor,
 ) : ViewModel() {
     val estado = control.estado
     val guardada = control.guardada
@@ -63,6 +65,16 @@ class CapturaViewModel @Inject constructor(
         val limpio = nombre.trim()
         if (limpio.isNotEmpty()) viewModelScope.launch { audioDao.renombrar(id, limpio) }
         control.guardadaMostrada()
+    }
+
+    /** «Reproducir» en el diálogo de grabación guardada: guarda el nombre y la reproduce con el mini‑reproductor. */
+    fun reproducirGuardada(id: Long, nombre: String) {
+        val limpio = nombre.trim()
+        control.guardadaMostrada()
+        viewModelScope.launch {
+            if (limpio.isNotEmpty()) audioDao.renombrar(id, limpio)
+            audioDao.obtener(id)?.let { reproductor.reproducir(it) }
+        }
     }
 
     fun cambiarGrabacion(cambio: (AjustesGrabacion) -> AjustesGrabacion) = global.cambiarGrabacion(cambio)

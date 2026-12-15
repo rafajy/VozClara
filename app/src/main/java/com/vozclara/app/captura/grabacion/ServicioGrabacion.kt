@@ -29,6 +29,7 @@ import com.vozclara.app.datos.bd.OrigenAudio
 import com.vozclara.app.motores.audio.EscritorAudio
 import com.vozclara.app.motores.audio.GeneradorOnda
 import com.vozclara.app.motores.audio.crearEscritor
+import com.vozclara.app.reproductor.ControlReproductor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +58,7 @@ class ServicioGrabacion : Service() {
     @Inject lateinit var marcadorDao: MarcadorDao
     @Inject lateinit var archivos: ArchivosAudio
     @Inject lateinit var global: EstadoGlobal
+    @Inject lateinit var reproductor: ControlReproductor
 
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var hilo: Thread? = null
@@ -73,6 +75,8 @@ class ServicioGrabacion : Service() {
             ACCION_INICIAR -> {
                 val config = intent.getStringExtra(EXTRA_CONFIG)?.let { runCatching { json.decodeFromString(ConfigGrabacion.serializer(), it) }.getOrNull() }
                 if (hilo != null) return START_NOT_STICKY
+                // Si hay un audio sonando se pausa: el micrófono lo recogería.
+                reproductor.pausar()
                 // startForeground siempre antes de validar: si no, Android cierra la app (ForegroundServiceDidNotStartInTime).
                 ServiceCompat.startForeground(
                     this, ID_NOTIF, notificacion(),

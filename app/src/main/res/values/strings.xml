@@ -236,4 +236,21 @@
     <string name="lab_simular">Simular grabación desde archivo</string>
     <string name="lab_simular_sin_archivo">Ningún archivo elegido</string>
     <string name="lab_simular_elegir">Elegir archivo de audio</string>
+
+    <!-- Reproductor (fase 03) -->
+    <string name="mini_tiempo">%1$s / %2$s</string>
+    <string name="mini_abrir_texto">abrir el texto del audio</string>
+    <string name="cd_mini_progreso">Posición de reproducción</string>
+    <string name="cd_mini_pausar">Pausar</string>
+    <string name="cd_mini_continuar">Continuar</string>
+    <string name="cd_mini_atras10">Retroceder 10 segundos</string>
+    <string name="cd_mini_adelante10">Avanzar 10 segundos</string>
+    <string name="cd_mini_parar">Parar y cerrar el reproductor</string>
+    <string name="mini_velocidad_valor">%1$s×</string>
+    <string name="aviso_no_se_puede_reproducir">No se puede reproducir este audio</string>
+    <string name="cd_mini_velocidad">Velocidad de reproducción: %1$s</string>
+    <string name="insignia_original">Original</string>
+    <string name="insignia_tratado">Tratado</string>
+    <string name="cd_reproducir_audio">Reproducir «%1$s»</string>
+    <string name="cd_pausar_audio">Pausar «%1$s»</string>
 </resources>

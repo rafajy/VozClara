@@ -149,6 +149,7 @@ fun PantallaCaptura(alIrA: (Destino) -> Unit, vm: CapturaViewModel = hiltViewMod
         DialogoGuardada(
             g = g,
             alCerrar = { vm.cerrarGuardada(g.audioId, it) },
+            alReproducir = { vm.reproducirGuardada(g.audioId, it) },
             alAccion = { nombre, destino ->
                 vm.cerrarGuardada(g.audioId, nombre)
                 if (destino != null) alIrA(destino) else avisos.mostrar(recursos.getString(R.string.proximamente))
@@ -396,7 +397,12 @@ private fun DialogoNota(alCancelar: () -> Unit, alAceptar: (String) -> Unit) {
 
 /** Al parar: propone el nombre y ofrece Reproducir, Tratar, Transcribir y Hacerlo todo. */
 @Composable
-private fun DialogoGuardada(g: GrabacionGuardada, alCerrar: (String) -> Unit, alAccion: (String, Destino?) -> Unit) {
+private fun DialogoGuardada(
+    g: GrabacionGuardada,
+    alCerrar: (String) -> Unit,
+    alReproducir: (String) -> Unit,
+    alAccion: (String, Destino?) -> Unit,
+) {
     var nombre by rememberSaveable(g.audioId) { mutableStateOf(g.nombre) }
     AlertDialog(
         onDismissRequest = { alCerrar(nombre) },
@@ -407,7 +413,7 @@ private fun DialogoGuardada(g: GrabacionGuardada, alCerrar: (String) -> Unit, al
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.guardada_acciones), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { alAccion(nombre, null) }, label = { Text(stringResource(R.string.accion_reproducir)) })
+                    AssistChip(onClick = { alReproducir(nombre) }, label = { Text(stringResource(R.string.accion_reproducir)) })
                     AssistChip(onClick = { alAccion(nombre, Destino.TRATAR) }, label = { Text(stringResource(R.string.destino_tratar)) })
                     AssistChip(onClick = { alAccion(nombre, Destino.TRANSCRIBIR) }, label = { Text(stringResource(R.string.destino_transcribir)) })
                     AssistChip(onClick = { alAccion(nombre, null) }, label = { Text(stringResource(R.string.inicio_hacerlo_todo)) })

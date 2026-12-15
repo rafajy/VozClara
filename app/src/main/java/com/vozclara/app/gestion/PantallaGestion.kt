@@ -2,6 +2,7 @@ package com.vozclara.app.gestion
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -39,6 +41,8 @@ import com.vozclara.app.comun.ui.LocalAvisos
 import com.vozclara.app.datos.bd.Audio
 import com.vozclara.app.datos.bd.AudioDao
 import com.vozclara.app.datos.bd.OrigenAudio
+import com.vozclara.app.reproductor.BotonReproducir
+import com.vozclara.app.reproductor.ControlReproductor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +51,11 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
-class GestionViewModel @Inject constructor(dao: AudioDao, private val global: EstadoGlobal) : ViewModel() {
+class GestionViewModel @Inject constructor(
+    dao: AudioDao,
+    private val global: EstadoGlobal,
+    val reproductor: ControlReproductor,
+) : ViewModel() {
     /** null mientras se carga la primera vez (evita mostrar el estado vacío un instante). */
     val audios: StateFlow<List<Audio>?> = dao.observarTodos().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val activo: StateFlow<Long?> = global.ajustes.map { it?.audioActivoId }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -88,9 +96,12 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, vm: GestionViewModel = hiltVie
                         ),
                     )
                 },
-                trailingContent = if (esActivo) {
-                    { Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.cd_audio_activo), tint = MaterialTheme.colorScheme.primary) }
-                } else null,
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (esActivo) Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.cd_audio_activo), tint = MaterialTheme.colorScheme.primary)
+                        BotonReproducir(a, vm.reproductor)
+                    }
+                },
                 colors = if (esActivo) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
                 modifier = Modifier
                     .semantics { selected = esActivo }

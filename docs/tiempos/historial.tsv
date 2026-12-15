@@ -12,3 +12,15 @@
 01	fase	5	Instalación y prueba de humo	movil	4	0.8
 01	fase	6	Pruebas funcionales en el móvil	movil	7	2.6
 01	fase	7	Revisión del verificador e informe	revision	10	3.7
+02	fase	1	Planificación de la fase	dev	10	2.7
+02	fase	2.1	Datos: Marcador (BD v2), archivos, ajustes de grabación y audio activo	dev	4	1.1
+02	fase	2.2	Audio: decodificador, picos de onda y escritores WAV/AAC/FLAC/Opus	dev	8	2.0
+02	fase	2.3	Servicio de grabación en primer plano (pausa, marcadores, silencio, simulación)	dev	8	2.0
+02	fase	2.4	Pantalla Grabar: cronómetro, onda en vivo, nivel, opciones por modo, al parar	dev	8	2.3
+02	fase	2.5	Importar: SAF múltiple, compartir, vídeo, recorte y progreso	dev	6	0.3
+02	fase	2.6	Gestión básica, audio activo, mosaico y acceso directo	dev	5	1.9
+02	fase	3	Verificación interna (compilar, tests, lint)	dev	20	3.4
+02	fase	4	Compilación del APK	dev	5	0.2
+02	fase	5	Instalación y prueba de humo	movil	3	0.4
+02	fase	6	Pruebas funcionales en el móvil	movil	9	3.2
+02	fase	7	Revisión del verificador e informe	revision	10	4.5

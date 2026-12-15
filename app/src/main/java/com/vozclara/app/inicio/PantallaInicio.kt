@@ -1,5 +1,6 @@
 package com.vozclara.app.inicio
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.vozclara.app.Destino
 import com.vozclara.app.R
+import com.vozclara.app.comun.EstadoGlobal
+import com.vozclara.app.comun.Formato
 import com.vozclara.app.comun.ui.LocalAvisos
+import com.vozclara.app.reproductor.BotonReproducir
+import com.vozclara.app.reproductor.ControlReproductor
 import com.vozclara.app.datos.bd.Audio
 import com.vozclara.app.datos.bd.AudioDao
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,9 +56,14 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
-class InicioViewModel @Inject constructor(dao: AudioDao) : ViewModel() {
+class InicioViewModel @Inject constructor(
+    dao: AudioDao,
+    private val global: EstadoGlobal,
+    val reproductor: ControlReproductor,
+) : ViewModel() {
     val recientes: StateFlow<List<Audio>> = dao.observarRecientes(3)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun activar(id: Long) = global.cambiarAudioActivo(id)
 }
 
 @Composable
@@ -117,7 +127,16 @@ fun PantallaInicio(
             }
         } else {
             items(recientes, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { a ->
-                ListItem { Text(a.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // Toque = abrir (pasa a ser el audio activo y se abre Gestión); ▶ = reproducir sin abrir.
+                ListItem(
+                    headlineContent = { Text(a.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(Formato.duracion(a.duracionMs)) },
+                    trailingContent = { BotonReproducir(a, vm.reproductor) },
+                    modifier = Modifier.clickable {
+                        vm.activar(a.id)
+                        alIrA(Destino.GESTION)
+                    },
+                )
             }
         }
     }

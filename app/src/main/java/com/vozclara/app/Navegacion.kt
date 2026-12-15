@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.vozclara.app.reproductor.MiniReproductor
+import com.vozclara.app.reproductor.ReproductorViewModel
 import com.vozclara.app.ajustes.PantallaAjustes
 import com.vozclara.app.ajustes.PantallaSeccionAjustes
 import com.vozclara.app.ajustes.SeccionAjustes
@@ -76,7 +80,13 @@ private fun NavDestination?.es(ruta: Any): Boolean = this?.hierarchy?.any { it.h
 /** Esqueleto de la app: barra superior, contenido (NavHost), avisos y barra inferior de 6 destinos. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit, peticion: Peticion? = null, alPeticionHecha: () -> Unit = {}) {
+fun AppVozClara(
+    modo: ModoUso,
+    alCambiarModo: (ModoUso) -> Unit,
+    peticion: Peticion? = null,
+    alPeticionHecha: () -> Unit = {},
+    reproductor: ReproductorViewModel = hiltViewModel(),
+) {
     val nav = rememberNavController()
     LaunchedEffect(peticion) {
         if (peticion != null) { nav.irADestino(RutaCaptura); alPeticionHecha() }
@@ -87,6 +97,9 @@ fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit, peticion: Petic
     val ambito = rememberCoroutineScope()
     val avisos = remember { Avisos { t -> ambito.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(t) } } }
     val recursos = LocalResources.current
+    LaunchedEffect(reproductor) {
+        reproductor.control.errores.collect { avisos.mostrar(recursos.getString(R.string.aviso_no_se_puede_reproducir)) }
+    }
 
     val seccion = entrada?.takeIf { destino.es(RutaAjustesSeccion("")) }?.toRoute<RutaAjustesSeccion>()?.seccion
     val titulo = when {
@@ -118,22 +131,29 @@ fun AppVozClara(modo: ModoUso, alCambiarModo: (ModoUso) -> Unit, peticion: Petic
                 )
             },
             bottomBar = {
-                NavigationBar {
-                    Destino.entries.forEach { d ->
-                        val seleccionado = destino.es(d.ruta)
-                        NavigationBarItem(
-                            selected = seleccionado,
-                            onClick = { nav.irADestino(d.ruta) },
-                            icon = {
-                                Icon(
-                                    if (seleccionado) d.iconoSeleccionado else d.icono,
-                                    // Seleccionado: la etiqueta visible ya lo nombra (evita doble lectura en TalkBack).
-                                    contentDescription = if (seleccionado) null else stringResource(d.etiqueta),
-                                )
-                            },
-                            label = { Text(stringResource(d.etiqueta), maxLines = 1) },
-                            alwaysShowLabel = false,
-                        )
+                // El mini‑reproductor va encima de la barra inferior: el contenido recibe su altura como relleno.
+                Column {
+                    MiniReproductor(modo, reproductor.control) { id ->
+                        reproductor.activar(id)
+                        nav.irADestino(RutaTexto)
+                    }
+                    NavigationBar {
+                        Destino.entries.forEach { d ->
+                            val seleccionado = destino.es(d.ruta)
+                            NavigationBarItem(
+                                selected = seleccionado,
+                                onClick = { nav.irADestino(d.ruta) },
+                                icon = {
+                                    Icon(
+                                        if (seleccionado) d.iconoSeleccionado else d.icono,
+                                        // Seleccionado: la etiqueta visible ya lo nombra (evita doble lectura en TalkBack).
+                                        contentDescription = if (seleccionado) null else stringResource(d.etiqueta),
+                                    )
+                                },
+                                label = { Text(stringResource(d.etiqueta), maxLines = 1) },
+                                alwaysShowLabel = false,
+                            )
+                        }
                     }
                 }
             },
