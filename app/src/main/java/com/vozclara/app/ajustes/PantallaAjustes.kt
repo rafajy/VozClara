@@ -41,9 +41,14 @@ import com.vozclara.app.datos.ajustes.Ajustes
 import com.vozclara.nativo.Nativo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 @HiltViewModel
-class AjustesViewModel @Inject constructor(private val global: EstadoGlobal) : ViewModel() {
+class AjustesViewModel @Inject constructor(
+    private val global: EstadoGlobal,
+    private val audios: com.vozclara.app.datos.RepositorioAudios,
+) : ViewModel() {
     val ajustes = global.ajustes
     val versionNativo: String? = if (Nativo.disponible()) runCatching { Nativo.version() }.getOrNull() else null
 
@@ -51,6 +56,12 @@ class AjustesViewModel @Inject constructor(private val global: EstadoGlobal) : V
     fun cambiarColorDinamico(a: Boolean) = global.cambiarColorDinamico(a)
     fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
     fun cambiarSimulacion(activa: Boolean, uri: String?) = global.cambiarSimulacion(activa, uri)
+
+    /** Laboratorio: audios de prueba con estados simulados para los filtros de Gestión. */
+    fun crearDatosPrueba(alTerminar: (Boolean) -> Unit) {
+        viewModelScope.launch { alTerminar(runCatching { audios.crearDatosPrueba() }.getOrDefault(false)) }
+    }
+    fun quitarSimulados() { viewModelScope.launch { audios.quitarEstadosSimulados() } }
 }
 
 @Composable
@@ -113,7 +124,7 @@ fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltV
                 }
             }
         }
-        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarSimulacion)
+        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados)
         else -> EstadoVacio(
             icono = seccion.icono,
             titulo = stringResource(seccion.titulo),

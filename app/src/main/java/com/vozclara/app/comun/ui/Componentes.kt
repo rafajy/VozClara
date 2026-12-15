@@ -48,10 +48,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** Muestra un aviso breve (snackbar) desde cualquier pantalla. */
-fun interface Avisos { fun mostrar(texto: String) }
+/** Muestra un aviso breve (snackbar) desde cualquier pantalla; opcionalmente con una acción («Deshacer»). */
+fun interface Avisos {
+    fun mostrar(texto: String, accion: String?, alAccion: (() -> Unit)?)
+    fun mostrar(texto: String) = mostrar(texto, null, null)
+}
 
-val LocalAvisos = staticCompositionLocalOf<Avisos> { Avisos { } }
+val LocalAvisos = staticCompositionLocalOf<Avisos> { Avisos { _, _, _ -> } }
 
 /** Acción de un estado vacío. */
 data class AccionVacio(val texto: String, val alPulsar: () -> Unit)
@@ -188,19 +191,22 @@ fun TarjetaAudioActivoVacia(alPulsar: () -> Unit) {
 @dagger.hilt.android.lifecycle.HiltViewModel
 class AudioActivoViewModel @javax.inject.Inject constructor(
     global: com.vozclara.app.comun.EstadoGlobal,
-    dao: com.vozclara.app.datos.bd.AudioDao,
+    dao: com.vozclara.app.datos.bd.GestionDao,
 ) : androidx.lifecycle.ViewModel() {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val audio: kotlinx.coroutines.flow.StateFlow<com.vozclara.app.datos.bd.Audio?> = global.ajustes
+    val audio: kotlinx.coroutines.flow.StateFlow<com.vozclara.app.datos.bd.AudioConEstado?> = global.ajustes
         .map { it?.audioActivoId }
         .distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observar(id) }
+        .flatMapLatest { id -> if (id == null) flowOf(null) else dao.observarConEstado(id) }
+        // Un audio en la papelera no se muestra como activo.
+        .map { it?.takeUnless { a -> a.audio.enPapelera } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
-/** Tarjeta del audio activo (§0.2): nombre y duración; al tocarla se elige otro audio. */
+/** Tarjeta del audio activo (§0.2): nombre, duración e iconos de estado; al tocarla se elige otro audio. */
 @Composable
-fun TarjetaAudioActivo(audio: com.vozclara.app.datos.bd.Audio, alPulsar: () -> Unit) {
+fun TarjetaAudioActivo(conEstado: com.vozclara.app.datos.bd.AudioConEstado, alPulsar: () -> Unit) {
+    val audio = conEstado.audio
     Card(
         onClick = alPulsar,
         modifier = Modifier
@@ -217,6 +223,7 @@ fun TarjetaAudioActivo(audio: com.vozclara.app.datos.bd.Audio, alPulsar: () -> U
                     stringResource(R.string.audio_activo_detalle, com.vozclara.app.comun.Formato.duracion(audio.duracionMs)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                com.vozclara.app.gestion.IconosEstado(conEstado, Modifier.padding(top = 4.dp))
             }
         }
     }

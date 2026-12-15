@@ -32,7 +32,16 @@ data class Ajustes(
     /** Laboratorio (solo depuración): «Simular grabación desde archivo». */
     val simulacionActiva: Boolean = false,
     val simulacionUri: String? = null,
-)
+    /** Días que se conservan los audios en la papelera antes de borrarse solos. */
+    val diasPapelera: Int = DIAS_PAPELERA_DEFECTO,
+    /** Orden de la lista de Gestión (nombre de `gestion.Orden`). */
+    val ordenGestion: String = "",
+) {
+    companion object {
+        const val DIAS_PAPELERA_DEFECTO = 30
+        val DIAS_PAPELERA_OPCIONES = listOf(7, 30, 90)
+    }
+}
 
 @Singleton
 class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Context) {
@@ -47,6 +56,8 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val AUDIO_ACTIVO = longPreferencesKey("audio_activo")
         val SIMULACION = booleanPreferencesKey("lab_simulacion")
         val SIMULACION_URI = stringPreferencesKey("lab_simulacion_uri")
+        val DIAS_PAPELERA = androidx.datastore.preferences.core.intPreferencesKey("dias_papelera")
+        val ORDEN_GESTION = stringPreferencesKey("orden_gestion")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -64,6 +75,9 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         if (uri == null) it.remove(Claves.SIMULACION_URI) else it[Claves.SIMULACION_URI] = uri
     }
 
+    suspend fun cambiarDiasPapelera(dias: Int) = almacen.edit { it[Claves.DIAS_PAPELERA] = dias }
+    suspend fun cambiarOrdenGestion(orden: String) = almacen.edit { it[Claves.ORDEN_GESTION] = orden }
+
     companion object {
         fun leer(p: Preferences): Ajustes = Ajustes(
             modoUso = enumSeguro(p[Claves.MODO], ModoUso.SIMPLE),
@@ -74,6 +88,8 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             audioActivoId = p[Claves.AUDIO_ACTIVO],
             simulacionActiva = p[Claves.SIMULACION] ?: false,
             simulacionUri = p[Claves.SIMULACION_URI],
+            diasPapelera = p[Claves.DIAS_PAPELERA]?.takeIf { it > 0 } ?: Ajustes.DIAS_PAPELERA_DEFECTO,
+            ordenGestion = p[Claves.ORDEN_GESTION].orEmpty(),
         )
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }

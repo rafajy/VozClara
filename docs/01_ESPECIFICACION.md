@@ -44,7 +44,7 @@ En Inicio y en cada audio de Gestión: ejecuta en cadena **Mejorar automáticame
 - **Mini‑reproductor** (encima de la barra inferior, solo mientras se reproduce):
   - Nombre del audio + insignia **Original** / **Tratado**.
   - Barra de progreso arrastrable, tiempo actual/total.
-  - Botones: pausa/continuar, **parar (cierra el reproductor)**, −10 s / +10 s (Medio y Avanzado), velocidad 0,5×–2× (Avanzado).
+  - Igual en los tres modos, en dos filas: arriba nombre, insignia y tiempo; debajo los botones −10 s, pausa/continuar, +10 s, velocidad 0,5×–2× y **parar (✕, cierra el reproductor)**.
   - Al terminar o al parar, **se cierra con animación** (desliza hacia abajo).
   - Al tocar el nombre se abre la pantalla Texto del audio en la posición actual (si está transcrito).
   - Control en notificación y pantalla de bloqueo (MediaSession).

@@ -5,18 +5,35 @@ import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.vozclara.app.datos.RepositorioAudios
+import com.vozclara.app.datos.ajustes.RepositorioAjustes
 import com.vozclara.app.datos.archivos.ArchivosAudio
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
 class VozClaraApp : Application() {
     @Inject lateinit var archivos: ArchivosAudio
+    @Inject lateinit var repositorio: RepositorioAudios
+    @Inject lateinit var ajustes: RepositorioAjustes
 
     override fun onCreate() {
         super.onCreate()
         archivos.limpiarTemporalesInterrumpidos()
         publicarAtajoGrabar()
+        purgarPapelera()
+    }
+
+    /** Borra los audios que llevan en la papelera más días de los configurados (por defecto 30). */
+    private fun purgarPapelera() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { repositorio.purgarPapelera(ajustes.ajustes.first().diasPapelera) }
+        }
     }
 
     /** Acceso directo «Grabar» al mantener pulsado el icono de la app (dinámico: no depende del applicationId). */

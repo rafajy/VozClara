@@ -14,7 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
@@ -51,6 +54,7 @@ import com.vozclara.app.comun.ui.BarraSuperior
 import com.vozclara.app.comun.ui.LocalAvisos
 import com.vozclara.app.comun.ui.nombreRes
 import com.vozclara.app.gestion.PantallaGestion
+import com.vozclara.app.gestion.PantallaPapelera
 import com.vozclara.app.inicio.PantallaInicio
 import com.vozclara.app.resumen.PantallaResumen
 import com.vozclara.app.texto.PantallaTexto
@@ -95,7 +99,22 @@ fun AppVozClara(
     val destino = entrada?.destination
     val snackbar = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
-    val avisos = remember { Avisos { t -> ambito.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(t) } } }
+    val accesibilidad = LocalContext.current.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+    val avisos = remember {
+        Avisos { t, accion, alAccion ->
+            ambito.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                // Con TalkBack, un aviso con acción («Deshacer») no desaparece solo: da tiempo a llegar al botón.
+                val duracion = when {
+                    accion == null -> SnackbarDuration.Short
+                    accesibilidad?.isTouchExplorationEnabled == true -> SnackbarDuration.Indefinite
+                    else -> SnackbarDuration.Long
+                }
+                val r = snackbar.showSnackbar(t, actionLabel = accion, withDismissAction = duracion == SnackbarDuration.Indefinite, duration = duracion)
+                if (r == SnackbarResult.ActionPerformed) alAccion?.invoke()
+            }
+        }
+    }
     val recursos = LocalResources.current
     LaunchedEffect(reproductor) {
         reproductor.control.errores.collect { avisos.mostrar(recursos.getString(R.string.aviso_no_se_puede_reproducir)) }
@@ -108,6 +127,7 @@ fun AppVozClara(
         seccion != null -> stringResource(SeccionAjustes.desde(seccion).titulo)
         destino.es(RutaBusqueda) -> stringResource(R.string.destino_busqueda)
         destino.es(RutaTrabajos) -> stringResource(R.string.destino_trabajos)
+        destino.es(RutaPapelera) -> stringResource(R.string.destino_papelera)
         else -> Destino.entries.firstOrNull { destino.es(it.ruta) }?.let { stringResource(it.titulo) }.orEmpty()
     }
     val principal = destino.es(RutaInicio) || Destino.entries.any { destino.es(it.ruta) }
@@ -133,7 +153,7 @@ fun AppVozClara(
             bottomBar = {
                 // El mini‑reproductor va encima de la barra inferior: el contenido recibe su altura como relleno.
                 Column {
-                    MiniReproductor(modo, reproductor.control) { id ->
+                    MiniReproductor(reproductor.control) { id ->
                         reproductor.activar(id)
                         nav.irADestino(RutaTexto)
                     }
@@ -179,7 +199,8 @@ fun AppVozClara(
                 composable<RutaTranscripcion> { PantallaTranscripcion(elegirAudio, grabarImportar) }
                 composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar) }
                 composable<RutaResumen> { PantallaResumen(elegirAudio, grabarImportar) }
-                composable<RutaGestion> { PantallaGestion(grabarImportar) }
+                composable<RutaGestion> { PantallaGestion(grabarImportar, alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } }) }
+                composable<RutaPapelera> { PantallaPapelera() }
                 composable<RutaAjustes> { PantallaAjustes(alAbrir = { nav.navigate(RutaAjustesSeccion(it.name)) }) }
                 composable<RutaAjustesSeccion> { e -> PantallaSeccionAjustes(SeccionAjustes.desde(e.toRoute<RutaAjustesSeccion>().seccion)) }
                 composable<RutaBusqueda> { PantallaBusqueda() }

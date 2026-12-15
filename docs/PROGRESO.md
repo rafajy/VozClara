@@ -1,13 +1,13 @@
 # Progreso
 
-Fase actual: 04
+Fase actual: 05
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
 | 01 | Esqueleto, tema y navegación | hecha (c01) | Probada en el móvil (2412DPC0AG, Android 16): bienvenida, 6 destinos, Ajustes 12 secciones, tema y modo persistentes, JNI arm64 OK, 0 cierres |
 | 02 | Grabar e importar | hecha (c02) | Probada en el móvil: grabación 39 s con pausa y marcador (AAC 48 kHz), 4 importados (mp3, wav, m4a, mp4) con duración exacta, acceso directo «Grabar», opciones de Medio, 0 cierres |
 | 03 | Reproductor global y mini-reproductor | hecha (c03) | Probada en el móvil: reproducir desde Gestión, sigue al navegar, barra arrastrable, ±10 s (Medio), velocidad (Avanzado), notificación con controles, ✕ y fin cierran el mini-reproductor, nombre → Texto; grabación FLAC/Opus/WAV 24 bits y con pantalla apagada OK; 0 cierres |
-| 04 | Gestión de audios completa | pendiente | |
+| 04 | Gestión de audios completa | hecha (c04) | Probada en el móvil: 12 audios de prueba con estados simulados, filtros combinados (Y entre categorías, O dentro), búsqueda por etiqueta sin mayúsculas, orden, deslizar → papelera → restaurar, deslizar → favorito, selección múltiple, mini‑reproductor igual en los 3 modos; 0 cierres |
 | 05 | Motor de audio nativo y transcripción local | pendiente | |
 | 06 | Transcripción en la nube | pendiente | |
 | 07 | Transcripción en vivo | pendiente | |
@@ -24,7 +24,7 @@ Fase actual: 04
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-- **Fase 03 · mini-reproductor igual en los tres modos:** en Simple, Medio y Avanzado debe ser como el de Avanzado (−10 s, pausa/continuar, +10 s, velocidad 0,5×–2× y ✕, en dos filas: nombre, insignia y tiempo arriba; botones debajo). Quitar la condición por modo en `reproductor/MiniReproductor.kt` y actualizar `docs/01_ESPECIFICACION.md` §2 y `docs/DECISIONES.md`. Probar en el móvil con el APK de la fase 04 en los tres modos.
+(ninguna)
 
 ## Avisos para el usuario
 (Claude Code anota aquí cualquier cosa que el usuario deba saber o hacer: móvil no detectado, funciones con alternativa, etc.)
@@ -39,3 +39,7 @@ Fase actual: 04
 - **Fase 03 · mejoras hechas tras la prueba en el móvil, que llegarán en el APK de la fase 04** (sin gastar compilación): en modo Avanzado el mini-reproductor pone los botones en una segunda fila (antes el nombre se cortaba a «Graba…»); «Reproducir» del diálogo «Grabación guardada» ya reproduce con el mini-reproductor (antes decía «Muy pronto»); y lo que marcó el verificador: la barra de progreso ya no salta mal al cambiar de audio, zona táctil de 48 dp, un audio que no se puede leer cierra el reproductor y avisa, empezar a grabar pausa lo que suena, otras apps no pueden cargar audios en el reproductor, animación de muelle.
 - **Fase 03 · detalle conocido:** en grabaciones Opus la duración de Gestión puede marcar 1 s más que la del reproductor (relleno del códec); se revisará al calcular duraciones en la fase 04.
 - El APK de depuración ocupa ≈72 MB por la librería de iconos sin reducir; la versión final (R8) será mucho menor.
+- **Fase 04 · corrección hecha:** el mini‑reproductor es igual en los tres modos (probado en el móvil).
+- **Fase 04 · audios de prueba:** en el móvil quedan 12 audios «Prueba NN · …» (≈118 MB) creados desde Ajustes › Laboratorio. Para borrarlos: mantén pulsado uno en Gestión › selecciona los demás › Borrar (y vacía la papelera). «Quitar estados simulados» deja los estados reales.
+- **Fase 04 · mejoras hechas tras la prueba en el móvil, que llegarán en el APK de la fase 05** (sin gastar compilación): la papelera decía «Se borrará en 29 días» justo después de borrar (ahora 30); el botón «Papelera (N)» ya no se parte en dos líneas. Y lo que marcó el verificador: acortar los días de la papelera pide confirmación diciendo cuántos audios se borrarían; exportar avisa si algún audio no se pudo copiar (sin dejar archivos a medias) y no se pierde si Android recrea la pantalla; la búsqueda ya no puede saltar el cursor al escribir deprisa y filtra fuera del hilo principal; «Deshacer» no desaparece solo con TalkBack activo; duplicar copia también los marcadores; el espacio ocupado no cuenta grabaciones/importaciones en curso; textos montados a mano pasados a strings.xml.
+- **Fase 04 · pruébalo tú:** compartir y exportar audios (abren el selector del sistema, que no se puede manejar bien por cable) y el diálogo de etiquetas.

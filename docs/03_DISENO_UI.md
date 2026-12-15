@@ -42,7 +42,9 @@ Iconos de estado en Gestión: tratado `auto_fix_high`, transcrito `subtitles`, h
 │                                      │
 │      [  ACCIÓN PRINCIPAL GRANDE  ]   │
 ├──────────────────────────────────────┤
-│ ▶ Reunión lunes  TRATADO  ━━━●── ⏸ ✕ │  mini‑reproductor (solo al reproducir)
+│ ━━━━━━━●───────────────────────────  │  mini‑reproductor (solo al reproducir):
+│ Reunión lunes  TRATADO     0:42/3:10 │  progreso, nombre, insignia y tiempo
+│   ⟲10    ⏸    ⟳10    1×    ✕        │  botones (iguales en los tres modos)
 ├──────────────────────────────────────┤
 │  🎤   〰   ⧉   ▤   ≣   ♫            │  barra inferior (6 destinos)
 └──────────────────────────────────────┘
@@ -52,7 +54,7 @@ Iconos de estado en Gestión: tratado `auto_fix_high`, transcrito `subtitles`, h
 Cuadrícula 2×3 de tarjetas grandes (altura ~120 dp) con icono 40 dp, título y subtítulo de una línea ("Graba o trae un audio", "Quita ruido y mejora la voz", "Convierte la voz en texto", "Lee y edita la transcripción", "Obtén lo esencial", "Todos tus audios"). Encima: FAB extendido "Grabar ahora" y botón tonal "Hacerlo todo". Debajo: carrusel/lista "Recientes".
 
 ## Mini‑reproductor
-- Altura 64 dp, superficie `surfaceContainerHigh`, esquinas superiores 16 dp, sombra suave.
+- Dos filas (nombre, insignia y tiempo; debajo −10 s, pausa, +10 s, velocidad y ✕), iguales en los tres modos; superficie `surfaceContainerHigh`, esquinas superiores 16 dp, sombra suave.
 - Barra de progreso fina arriba (arrastrable con objetivo táctil ampliado).
 - Aparece con animación al empezar a reproducir; desaparece al terminar o al pulsar ✕.
 - La barra inferior nunca queda tapada; el contenido de la pantalla añade padding inferior mientras está visible.

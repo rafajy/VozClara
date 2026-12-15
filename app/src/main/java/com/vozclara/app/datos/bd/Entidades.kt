@@ -55,3 +55,48 @@ data class Marcador(
     val tiempoMs: Long,
     val nota: String = "",
 )
+
+/** Etiqueta definida por el usuario (Gestión › etiquetas). */
+@Entity(tableName = "etiqueta", indices = [Index(value = ["nombre"], unique = true)])
+data class Etiqueta(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+)
+
+/** Relación N:M entre audios y etiquetas. */
+@Entity(
+    tableName = "audio_etiqueta",
+    primaryKeys = ["audioId", "etiquetaId"],
+    foreignKeys = [
+        ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Etiqueta::class, parentColumns = ["id"], childColumns = ["etiquetaId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("etiquetaId")],
+)
+data class AudioEtiqueta(val audioId: Long, val etiquetaId: Long)
+
+/**
+ * Estados simulados (solo los escribe Laboratorio en builds de depuración) para probar los filtros de Gestión
+ * antes de que existan tratamientos, transcripciones y resúmenes reales. Los estados derivados combinan
+ * estos valores con las tablas reales (que se añaden en sus fases) mediante OR.
+ */
+@Entity(
+    tableName = "estado_simulado",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+)
+data class EstadoSimulado(
+    @PrimaryKey val audioId: Long,
+    val tratado: Boolean = false,
+    val transcrito: Boolean = false,
+    val conHablantes: Boolean = false,
+    val resumido: Boolean = false,
+)
+
+/** Audio con sus estados derivados (docs/02_ARQUITECTURA.md › Datos › Estados derivados para Gestión). */
+data class AudioConEstado(
+    @androidx.room.Embedded val audio: Audio,
+    val tratado: Boolean,
+    val transcrito: Boolean,
+    val conHablantes: Boolean,
+    val resumido: Boolean,
+)

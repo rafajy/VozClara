@@ -3,6 +3,7 @@ package com.vozclara.app.inicio
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -48,7 +49,9 @@ import com.vozclara.app.comun.ui.LocalAvisos
 import com.vozclara.app.reproductor.BotonReproducir
 import com.vozclara.app.reproductor.ControlReproductor
 import com.vozclara.app.datos.bd.Audio
-import com.vozclara.app.datos.bd.AudioDao
+import com.vozclara.app.datos.bd.AudioConEstado
+import com.vozclara.app.datos.bd.GestionDao
+import com.vozclara.app.gestion.IconosEstado
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,11 +60,11 @@ import javax.inject.Inject
 
 @HiltViewModel
 class InicioViewModel @Inject constructor(
-    dao: AudioDao,
+    gestion: GestionDao,
     private val global: EstadoGlobal,
     val reproductor: ControlReproductor,
 ) : ViewModel() {
-    val recientes: StateFlow<List<Audio>> = dao.observarRecientes(3)
+    val recientes: StateFlow<List<AudioConEstado>> = gestion.observarRecientesConEstado(3)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun activar(id: Long) = global.cambiarAudioActivo(id)
 }
@@ -126,11 +129,17 @@ fun PantallaInicio(
                 )
             }
         } else {
-            items(recientes, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { a ->
+            items(recientes, key = { it.audio.id }, span = { GridItemSpan(maxLineSpan) }) { r ->
+                val a = r.audio
                 // Toque = abrir (pasa a ser el audio activo y se abre Gestión); ▶ = reproducir sin abrir.
                 ListItem(
                     headlineContent = { Text(a.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(Formato.duracion(a.duracionMs)) },
+                    supportingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(Formato.duracion(a.duracionMs), modifier = Modifier.padding(end = 12.dp))
+                            IconosEstado(r)
+                        }
+                    },
                     trailingContent = { BotonReproducir(a, vm.reproductor) },
                     modifier = Modifier.clickable {
                         vm.activar(a.id)

@@ -24,3 +24,14 @@
 02	fase	5	Instalación y prueba de humo	movil	3	0.4
 02	fase	6	Pruebas funcionales en el móvil	movil	9	3.2
 02	fase	7	Revisión del verificador e informe	revision	10	4.5
+03	fase	1	Planificación de la fase	dev	10	0.3
+03	fase	2.1	Media3: dependencias, ServicioReproduccion (MediaSessionService) y manifiesto	dev	4	0.9
+03	fase	2.2	ControlReproductor: MediaController y estado global (StateFlow)	dev	4	0.5
+03	fase	2.3	Mini-reproductor Compose (progreso arrastrable, botones por modo, animación) en el esqueleto	dev	5	0.8
+03	fase	2.4	Botón reproducir en Recientes y Gestión, insignia Original/Tratado, tocar nombre	dev	3	0.5
+03	fase	2.5	Textos, tests unitarios y pendientes de la fase 02	dev	2	0.5
+03	fase	3	Verificación interna (compilar, tests, lint)	dev	15	2.7
+03	fase	4	Compilación del APK	dev	5	2.4
+03	fase	5	Instalación y prueba de humo	movil	3	0.3
+03	fase	6	Pruebas funcionales en el móvil	movil	10	6.3
+03	fase	7	Revisión del verificador e informe	revision	10	6.5

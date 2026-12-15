@@ -62,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vozclara.app.R
 import com.vozclara.app.comun.EstadoGlobal
 import com.vozclara.app.comun.Formato
-import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.datos.bd.Audio
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -78,10 +77,11 @@ class ReproductorViewModel @Inject constructor(val control: ControlReproductor, 
 
 /**
  * Mini‑reproductor (docs/03_DISENO_UI.md › Mini‑reproductor): encima de la barra inferior, solo mientras hay audio cargado.
- * Botones por modo: pausa y parar (todos), ±10 s (Medio y Avanzado), velocidad (Avanzado).
+ * Igual en los tres modos (corrección pedida en la fase 03): nombre, insignia y tiempo arriba;
+ * debajo −10 s, pausa/continuar, +10 s, velocidad 0,5×–2× y ✕.
  */
 @Composable
-fun MiniReproductor(modo: ModoUso, control: ControlReproductor, alAbrirTexto: (Long) -> Unit) {
+fun MiniReproductor(control: ControlReproductor, alAbrirTexto: (Long) -> Unit) {
     val estado by control.estado.collectAsStateWithLifecycle()
     // Se recuerda el último estado para que la animación de salida siga mostrando el contenido.
     val ultimo = remember { mutableStateOf<EstadoReproductor?>(null) }
@@ -92,12 +92,12 @@ fun MiniReproductor(modo: ModoUso, control: ControlReproductor, alAbrirTexto: (L
         enter = slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
         exit = slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it } + fadeOut(),
     ) {
-        mostrado?.let { ContenidoMini(it, modo, control, alAbrirTexto) }
+        mostrado?.let { ContenidoMini(it, control, alAbrirTexto) }
     }
 }
 
 @Composable
-private fun ContenidoMini(e: EstadoReproductor, modo: ModoUso, control: ControlReproductor, alAbrirTexto: (Long) -> Unit) {
+private fun ContenidoMini(e: EstadoReproductor, control: ControlReproductor, alAbrirTexto: (Long) -> Unit) {
     // Mientras se arrastra, la barra muestra la posición del dedo (no la del reproductor).
     var arrastre by remember { mutableStateOf<Float?>(null) }
     val fraccion = arrastre ?: LogicaReproductor.fraccion(e.posicionMs, e.duracionMs)
@@ -122,27 +122,22 @@ private fun ContenidoMini(e: EstadoReproductor, modo: ModoUso, control: ControlR
                     arrastre = null
                 },
             )
-            // En Avanzado hay 5 botones: van en una segunda fila para que el nombre no quede cortado.
-            val dosFilas = modo == ModoUso.AVANZADO
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .padding(start = 16.dp, end = 4.dp, bottom = if (dosFilas) 0.dp else 4.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(start = 16.dp, end = 16.dp),
             ) {
                 InfoAudio(e, textoTiempo, Modifier.weight(1f)) { alAbrirTexto(e.audioId) }
-                if (!dosFilas) BotonesMini(e, modo, control)
             }
-            if (dosFilas) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                ) { BotonesMini(e, modo, control) }
-            }
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+            ) { BotonesMini(e, control) }
         }
     }
 }
@@ -169,13 +164,11 @@ private fun InfoAudio(e: EstadoReproductor, textoTiempo: String, modifier: Modif
     }
 }
 
-/** Botones por modo: ±10 s (Medio y Avanzado), pausa, velocidad (Avanzado) y parar. */
+/** Botones (iguales en todos los modos): −10 s, pausa, +10 s, velocidad y parar. */
 @Composable
-private fun BotonesMini(e: EstadoReproductor, modo: ModoUso, control: ControlReproductor) {
-    if (modo != ModoUso.SIMPLE) {
-        IconButton(onClick = { control.saltar(-ServicioReproduccion.SALTO_MS) }) {
-            Icon(Icons.Rounded.Replay10, contentDescription = stringResource(R.string.cd_mini_atras10))
-        }
+private fun BotonesMini(e: EstadoReproductor, control: ControlReproductor) {
+    IconButton(onClick = { control.saltar(-ServicioReproduccion.SALTO_MS) }) {
+        Icon(Icons.Rounded.Replay10, contentDescription = stringResource(R.string.cd_mini_atras10))
     }
     IconButton(onClick = { control.alternar() }) {
         Icon(
@@ -183,12 +176,10 @@ private fun BotonesMini(e: EstadoReproductor, modo: ModoUso, control: ControlRep
             contentDescription = stringResource(if (e.reproduciendo) R.string.cd_mini_pausar else R.string.cd_mini_continuar),
         )
     }
-    if (modo != ModoUso.SIMPLE) {
-        IconButton(onClick = { control.saltar(ServicioReproduccion.SALTO_MS) }) {
-            Icon(Icons.Rounded.Forward10, contentDescription = stringResource(R.string.cd_mini_adelante10))
-        }
+    IconButton(onClick = { control.saltar(ServicioReproduccion.SALTO_MS) }) {
+        Icon(Icons.Rounded.Forward10, contentDescription = stringResource(R.string.cd_mini_adelante10))
     }
-    if (modo == ModoUso.AVANZADO) SelectorVelocidad(e.velocidad) { control.cambiarVelocidad(it) }
+    SelectorVelocidad(e.velocidad) { control.cambiarVelocidad(it) }
     IconButton(onClick = { control.parar() }) {
         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_mini_parar))
     }

@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class RutaAjustesSeccion(val seccion: String)
 @Serializable object RutaBusqueda
 @Serializable object RutaTrabajos
+@Serializable object RutaPapelera
 
 /** Los 6 destinos de la barra inferior y de la cuadrícula de Inicio (docs/03_DISENO_UI.md). */
 enum class Destino(
