@@ -131,3 +131,16 @@
 11	fase	5	Instalación y prueba de humo	movil	3	0.4
 11	fase	6	Pruebas funcionales en el móvil	movil	12	3.3
 11	fase	7	Revisión del verificador e informe	revision	10	6.3
+12	fase	1	Planificación de la fase	dev	15	4.4
+12	fase	2.1	Correcciones pendientes (vivo lento: medición, hilos, Tiny en provisional)	dev	8	1.0
+12	fase	2.2	Catálogo LLM (proveedores.json + Gemma en catálogo) y clientes de chat en la nube	dev	14	1.4
+12	fase	2.3	Motor local LiteRT-LM, MotorResumen y selector automático con cupos	dev	14	1.6
+12	fase	2.4	Prompts, plantillas en assets, troceado jerárquico y tests	dev	12	2.4
+12	fase	2.5	Room v8 (Resumen + FTS), worker de resumen en paralelo/cola	dev	12	1.5
+12	fase	2.6	Pantalla Resumir (3 modos, pestañas, Markdown, editar, regenerar, exportar, historial, marcas enlazadas)	dev	28	5.6
+12	fase	2.7	Ajustes › Modelos de resumen (Gemma, proveedores y claves)	dev	10	1.5
+12	fase	3	Verificación interna (compilar, tests, lint)	dev	30	2.4
+12	fase	4	Compilación del APK	dev	10	1.7
+12	fase	5	Instalación y prueba de humo	movil	4	0.3
+12	fase	6	Pruebas funcionales en el móvil	movil	15	9.1
+12	fase	7	Revisión del verificador e informe	revision	10	11.2
