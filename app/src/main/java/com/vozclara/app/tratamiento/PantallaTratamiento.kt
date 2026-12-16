@@ -88,6 +88,7 @@ fun PantallaTratamiento(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit,
         alElegirAudio = alElegirAudio,
         alGrabarImportar = alGrabarImportar,
     ) { _ -> ContenidoTratar(vm) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.prePausar() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +99,13 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
     val vista by vm.vista.collectAsStateWithLifecycle()
     val onda by vm.onda.collectAsStateWithLifecycle()
     val sel by vm.seleccion.collectAsStateWithLifecycle()
-    val cabezal by vm.cabezal.collectAsStateWithLifecycle()
+    // El cabezal y la posición de la pre-escucha se leen solo en la capa del cabezal (no recomponen la pantalla).
+    val cabezalEstado = vm.cabezal.collectAsStateWithLifecycle()
+    val prePosicion = vm.prePosicion.collectAsStateWithLifecycle()
+    val pre by vm.pre.collectAsStateWithLifecycle()
+    val preSonando by vm.preSonando.collectAsStateWithLifecycle()
+    val resaltado by vm.resaltado.collectAsStateWithLifecycle()
+    val aislar by vm.aislarVoz.collectAsStateWithLifecycle()
     val rep by vm.reproductor.collectAsStateWithLifecycle()
     val iman by vm.iman.collectAsStateWithLifecycle()
     val trabajo by vm.trabajo.collectAsStateWithLifecycle()
@@ -107,6 +114,10 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
     val avisoAnalisis = stringResource(R.string.tratar_aviso_analisis)
     val avisoDuracion = stringResource(R.string.tratar_aviso_duracion)
     val avisoPendiente = stringResource(R.string.tratar_aviso_pendiente)
+    val recursos = androidx.compose.ui.platform.LocalResources.current
+    LaunchedEffect(Unit) {
+        vm.importados.collect { n -> Toast.makeText(contexto, recursos.getString(R.string.perfil_importados, n), Toast.LENGTH_LONG).show() }
+    }
     LaunchedEffect(Unit) {
         vm.avisos.collect { a ->
             val t = when (a) {
@@ -115,6 +126,11 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
                 AvisoTratar.CAMBIA_DURACION -> avisoDuracion
                 AvisoTratar.PENDIENTE_DURACION -> avisoPendiente
                 AvisoTratar.SIN_CAMBIOS -> return@collect
+                AvisoTratar.PERFIL_GUARDADO -> recursos.getString(R.string.perfil_guardado)
+                AvisoTratar.PERFIL_EXPORTADO -> recursos.getString(R.string.perfil_exportado)
+                AvisoTratar.PERFIL_IMPORTAR_ERROR -> recursos.getString(R.string.perfil_importar_error)
+                AvisoTratar.PREESCUCHA_ERROR -> recursos.getString(R.string.pre_error)
+                AvisoTratar.PREESCUCHA_DURACION -> recursos.getString(R.string.pre_duracion)
             }
             Toast.makeText(contexto, t, Toast.LENGTH_LONG).show()
         }
@@ -137,13 +153,18 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
                 }
             }
             EditorOnda(
-                onda = onda, duracionMs = duracion, cabezalMs = cabezal, reproduciendo = rep?.reproduciendo == true,
+                onda = onda, duracionMs = duracion,
+                cabezalMs = { pre?.let { it.ventana.first + prePosicion.value } ?: cabezalEstado.value },
+                reproduciendo = if (pre != null) preSonando else rep?.reproduciendo == true,
                 velocidad = rep?.velocidad ?: 1f, seleccion = sel, tratado = vista == VersionAudio.TRATADO,
                 altura = if (modo == ModoUso.SIMPLE) 160.dp else 200.dp, iman = iman && modo == ModoUso.AVANZADO, vista = vistaOnda,
                 alMoverCabezal = vm::moverCabezal, alCambiarSeleccion = vm::cambiarSeleccion, alSeleccionarTodo = vm::seleccionarTodo,
+                resaltado = resaltado, ventana = pre?.ventana,
+                alMoverVentana = if (pre != null && modo != ModoUso.SIMPLE) vm::preMoverVentana else null,
             )
             FilaSeleccion(sel, modo, duracion, vm)
-            FilaControles(modo, rep?.reproduciendo == true, sel != null, vm)
+            FilaControles(modo, if (pre != null) preSonando else rep?.reproduciendo == true, sel != null, vm)
+            pre?.let { TarjetaPreEscucha(it, modo, vm) }
             if (renderizando) {
                 val t = trabajo!!
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,12 +183,13 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
             item { TarjetaSimple(vm, d.operaciones.any { it.activa }, renderizando) }
         } else {
             item { TarjetaAnalisis(vm) }
+            item(key = "perfiles") { TarjetaPerfiles(vm, renderizando) }
             if (modo == ModoUso.AVANZADO) item { TarjetaCadena(vm) }
-            items(Herramienta.entries.filter { modo == ModoUso.AVANZADO || !it.soloAvanzado }, key = { it.name }) { h ->
+            items(Herramienta.entries.filter { (modo == ModoUso.AVANZADO || !it.soloAvanzado) && (!it.laboratorio || aislar) }, key = { it.name }) { h ->
                 TarjetaHerramienta(h, modo, vm)
             }
             if (modo == ModoUso.AVANZADO) item { TarjetaAjustesAvanzados(vm) }
-            item { TarjetaRegistro(d.operaciones.filter { it.activa }, vm) }
+            item(key = "registro") { TarjetaRegistro(d.operaciones, modo, vm) { BotonesDeshacer(vm, d.operaciones.any { it.activa }) } }
         }
     }
 }
@@ -198,6 +220,7 @@ private fun DialogoTiempos(sel: Pair<Long, Long>, duracion: Long, modo: ModoUso,
     var ini by remember { mutableLongStateOf(sel.first) }
     var fin by remember { mutableLongStateOf(sel.second) }
     val pasos = if (modo == ModoUso.AVANZADO) listOf(-100L, -10L, 10L, 100L) else listOf(-100L, 100L)
+    var pulsaciones by remember { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = alCerrar,
         title = { Text(stringResource(R.string.sel_editar)) },
@@ -206,9 +229,28 @@ private fun DialogoTiempos(sel: Pair<Long, Long>, duracion: Long, modo: ModoUso,
                 listOf(R.string.sel_inicio to true, R.string.sel_fin to false).forEach { (res, esInicio) ->
                     val v = if (esInicio) ini else fin
                     Text(stringResource(res, tiempoMilis(v)), style = MaterialTheme.typography.titleSmall)
+                    // Tiempo escrito a mano (pendiente de la fase 10); se aplica en cuanto se entiende.
+                    var texto by remember(esInicio, pulsaciones) { mutableStateOf(tiempoMilis(v)) }
+                    val leido = leerTiempo(texto)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = texto,
+                        onValueChange = { t ->
+                            texto = t
+                            leerTiempo(t)?.let { ms ->
+                                if (esInicio) ini = ms.coerceIn(0, (fin - 50).coerceAtLeast(0)) else fin = ms.coerceIn(minOf(ini + 50, duracion), duracion)
+                            }
+                        },
+                        singleLine = true,
+                        isError = leido == null,
+                        label = { Text(stringResource(R.string.sel_escribir)) },
+                        supportingText = if (leido == null) ({ Text(stringResource(R.string.sel_tiempo_invalido)) }) else null,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row {
                         pasos.forEach { p ->
                             TextButton(onClick = {
+                                pulsaciones++
                                 if (esInicio) ini = (ini + p).coerceIn(0, (fin - 50).coerceAtLeast(0)) else fin = (fin + p).coerceIn(minOf(ini + 50, duracion), duracion)
                             }) {
                                 Text(stringResource(when (p) { -100L -> R.string.paso_menos_01; 100L -> R.string.paso_mas_01; -10L -> R.string.paso_menos_10; else -> R.string.paso_mas_10 }))
@@ -270,6 +312,7 @@ private fun TarjetaSimple(vm: TratamientoViewModel, hayOps: Boolean, renderizand
                 Text(stringResource(R.string.tratar_mejorar_auto))
             }
             Text(stringResource(R.string.tratar_mejorar_auto_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BotonPreEscuchar(!renderizando && analisis !is EstadoAnalisis.Analizando) { vm.preEscucharAutomatico() }
             (analisis as? EstadoAnalisis.Analizando)?.let {
                 Text(stringResource(R.string.analisis_analizando), style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(progress = { it.progreso }, modifier = Modifier.fillMaxWidth())
@@ -366,10 +409,15 @@ private fun TarjetaHerramienta(h: Herramienta, modo: ModoUso, vm: TratamientoVie
                 }
                 if (h.necesitaSeleccion) Text(stringResource(R.string.tratar_necesita_sel), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val detalle = if (nivel in h.niveles.indices) stringResource(h.niveles[nivel].etiqueta) else stringResource(R.string.nivel_personalizado)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.aplicar(h, valores.copyOf(), detalle) }) { Text(stringResource(R.string.tratar_aplicar)) }
+                var confirmar by remember { mutableStateOf(false) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { if (h.cambiaDuracion) confirmar = true else vm.aplicar(h, valores.copyOf(), detalle) }) { Text(stringResource(R.string.tratar_aplicar)) }
+                    if (!h.cambiaDuracion && !h.necesitaSeleccion) {
+                        BotonPreEscuchar(true) { vm.preEscuchar(listOf(OperacionPendiente(0, h, valores.copyOf(), detalle))) }
+                    }
                     if (modo == ModoUso.AVANZADO) OutlinedButton(onClick = { vm.anadirACadena(h, valores, detalle) }) { Text(stringResource(R.string.tratar_a_cadena)) }
                 }
+                if (confirmar) DialogoCambiaDuracion({ vm.aplicar(h, valores.copyOf(), detalle) }) { confirmar = false }
             }
         }
     }
@@ -401,6 +449,7 @@ private fun ControlParametro(p: Parametro, valor: Float, alCambiar: (Float) -> U
 private fun formatoValor(v: Float, paso: Float): String =
     if (paso >= 1f) v.roundToInt().toString() else String.format(Locale.getDefault(), if (paso >= 0.1f) "%.1f" else "%.2f", v)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaCadena(vm: TratamientoViewModel) {
     val cadena by vm.cadena.collectAsStateWithLifecycle()
@@ -416,7 +465,17 @@ private fun TarjetaCadena(vm: TratamientoViewModel) {
                     IconButton(onClick = { vm.quitarDeCadena(p.clave) }) { Icon(Icons.Rounded.Close, stringResource(R.string.cadena_quitar)) }
                 }
             }
-            Button(onClick = vm::aplicarCadena, enabled = cadena.isNotEmpty()) { Text(stringResource(R.string.cadena_aplicar)) }
+            var confirmar by remember { mutableStateOf(false) }
+            var guardar by remember { mutableStateOf(false) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { if (cadena.any { it.herramienta.cambiaDuracion }) confirmar = true else vm.aplicarCadena() }, enabled = cadena.isNotEmpty()) {
+                    Text(stringResource(R.string.cadena_aplicar))
+                }
+                BotonPreEscuchar(cadena.isNotEmpty()) { vm.preEscucharCadena() }
+                OutlinedButton(onClick = { guardar = true }, enabled = cadena.any { !it.herramienta.necesitaSeleccion }) { Text(stringResource(R.string.cadena_guardar_perfil)) }
+            }
+            if (confirmar) DialogoCambiaDuracion(vm::aplicarCadena) { confirmar = false }
+            if (guardar) DialogoNombre(stringResource(R.string.perfil_guardar_titulo), "", alCerrar = { guardar = false }) { n -> vm.guardarPerfil(n, vm.pasosDeLaCadena()) }
         }
     }
 }
@@ -438,25 +497,6 @@ private fun TarjetaAjustesAvanzados(vm: TratamientoViewModel) {
                 }
                 Switch(checked = iman, onCheckedChange = null)
             }
-        }
-    }
-}
-
-@Composable
-private fun TarjetaRegistro(ops: List<OperacionTratamiento>, vm: TratamientoViewModel) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.registro_titulo), style = MaterialTheme.typography.titleMedium)
-            if (ops.isEmpty()) Text(stringResource(R.string.registro_vacio), style = MaterialTheme.typography.bodySmall)
-            ops.forEach { op ->
-                val h = Herramienta.de(op.tipo)
-                val tramo = vm.tramoTexto(op) ?: stringResource(R.string.registro_todo)
-                Text(
-                    listOfNotNull(h?.let { stringResource(it.titulo) } ?: op.tipo, op.detalle.ifBlank { null }, tramo).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            BotonesDeshacer(vm, ops.isNotEmpty())
         }
     }
 }

@@ -27,9 +27,10 @@ class MotorVivoLocal(
 ) : MotorTranscripcionVivo {
     private val acumulador = AcumuladorVivo()
     private val segmentador = when (config.latencia) {
-        LatenciaVivo.BAJA -> SegmentadorVoz(silencioFinMs = 400, maxTramoMs = 10_000)
-        LatenciaVivo.NORMAL -> SegmentadorVoz(silencioFinMs = 500, maxTramoMs = 15_000)
-        LatenciaVivo.ESTABLE -> SegmentadorVoz(silencioFinMs = 700, maxTramoMs = 25_000)
+        // Tramos cortos (fase 11): aunque no haya pausa, se corta a los 6–12 s para que cada frase llegue pronto.
+        LatenciaVivo.BAJA -> SegmentadorVoz(silencioFinMs = 400, maxTramoMs = 6_000, busquedaCorteMs = 2_000)
+        LatenciaVivo.NORMAL -> SegmentadorVoz(silencioFinMs = 500, maxTramoMs = 8_000, busquedaCorteMs = 2_500)
+        LatenciaVivo.ESTABLE -> SegmentadorVoz(silencioFinMs = 700, maxTramoMs = 12_000)
     }
     private val intervaloProvisionalMs = when (config.latencia) { LatenciaVivo.BAJA -> 1_000L; LatenciaVivo.NORMAL -> 2_000L; LatenciaVivo.ESTABLE -> 0L }
     private var detector: DetectorVoz? = null
@@ -47,7 +48,14 @@ class MotorVivoLocal(
     private var llenas = 0
     private var muestras = 0L
     private var ultimoProvisionalMs = 0L
-    private val opciones = OpcionesAsr(modelo = config.modelo, vocabulario = config.vocabulario, hilos = config.hilos)
+    /**
+     * Como mucho 4 hilos: ggml espera activamente en cada barrera y, con todos los núcleos ocupados, la grabación y la
+     * interfaz desplazan algún hilo y cada barrera se alarga (en el móvil, un tramo tardaba decenas de segundos).
+     */
+    private val hilos = config.hilos.coerceIn(1, MAX_HILOS)
+    private val opciones = OpcionesAsr(modelo = config.modelo, vocabulario = config.vocabulario, hilos = hilos)
+    /** Serie del último tramo confirmado: un provisional de un tramo ya cerrado se publica hasta que llega el suyo. */
+    @Volatile private var ultimaConfirmada = -1L
     private val promptBase = Prompt.inicial(config.vocabulario)
 
     override val audioEnviadoMs: Long get() = muestras * 1000 / DetectorVoz.FRECUENCIA
@@ -125,7 +133,9 @@ class MotorVivoLocal(
         while (!cancelado) {
             val f = finales.poll(40, TimeUnit.MILLISECONDS)
             if (f != null) {
-                val segs = transcribir(f, "definitivo") ?: continue
+                val segs = transcribir(f, "definitivo")
+                ultimaConfirmada = maxOf(ultimaConfirmada, f.serie)
+                if (segs == null) { acumulador.provisional(""); publicar(); continue }
                 for (s in segs) acumulador.confirmar(s)
                 // Si el provisional era de este tramo, ya no vale.
                 acumulador.provisional("")
@@ -134,12 +144,13 @@ class MotorVivoLocal(
             }
             if (terminando) break
             val p = provisional.getAndSet(null) ?: continue
-            if (p.serie != segmentador.serieActual || finales.isNotEmpty()) continue
+            if (p.serie <= ultimaConfirmada || finales.isNotEmpty()) continue
             val segs = transcribir(p, "provisional") ?: continue
-            if (finales.isEmpty() && p.serie == segmentador.serieActual) {
+            // Aunque el tramo ya se haya cerrado, el provisional se ve hasta que llega su texto definitivo.
+            if (p.serie > ultimaConfirmada) {
                 acumulador.provisional(segs.joinToString(" ") { it.texto })
                 publicar()
-            } else if (BuildConfig.DEBUG) Log.d(TAG, "Provisional descartado: el tramo ya se cerró")
+            } else if (BuildConfig.DEBUG) Log.d(TAG, "Provisional descartado: ya llegó el definitivo")
         }
     }
 
@@ -169,9 +180,9 @@ class MotorVivoLocal(
             }
         }
         val t0 = System.currentTimeMillis()
-        if (BuildConfig.DEBUG) Log.d(TAG, "whisper ($tipo): empieza con ${t.duracionMs} ms de audio, audio_ctx $audioCtx, ${config.hilos} hilos")
+        if (BuildConfig.DEBUG) Log.d(TAG, "whisper ($tipo): empieza con ${t.duracionMs} ms de audio, audio_ctx $audioCtx, $hilos hilos")
         val r = try {
-            Whisper.transcribir(c, pcm, config.hilos, 1, 0f, 0.6f, prompt, 0, audioCtx, true, oyenteW)
+            Whisper.transcribir(c, pcm, hilos, 1, 0f, 0.6f, prompt, 0, audioCtx, true, oyenteW)
         } catch (e: Throwable) {
             Log.w(TAG, "Fallo de whisper en vivo", e); -5
         }
@@ -215,6 +226,7 @@ class MotorVivoLocal(
     companion object {
         private const val TAG = "VozClaraVivo"
         const val MIN_PROVISIONAL_MS = 1_500L
+        const val MAX_HILOS = 4
         /** Tramos cerrados pendientes de transcribir como máximo (≈1–2 min de habla). */
         const val MAX_PENDIENTES = 8
         /** Clave de aviso: el vivo va con retraso y se ha saltado alguna frase (no se detiene). */

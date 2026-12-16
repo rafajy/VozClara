@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.vozclara.app.BuildConfig
 import com.vozclara.app.R
-import com.vozclara.app.comun.ui.EstadoVacio
 import com.vozclara.app.datos.ajustes.Ajustes
 
 /**
@@ -39,12 +38,21 @@ import com.vozclara.app.datos.ajustes.Ajustes
 @Composable
 fun SeccionLaboratorio(
     a: Ajustes,
+    alCambiarAislarVoz: (Boolean) -> Unit,
     alCambiarSimulacion: (Boolean, String?) -> Unit,
     alCrearDatosPrueba: (alTerminar: (Boolean) -> Unit) -> Unit,
     alQuitarSimulados: () -> Unit,
 ) {
+    val aislar: @Composable () -> Unit = {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.lab_aislar)) },
+            supportingContent = { Text(stringResource(R.string.lab_aislar_desc)) },
+            trailingContent = { Switch(checked = a.labAislarVoz, onCheckedChange = null) },
+            modifier = Modifier.toggleable(value = a.labAislarVoz, role = Role.Switch, onValueChange = alCambiarAislarVoz),
+        )
+    }
     if (!BuildConfig.DEBUG) {
-        EstadoVacio(icono = SeccionAjustes.LABORATORIO.icono, titulo = stringResource(SeccionAjustes.LABORATORIO.titulo), texto = stringResource(R.string.ajustes_seccion_vacia))
+        Column(Modifier.verticalScroll(rememberScrollState())) { aislar() }
         return
     }
     val contexto = LocalContext.current
@@ -55,6 +63,8 @@ fun SeccionLaboratorio(
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
+        aislar()
+        HorizontalDivider()
         ListItem(
             headlineContent = { Text(stringResource(R.string.lab_simular)) },
             supportingContent = {

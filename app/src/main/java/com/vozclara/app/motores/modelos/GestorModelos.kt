@@ -56,7 +56,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     fun carpeta(): File = File(contexto.filesDir, "modelos/whisper").apply { mkdirs() }
     fun archivo(id: String): File = File(carpeta(), "$id.bin")
     fun parcial(id: String): File = File(carpeta(), "$id.bin.parcial")
-    fun modelo(id: String): ModeloWhisper? = (catalogo.whisper + catalogo.hablantes).firstOrNull { it.id == id }
+    fun modelo(id: String): ModeloWhisper? = (catalogo.whisper + catalogo.hablantes + catalogo.mejora).firstOrNull { it.id == id }
 
     /** Huella de voz para hablantes (null si el catálogo no trae ninguna). */
     val huella: ModeloWhisper? get() = CatalogoModelos.huellaPredeterminada(catalogo)
@@ -95,7 +95,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
         refrescar()
     }
 
-    private fun calcular(infos: List<WorkInfo>): Map<String, EstadoModelo> = (catalogo.whisper + catalogo.hablantes).associate { m ->
+    private fun calcular(infos: List<WorkInfo>): Map<String, EstadoModelo> = (catalogo.whisper + catalogo.hablantes + catalogo.mejora).associate { m ->
         val info = infos.filter { etiquetaDe(m.id) in it.tags }.maxByOrNull { if (it.state.isFinished) 0 else 1 }
         val estado: EstadoModelo = when {
             info != null && info.state == WorkInfo.State.RUNNING -> {

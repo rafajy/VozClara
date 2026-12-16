@@ -104,11 +104,11 @@ class TratamientoTest {
         val malo = AnalisisAudio(-30f, 0f, -35f, -25f, 10f, 60f, 20f, 1.2f, 30f)
         val c = AutoMejora.cadena(malo)
         assertEquals(
-            listOf(Herramienta.ZUMBIDO, Herramienta.PASO_ALTO, Herramienta.PICOS, Herramienta.CLICS, Herramienta.RUIDO, Herramienta.REALCE, Herramienta.NORMALIZAR),
+            listOf(Herramienta.ZUMBIDO, Herramienta.PASO_ALTO, Herramienta.PICOS, Herramienta.CLICS, Herramienta.VOZ_IA, Herramienta.REALCE, Herramienta.NORMALIZAR),
             c.map { it.herramienta },
         )
         assertEquals(2f, c.first().valores[0])   // 60 Hz
-        assertArrayEquals(Herramienta.RUIDO.niveles[2].valores, c.first { it.herramienta == Herramienta.RUIDO }.valores, 0f)
+        assertArrayEquals(Herramienta.VOZ_IA.niveles[2].valores, c.first { it.herramienta == Herramienta.VOZ_IA }.valores, 0f)
         assertNull(AnalisisAudio.de(floatArrayOf(1f)))
     }
 }

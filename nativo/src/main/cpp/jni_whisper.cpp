@@ -165,6 +165,9 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
         // (≈8 por segundo) para cortar bucles de repetición.
         p.temperature_inc = 0.0f;
         if (audioCtx > 0) p.max_tokens = audioCtx * 8 / 50 + 32;
+        // Un solo segmento por tramo: con audio_ctx reducido, whisper avanzaba por el tramo en ventanas pequeñas
+        // (un codificador por ventana) y un tramo de 13 s pasaba de 40 s en el móvil (fase 11).
+        p.single_segment = true;
     }
     if (haz > 1) p.beam_search.beam_size = haz;
     p.temperature = temperatura;

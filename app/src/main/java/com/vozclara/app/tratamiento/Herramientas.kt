@@ -13,6 +13,8 @@ object TipoDsp {
     const val DECLICK = 10; const val DEHUM = 11; const val RUIDO = 12; const val REVERB = 13; const val NORMALIZAR = 14
     const val REALCE = 15; const val MONO = 16; const val FUNDIDOS = 17; const val CORTAR = 18; const val RECORTAR = 19
     const val RECORTAR_SILENCIOS = 20
+    /** Mejora de voz por IA (sherpa-onnx, en Kotlin; no es del DSP en C++): [modelo, mezcla 0–1, límite de atenuación dB]. */
+    const val IA = 100
 }
 
 /** Un paso del DSP: tipo y parámetros. */
@@ -54,7 +56,24 @@ enum class Herramienta(
     val soloAvanzado: Boolean = false,
     /** En Medio se muestran también los ajustes (ecualizador gráfico). */
     val ajustesEnMedio: Boolean = false,
+    /** Solo si está activada en Ajustes › Laboratorio. */
+    val laboratorio: Boolean = false,
 ) {
+    VOZ_IA(
+        R.string.h_voz_ia, R.string.h_voz_ia_d,
+        listOf(Parametro(R.string.p_modelo, 0f, 3f, 1f, opciones = listOf(R.string.o_ia_auto, R.string.o_ia_ligero, R.string.o_ia_calidad, R.string.o_ia_alta)),
+            Parametro(R.string.p_intensidad, 0f, 1f, 0.05f), Parametro(R.string.p_limite_atenuacion, 0f, 60f, 1f, R.string.u_db)),
+        listOf(n(BMA[0], 0f, 0.6f, 0f), n(BMA[1], 0f, 0.85f, 0f), n(BMA[2], 0f, 1f, 0f)),
+        { listOf(PasoDsp(TipoDsp.IA, it)) },
+    ),
+    AISLAR(
+        R.string.h_aislar, R.string.h_aislar_d,
+        listOf(Parametro(R.string.p_modelo, 0f, 3f, 1f, opciones = listOf(R.string.o_ia_auto, R.string.o_ia_ligero, R.string.o_ia_calidad, R.string.o_ia_alta)),
+            Parametro(R.string.p_umbral, -80f, -20f, 1f, R.string.u_dbfs)),
+        listOf(n(BMA[0], 0f, -55f), n(BMA[1], 0f, -48f), n(BMA[2], 0f, -42f)),
+        { v -> listOf(PasoDsp(TipoDsp.IA, floatArrayOf(v[0], 1f, 0f)), PasoDsp(TipoDsp.PUERTA, floatArrayOf(v[1], 40f, 2f, 120f, 150f))) },
+        laboratorio = true,
+    ),
     RUIDO(
         R.string.h_ruido, R.string.h_ruido_d,
         listOf(Parametro(R.string.p_reduccion, 3f, 30f, 1f, R.string.u_db), Parametro(R.string.p_sobresustraccion, 0.5f, 4f, 0.1f, R.string.u_veces),

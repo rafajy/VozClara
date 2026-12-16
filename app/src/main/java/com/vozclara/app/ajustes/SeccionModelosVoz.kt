@@ -69,6 +69,8 @@ class ModelosVozViewModel @Inject constructor(
     val ajustes = global.ajustes
     val modoUso = global.modoUso
     val catalogo get() = gestor.catalogo.whisper
+    /** Modelos de mejora de voz por IA descargables (fase 11). */
+    val mejora get() = gestor.catalogo.mejora
 
     init { gestor.refrescar() }
 
@@ -183,6 +185,26 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                     }
                     TextButton(onClick = { borrarVoz = v }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.borrar)) }
                 }
+            }
+        }
+        if (!soloHablantes && vm.mejora.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.modelos_mejora_titulo),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.modelos_mejora_desc),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            items(vm.mejora, key = { "mejora_${it.id}" }) { m ->
+                TarjetaModelo(
+                    m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
+                    alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m }, alPredeterminado = {},
+                )
             }
         }
         if (!soloHablantes) ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }

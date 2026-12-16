@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -122,7 +123,26 @@ fun tiempoMilis(ms: Long): String {
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d,%03d", h, m, seg, v % 1000) else String.format(Locale.ROOT, "%d:%02d,%03d", m, seg, v % 1000)
 }
 
-private enum class Objetivo { CABEZAL, TIRADOR_INICIO, TIRADOR_FIN, INTERIOR, VACIO }
+/**
+ * Lee un tiempo escrito a mano: «1:05,3», «0:14,345», «1:02:03», «75,5» o «75.5» (segundos). Null si no se entiende.
+ */
+fun leerTiempo(texto: String): Long? {
+    val t = texto.trim().replace('.', ',')
+    if (t.isEmpty()) return null
+    val partes = t.split(':')
+    if (partes.size > 3 || partes.any { it.isEmpty() }) return null
+    val ultima = partes.last().split(',')
+    if (ultima.size > 2) return null
+    val seg = ultima[0].toLongOrNull() ?: return null
+    val frac = ultima.getOrNull(1)?.let { f -> if (f.isEmpty() || f.length > 3 || f.any { !it.isDigit() }) return null else f.padEnd(3, '0').toLong() } ?: 0L
+    var total = 0L
+    for (p in partes.dropLast(1)) total = total * 60 + (p.toLongOrNull()?.takeIf { it >= 0 } ?: return null)
+    if (partes.size > 1 && seg >= 60) return null
+    if (seg < 0) return null
+    return (total * 60 + seg) * 1000 + frac
+}
+
+private enum class Objetivo { VENTANA, CABEZAL, TIRADOR_INICIO, TIRADOR_FIN, INTERIOR, VACIO }
 
 /** Color del cabezal: rojo fijo (nunca el dinámico) para que se reconozca siempre (docs/03_DISENO_UI.md). */
 @Composable
@@ -139,7 +159,8 @@ private fun colorCabezal(): Color =
 fun EditorOnda(
     onda: Onda?,
     duracionMs: Long,
-    cabezalMs: Long,
+    /** Se lee solo donde hace falta (capa del cabezal), para no recomponer la pantalla a cada posición. */
+    cabezalMs: () -> Long,
     reproduciendo: Boolean,
     velocidad: Float,
     seleccion: Pair<Long, Long>?,
@@ -153,6 +174,9 @@ fun EditorOnda(
     modifier: Modifier = Modifier,
     /** Tramo resaltado (operación tocada en el registro, fase 11). */
     resaltado: Pair<Long, Long>? = null,
+    /** Ventana de pre-escucha (recuadro que se arrastra por su franja superior). */
+    ventana: Pair<Long, Long>? = null,
+    alMoverVentana: ((inicioMs: Long, terminado: Boolean) -> Unit)? = null,
 ) {
     LaunchedEffect(duracionMs) { vista.ajustarDuracion(duracionMs) }
     val haptica = LocalHapticFeedback.current
@@ -165,29 +189,42 @@ fun EditorOnda(
 
     // Cabezal visible a 60 fps: el reproductor da la posición cada pocos ms y aquí se extrapola mientras suena.
     var arrastreCabezal by remember { mutableStateOf<Long?>(null) }
-    var cabezalVisible by remember { mutableLongStateOf(cabezalMs) }
-    LaunchedEffect(cabezalMs, reproduciendo, velocidad) {
-        val base = cabezalMs
-        if (!reproduciendo) { cabezalVisible = base; return@LaunchedEffect }
-        val t0 = withFrameNanos { it }
+    val fuenteCabezal by rememberUpdatedState(cabezalMs)
+    val cabezalVisible = remember { mutableLongStateOf(cabezalMs()) }
+    // Posición que se anuncia a TalkBack: solo cambia en pausa (mientras suena no se anuncia cada fotograma).
+    var cabezalAnuncio by remember { mutableLongStateOf(cabezalMs()) }
+    LaunchedEffect(reproduciendo, velocidad, duracionMs) {
+        if (!reproduciendo) {
+            snapshotFlow { fuenteCabezal() }.collect { cabezalVisible.longValue = it; cabezalAnuncio = it }
+            return@LaunchedEffect
+        }
+        var base = fuenteCabezal()
+        var t0 = withFrameNanos { it }
         while (true) {
             withFrameNanos { ahora ->
-                cabezalVisible = (base + (ahora - t0) / 1_000_000.0 * velocidad).toLong().coerceAtMost(duracionMs)
+                val b = fuenteCabezal()
+                if (b != base) { base = b; t0 = ahora }
+                cabezalVisible.longValue = (base + (ahora - t0) / 1_000_000.0 * velocidad).toLong().coerceAtMost(duracionMs)
             }
         }
     }
-    val cabezal = arrastreCabezal ?: cabezalVisible
+    fun cabezalAhora(): Long = arrastreCabezal ?: cabezalVisible.longValue
     // Con zoom, la vista sigue al cabezal mientras suena (salvo mientras se toca la onda).
-    LaunchedEffect(cabezal, reproduciendo) {
-        if (reproduciendo && vista.conZoom && !vista.tocando && arrastreCabezal == null) {
-            if (cabezal < vista.inicioMs || cabezal > vista.inicioMs + vista.anchoMs * 0.9) vista.inicioMs = cabezal - vista.anchoMs * 0.1
-            vista.desplazar(0.0)
+    LaunchedEffect(reproduciendo) {
+        if (!reproduciendo) return@LaunchedEffect
+        snapshotFlow { cabezalAhora() }.collect { cabezal ->
+            if (vista.conZoom && !vista.tocando && arrastreCabezal == null) {
+                if (cabezal < vista.inicioMs || cabezal > vista.inicioMs + vista.anchoMs * 0.9) vista.inicioMs = cabezal - vista.anchoMs * 0.1
+                vista.desplazar(0.0)
+            }
         }
     }
+    val cabezal = cabezalAnuncio
+    val ventanaActual by rememberUpdatedState(ventana)
+    val alMoverVentanaActual by rememberUpdatedState(alMoverVentana)
 
     var lupa by remember { mutableStateOf<Pair<Float, Long>?>(null) }  // x del dedo y tiempo
     val seleccionActual by rememberUpdatedState(seleccion)
-    val cabezalActual by rememberUpdatedState(cabezal)
     val ondaActual by rememberUpdatedState(onda)
     val imanActivo by rememberUpdatedState(iman)
     var ultimoToque by remember { mutableLongStateOf(0L) }
@@ -246,12 +283,15 @@ fun EditorOnda(
                         val x0 = abajo.position.x
                         val sel = seleccionActual
                         val enZonaTiradores = abajo.position.y > size.height - 40.dp.toPx()
+                        val ven = ventanaActual
                         val objetivo = when {
+                            ven != null && alMoverVentanaActual != null && abajo.position.y < 16.dp.toPx() + 28.dp.toPx() &&
+                                x0 >= tiempoAX(ven.first.toDouble()) - 12.dp.toPx() && x0 <= tiempoAX(ven.second.toDouble()) + 12.dp.toPx() -> Objetivo.VENTANA
                             sel != null && abs(x0 - tiempoAX(sel.first.toDouble())) <= zonaTirador &&
-                                (enZonaTiradores || abs(x0 - tiempoAX(cabezalActual.toDouble())) > zonaCabezal) -> Objetivo.TIRADOR_INICIO
+                                (enZonaTiradores || abs(x0 - tiempoAX(cabezalAhora().toDouble())) > zonaCabezal) -> Objetivo.TIRADOR_INICIO
                             sel != null && abs(x0 - tiempoAX(sel.second.toDouble())) <= zonaTirador &&
-                                (enZonaTiradores || abs(x0 - tiempoAX(cabezalActual.toDouble())) > zonaCabezal) -> Objetivo.TIRADOR_FIN
-                            abs(x0 - tiempoAX(cabezalActual.toDouble())) <= zonaCabezal -> Objetivo.CABEZAL
+                                (enZonaTiradores || abs(x0 - tiempoAX(cabezalAhora().toDouble())) > zonaCabezal) -> Objetivo.TIRADOR_FIN
+                            abs(x0 - tiempoAX(cabezalAhora().toDouble())) <= zonaCabezal -> Objetivo.CABEZAL
                             sel != null && xATiempo(x0) in sel.first.toDouble()..sel.second.toDouble() -> Objetivo.INTERIOR
                             else -> Objetivo.VACIO
                         }
@@ -331,6 +371,12 @@ fun EditorOnda(
                                             val otro = if (objetivo == Objetivo.TIRADOR_INICIO) s.second else s.first
                                             alCambiarSeleccion(min(otro, p), max(otro, p), terminado)
                                         }
+                                        objetivo == Objetivo.VENTANA -> {
+                                            val v = ventanaActual!!
+                                            val largo = v.second - v.first
+                                            val d = ((x - x0) * msPorPx()).roundToLong()
+                                            alMoverVentanaActual?.invoke((v.first + d).coerceIn(0, (duracionMs - largo).coerceAtLeast(0)), terminado)
+                                        }
                                         objetivo == Objetivo.INTERIOR -> {
                                             val s = selIni!!
                                             val largo = s.second - s.first
@@ -365,6 +411,13 @@ fun EditorOnda(
                     drawRect(esquema.tertiary.copy(alpha = 0.18f), Offset(xa, arriba), Size(xb - xa, zonaOnda.height))
                 }
                 onda?.let { dibujarOnda(it, vista.inicioMs, vista.anchoMs, Offset(0f, arriba), zonaOnda, colorOnda) }
+                ventana?.let { (a, b) ->
+                    val xa = ((a - vista.inicioMs) / vista.anchoMs * size.width).toFloat()
+                    val xb = ((b - vista.inicioMs) / vista.anchoMs * size.width).toFloat()
+                    drawRect(esquema.tertiary, Offset(xa, arriba), Size(xb - xa, zonaOnda.height), style = Stroke(2.dp.toPx()))
+                    // Franja superior para arrastrar el recuadro.
+                    drawRect(esquema.tertiary.copy(alpha = 0.55f), Offset(xa, arriba), Size(xb - xa, 20.dp.toPx()))
+                }
                 seleccion?.let { (a, b) ->
                     val xa = ((a - vista.inicioMs) / vista.anchoMs * size.width).toFloat()
                     val xb = ((b - vista.inicioMs) / vista.anchoMs * size.width).toFloat()
@@ -381,6 +434,7 @@ fun EditorOnda(
             // Capa del cabezal (60 fps) y de la lupa.
             Canvas(Modifier.fillMaxWidth().height(altura)) {
                 val regla = 16.dp.toPx()
+                val cabezal = cabezalAhora()
                 val x = ((cabezal - vista.inicioMs) / vista.anchoMs * size.width).toFloat()
                 if (x in -2f..size.width + 2f) {
                     drawLine(rojo, Offset(x, regla - 4.dp.toPx()), Offset(x, size.height - 12.dp.toPx()), 2.5.dp.toPx())

@@ -44,4 +44,5 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
         ambito.launch { repositorio.cambiarNube(cambio) }
     }
     fun cambiarSimulacion(activa: Boolean, uri: String?) { ambito.launch { repositorio.cambiarSimulacion(activa, uri) } }
+    fun cambiarAislarVoz(activa: Boolean) { ambito.launch { repositorio.cambiarAislarVoz(activa) } }
 }

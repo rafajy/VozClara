@@ -34,6 +34,8 @@ data class Ajustes(
     /** Laboratorio (solo depuración): «Simular grabación desde archivo». */
     val simulacionActiva: Boolean = false,
     val simulacionUri: String? = null,
+    /** Laboratorio: «Aislar voz» experimental en Tratar (no hay modelo de separación voz/fondo; fase 11). */
+    val labAislarVoz: Boolean = false,
     /** Días que se conservan los audios en la papelera antes de borrarse solos. */
     val diasPapelera: Int = DIAS_PAPELERA_DEFECTO,
     /** Orden de la lista de Gestión (nombre de `gestion.Orden`). */
@@ -62,6 +64,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val AUDIO_ACTIVO = longPreferencesKey("audio_activo")
         val SIMULACION = booleanPreferencesKey("lab_simulacion")
         val SIMULACION_URI = stringPreferencesKey("lab_simulacion_uri")
+        val AISLAR_VOZ = booleanPreferencesKey("lab_aislar_voz")
         val DIAS_PAPELERA = androidx.datastore.preferences.core.intPreferencesKey("dias_papelera")
         val ORDEN_GESTION = stringPreferencesKey("orden_gestion")
         val TRANSCRIPCION = stringPreferencesKey("transcripcion")
@@ -83,6 +86,8 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         if (uri == null) it.remove(Claves.SIMULACION_URI) else it[Claves.SIMULACION_URI] = uri
     }
 
+    suspend fun cambiarAislarVoz(activa: Boolean) = almacen.edit { it[Claves.AISLAR_VOZ] = activa }
+
     suspend fun cambiarDiasPapelera(dias: Int) = almacen.edit { it[Claves.DIAS_PAPELERA] = dias }
     suspend fun cambiarOrdenGestion(orden: String) = almacen.edit { it[Claves.ORDEN_GESTION] = orden }
     suspend fun cambiarTranscripcion(cambio: (AjustesTranscripcion) -> AjustesTranscripcion) = almacen.edit {
@@ -103,6 +108,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             audioActivoId = p[Claves.AUDIO_ACTIVO],
             simulacionActiva = p[Claves.SIMULACION] ?: false,
             simulacionUri = p[Claves.SIMULACION_URI],
+            labAislarVoz = p[Claves.AISLAR_VOZ] ?: false,
             diasPapelera = p[Claves.DIAS_PAPELERA]?.takeIf { it > 0 } ?: Ajustes.DIAS_PAPELERA_DEFECTO,
             ordenGestion = p[Claves.ORDEN_GESTION].orEmpty(),
             transcripcion = leerTranscripcion(p[Claves.TRANSCRIPCION]),

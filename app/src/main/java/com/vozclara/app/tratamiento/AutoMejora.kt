@@ -35,7 +35,7 @@ data class OperacionPropuesta(val herramienta: Herramienta, val valores: FloatAr
 
 /**
  * «Mejorar automáticamente» (modo Simple): elige la cadena según el análisis. El orden importa: primero se reparan
- * zumbidos, saturación y clics; después se quita el ruido, se realza la voz y al final se iguala el volumen.
+ * zumbidos, saturación y clics; después se quita el ruido (IA), se realza la voz y al final se iguala el volumen.
  */
 object AutoMejora {
     fun cadena(a: AnalisisAudio): List<OperacionPropuesta> = buildList {
@@ -47,12 +47,13 @@ object AutoMejora {
         if (a.haySaturacion) add(OperacionPropuesta(Herramienta.PICOS, Herramienta.PICOS.niveles[1].valores.copyOf()))
         if (a.hayClics) add(OperacionPropuesta(Herramienta.CLICS, Herramienta.CLICS.niveles[1].valores.copyOf()))
         if (a.hayRuido) {
+            // Fase 11: el ruido se quita con la mejora de voz por IA (el mejor modelo que haya en el móvil).
             val nivel = when {
                 a.snrDb < 12f -> 2
                 a.snrDb < 22f -> 1
                 else -> 0
             }
-            add(OperacionPropuesta(Herramienta.RUIDO, Herramienta.RUIDO.niveles[nivel].valores.copyOf()))
+            add(OperacionPropuesta(Herramienta.VOZ_IA, Herramienta.VOZ_IA.niveles[nivel].valores.copyOf()))
         }
         add(OperacionPropuesta(Herramienta.REALCE, Herramienta.REALCE.niveles[0].valores.copyOf()))
         add(OperacionPropuesta(Herramienta.NORMALIZAR, Herramienta.NORMALIZAR.niveles[0].valores.copyOf()))

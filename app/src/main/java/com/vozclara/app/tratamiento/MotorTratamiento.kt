@@ -10,6 +10,13 @@ import com.vozclara.app.motores.audio.DecodificadorAudio
 import com.vozclara.app.motores.audio.EscritorWav
 import com.vozclara.app.motores.audio.FuenteMedia
 import com.vozclara.app.motores.audio.GeneradorOnda
+import com.vozclara.app.motores.mejora.ModeloMejora
+import com.vozclara.app.motores.mejora.MotorMejoraVoz
+import java.io.RandomAccessFile
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 import com.vozclara.nativo.Dsp
 import com.vozclara.nativo.OyenteDsp
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,8 +57,9 @@ class MotorTratamiento @Inject constructor(
     private val archivos: ArchivosAudio,
     private val dao: TratamientoDao,
     private val control: ControlReproductor,
+    private val mejora: MotorMejoraVoz,
 ) {
-    private val cache: File get() = File(contexto.cacheDir, "tratamiento").apply { mkdirs() }
+    val cache: File get() = File(contexto.cacheDir, "tratamiento").apply { mkdirs() }
 
     fun archivoVersion(v: VersionTratada): File = archivos.absoluta(v.ruta)
     fun ondaVersion(audioId: Long, firma: String): File = File(archivos.carpeta(audioId), "onda_$firma.bin")
@@ -86,13 +94,12 @@ class MotorTratamiento @Inject constructor(
                 val quitados = mutableListOf<LongArray>()
                 for (paso in h.pasos(Herramienta.completar(h, valores(op)))) {
                     val base = hecho
-                    val r = Dsp.aplicar(
-                        pcm.archivo.path, otro.path, pcm.frecuencia, pcm.canales, paso.tipo, paso.parametros,
+                    val r = aplicarPaso(
+                        pcm, otro, paso,
                         op.tramoInicioMs?.let { it * pcm.frecuencia / 1000 } ?: -1L,
                         op.tramoFinMs?.let { it * pcm.frecuencia / 1000 } ?: -1L,
-                        (op.fundidoMs.coerceIn(0, 1000) * pcm.frecuencia / 1000),
-                        OyenteDsp { f -> progreso((base + f) / pesoTotal, i); !cancelado() },
-                    )
+                        (op.fundidoMs.coerceIn(0, 1000).toLong() * pcm.frecuencia / 1000),
+                    ) { f -> progreso((base + f) / pesoTotal, i); !cancelado() }
                     when {
                         r[0] == Dsp.CANCELADO -> throw CancellationException()
                         r[0] < 0 -> throw ErrorTratamiento("DSP ${paso.tipo}: ${r[0]}")
@@ -124,6 +131,116 @@ class MotorTratamiento @Inject constructor(
         } finally {
             trabajo.deleteRecursively()
         }
+    }
+
+    /**
+     * Aplica un paso de [pcm] a [destino] sobre el tramo [inicio, fin) en muestras (inicio < 0 = todo). Devuelve lo mismo
+     * que [Dsp.aplicar]. La mejora por IA ([TipoDsp.IA]) se hace aquí con sherpa-onnx; el resto, en C++.
+     */
+    fun aplicarPaso(pcm: PcmCrudo, destino: File, paso: PasoDsp, inicio: Long, fin: Long, fundido: Long, oyente: OyenteDsp): LongArray {
+        if (paso.tipo != TipoDsp.IA) {
+            return Dsp.aplicar(pcm.archivo.path, destino.path, pcm.frecuencia, pcm.canales, paso.tipo, paso.parametros, inicio, fin, fundido.toInt(), oyente)
+        }
+        return try {
+            if (aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente)) longArrayOf(Dsp.OK)
+            else longArrayOf(Dsp.CANCELADO)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("VozClaraTratar", "Mejora por IA: ${e.javaClass.simpleName}")
+            longArrayOf(-10L)
+        }
+    }
+
+    /**
+     * Mejora de voz por IA por trozos de 10 s con 1 s de contexto a cada lado y fundido de 0,25 s entre trozos (memoria
+     * constante en audios largos; el fundido evita chasquidos en las uniones). Mezcla [v][1] del resultado con el original y
+     * lo une al tramo con la misma curva de igual ganancia que el DSP en C++. Fuera del tramo (más 1 s) copia tal cual.
+     */
+    private fun aplicarIa(pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp): Boolean {
+        val fs = pcm.frecuencia; val ch = pcm.canales; val total = pcm.muestras
+        val a = ini?.coerceIn(0, total) ?: 0L
+        val b = fin?.coerceIn(a, total) ?: total
+        val ra = if (ini == null) 0L else (a - fs).coerceAtLeast(0)
+        val rb = if (fin == null) total else (b + fs).coerceAtMost(total)
+        val mezcla = v.getOrElse(1) { 1f }.coerceIn(0f, 1f)
+        val nucleo = fs * 10L; val contexto = fs.toLong(); val cf = fs / 4
+        val f = if (ini == null) 0L else fundido.coerceAtMost((b - a) / 2)
+        mejora.cargar(ModeloMejora.de(v.getOrElse(0) { 0f }), v.getOrElse(2) { 0f }).use { red ->
+            RandomAccessFile(pcm.archivo, "r").use { raf ->
+                BufferedOutputStream(FileOutputStream(salida), 1 shl 17).use { out ->
+                    copiarTramas(raf, out, 0, ra, ch)
+                    var cola: Array<FloatArray>? = null
+                    var s = ra
+                    while (s < rb) {
+                        val e = min(s + nucleo, rb)
+                        val ca = max(0L, s - contexto); val cb = min(total, e + contexto)
+                        val x = leerTramas(raf, ca, cb, ch)
+                        val n = (cb - ca).toInt()
+                        val proc = Array(ch) { c -> red.procesar(FloatArray(n) { i -> x[i * ch + c] }, fs) }
+                        val m = (e - s).toInt()
+                        val buf = FloatArray(m * ch)
+                        for (i in 0 until m) {
+                            val t = s + i; val k = (t - ca).toInt()
+                            val w = if (ini == null) 1f else pesoTramo(t, a, b, f)
+                            for (c in 0 until ch) {
+                                var y = proc[c][k]
+                                val anterior = cola
+                                if (anterior != null && i < cf) { val u = (i + 0.5f) / cf; y = anterior[c][i] * (1 - u) + y * u }
+                                val orig = x[k * ch + c]
+                                val tratado = orig + (y - orig) * mezcla
+                                buf[i * ch + c] = orig + (tratado - orig) * w
+                            }
+                        }
+                        escribirFloats(out, buf)
+                        cola = if (e < rb) Array(ch) { c -> FloatArray(cf) { j -> proc[c].getOrElse((e + j - ca).toInt()) { 0f } } } else null
+                        s = e
+                        if (!oyente.progreso(((s - ra).toFloat() / (rb - ra).coerceAtLeast(1)).coerceIn(0f, 1f))) return false
+                    }
+                    copiarTramas(raf, out, rb, total, ch)
+                }
+            }
+        }
+        return true
+    }
+
+    /** Peso del tratado en [t]: 0 fuera de [a, b), rampa seno² de [f] muestras en cada borde (como tramos.cpp). */
+    private fun pesoTramo(t: Long, a: Long, b: Long, f: Long): Float {
+        if (t < a || t >= b) return 0f
+        if (f <= 0) return 1f
+        var u = 1.0
+        if (t < a + f) u = (t - a + 0.5) / f
+        if (t >= b - f) u = min(u, (b - t - 0.5) / f)
+        val x = sin(u.coerceIn(0.0, 1.0) * PI / 2)
+        return (x * x).toFloat()
+    }
+
+    private fun leerTramas(raf: RandomAccessFile, desde: Long, hasta: Long, ch: Int): FloatArray {
+        val n = ((hasta - desde) * ch).toInt()
+        val bytes = ByteArray(n * 4)
+        raf.seek(desde * ch * 4)
+        raf.readFully(bytes)
+        val r = FloatArray(n)
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(r)
+        return r
+    }
+
+    private fun copiarTramas(raf: RandomAccessFile, out: java.io.OutputStream, desde: Long, hasta: Long, ch: Int) {
+        if (hasta <= desde) return
+        raf.seek(desde * ch * 4)
+        var quedan = (hasta - desde) * ch * 4
+        val buf = ByteArray(1 shl 16)
+        while (quedan > 0) {
+            val r = raf.read(buf, 0, min(buf.size.toLong(), quedan).toInt())
+            if (r <= 0) break
+            out.write(buf, 0, r); quedan -= r
+        }
+    }
+
+    private fun escribirFloats(out: java.io.OutputStream, v: FloatArray) {
+        val bb = ByteBuffer.allocate(v.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        bb.asFloatBuffer().put(v)
+        out.write(bb.array())
     }
 
     /** Analiza el ámbito [desdeMs, hastaMs) del original o de la versión tratada. */
@@ -161,7 +278,7 @@ class MotorTratamiento @Inject constructor(
     }
 
     /** Decodifica [origen] (o solo [desdeMs, hastaMs)) a .f32 con su frecuencia y canales. */
-    private fun decodificar(origen: File, destino: File, desdeMs: Long?, hastaMs: Long?, progreso: (Float) -> Unit, cancelado: () -> Boolean): PcmCrudo {
+    fun decodificar(origen: File, destino: File, desdeMs: Long?, hastaMs: Long?, progreso: (Float) -> Unit, cancelado: () -> Boolean): PcmCrudo {
         val pistas = DecodificadorAudio.abrir(contexto, FuenteMedia.Archivo(origen))
         val durUs = pistas.duracionUs ?: 0L
         var fr = 0; var ch = 0

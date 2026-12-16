@@ -56,6 +56,7 @@ class AjustesViewModel @Inject constructor(
     fun cambiarColorDinamico(a: Boolean) = global.cambiarColorDinamico(a)
     fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
     fun cambiarSimulacion(activa: Boolean, uri: String?) = global.cambiarSimulacion(activa, uri)
+    fun cambiarAislarVoz(activa: Boolean) = global.cambiarAislarVoz(activa)
 
     /** Laboratorio: audios de prueba con estados simulados para los filtros de Gestión. */
     fun crearDatosPrueba(alTerminar: (Boolean) -> Unit) {
@@ -126,7 +127,7 @@ fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltV
         }
         SeccionAjustes.MODELOS_VOZ -> SeccionModelosVoz()
         SeccionAjustes.MODELOS_HABLANTES -> SeccionModelosVoz(soloHablantes = true)
-        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados)
+        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarAislarVoz, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados)
         else -> EstadoVacio(
             icono = seccion.icono,
             titulo = stringResource(seccion.titulo),

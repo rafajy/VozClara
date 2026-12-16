@@ -28,6 +28,8 @@ data class Catalogo(
     val version: Int, val verificado: String = "", val whisper: List<ModeloWhisper>,
     /** Huellas de voz (embeddings) para reconocer hablantes (fase 08). Mismo formato; `calidad` no se usa. */
     val hablantes: List<ModeloWhisper> = emptyList(),
+    /** Mejora de voz por IA descargable (DPDFNet, fase 11). GTCRN va incluido en la app (assets/modelos). */
+    val mejora: List<ModeloWhisper> = emptyList(),
 )
 
 /** Lee `assets/catalogo_modelos.json` (URL, tamaño y SHA-256 verificados de cada modelo). */

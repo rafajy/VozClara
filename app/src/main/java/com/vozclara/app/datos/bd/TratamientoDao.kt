@@ -27,6 +27,30 @@ interface TratamientoDao {
     @Update
     suspend fun actualizar(op: OperacionTratamiento)
 
+    @Update
+    suspend fun actualizar(ops: List<OperacionTratamiento>)
+
+    @Query("SELECT * FROM operacion_tratamiento WHERE audioId = :audioId ORDER BY orden")
+    suspend fun todas(audioId: Long): List<OperacionTratamiento>
+
+    /** Quita [ids] y reubica los tramos de las posteriores (deshacer individual o en grupo, fase 11). */
+    @Transaction
+    suspend fun quitarReubicando(audioId: Long, ids: Set<Long>, reubicar: (List<OperacionTratamiento>, Set<Long>) -> List<OperacionTratamiento>) {
+        val ops = todas(audioId)
+        actualizar(reubicar(ops, ids))
+        borrar(ids.toList())
+    }
+
+    /** Activa o desactiva [id] y reubica los tramos de las posteriores. */
+    @Transaction
+    suspend fun alternarReubicando(audioId: Long, id: Long, activar: Boolean, reubicar: (List<OperacionTratamiento>, OperacionTratamiento, Boolean) -> List<OperacionTratamiento>) {
+        val ops = todas(audioId)
+        val op = ops.firstOrNull { it.id == id } ?: return
+        if (op.activa == activar) return
+        actualizar(reubicar(ops, op, activar))
+        actualizar(op.copy(activa = activar))
+    }
+
     @Query("UPDATE operacion_tratamiento SET quitadosJson = :json WHERE id = :id")
     suspend fun guardarQuitados(id: Long, json: String)
 
