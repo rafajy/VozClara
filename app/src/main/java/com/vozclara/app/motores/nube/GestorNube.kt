@@ -25,7 +25,7 @@ class GestorNube @Inject constructor(
     }
 
     /** Proveedores con credenciales completas, según los nombres guardados en el almacén. */
-    fun configurados(guardadas: Set<String>): Set<String> = catalogo.transcripcion.filter { p ->
+    fun configurados(guardadas: Set<String>): Set<String> = catalogo.todos.filter { p ->
         p.id in guardadas && (!p.necesitaCuenta || AlmacenClaves.nombreCuenta(p.id) in guardadas)
     }.map { it.id }.toSet()
 

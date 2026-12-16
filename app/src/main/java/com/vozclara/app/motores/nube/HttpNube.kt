@@ -66,6 +66,9 @@ object HttpNube {
 
     val JSON: MediaType = "application/json; charset=utf-8".toMediaType()
 
+    /** Versión de la API de Claude (docs: API versions, 2026-10-21; ya no admite `temperature`). */
+    const val VERSION_ANTHROPIC = "2026-10-21"
+
     fun mime(formato: String): MediaType = (if (formato == "wav") "audio/wav" else "audio/flac").toMediaType()
 
     /** Añade la cabecera de autenticación propia de cada API. */
@@ -75,6 +78,7 @@ object HttpNube {
         "deepgram" -> b.header("Authorization", "Token ${c.clave}")
         "assemblyai" -> b.header("Authorization", c.clave)
         "gladia" -> b.header("x-gladia-key", c.clave)
+        "anthropic" -> b.header("Authorization", "Bearer ${c.clave}").header("anthropic-version", VERSION_ANTHROPIC)
         else -> b.header("Authorization", "Bearer ${c.clave}")
     }
 

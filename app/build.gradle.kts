@@ -98,6 +98,7 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.okhttp)
+    implementation(libs.litertlm.android)
     // sherpa-onnx (VAD; hablantes y mejora de voz en fases 08 y 11). AAR de GitHub releases: scripts/descargar_sherpa.sh.
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 

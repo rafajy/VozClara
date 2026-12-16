@@ -92,7 +92,7 @@ interface GestionDao {
             "AND t.activa = 1 AND t.tipo = 'COMPLETA')) AS transcrito, " +
             "(COALESCE(e.conHablantes, 0) OR EXISTS (SELECT 1 FROM transcripcion t WHERE t.audioId = a.id " +
             "AND t.activa = 1 AND t.conHablantes = 1)) AS conHablantes, " +
-            "COALESCE(e.resumido, 0) AS resumido " +
+            "(COALESCE(e.resumido, 0) OR EXISTS (SELECT 1 FROM resumen r WHERE r.audioId = a.id AND r.estado = 'HECHO')) AS resumido " +
             "FROM audio a LEFT JOIN estado_simulado e ON e.audioId = a.id"
     }
 }

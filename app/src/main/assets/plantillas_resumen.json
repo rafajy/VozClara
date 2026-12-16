@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "sistema": "Eres un asistente que resume transcripciones de audio en español. Sé fiel al contenido: no inventes datos. Si algo no está claro en la transcripción, dilo. Devuelve Markdown limpio.",
+  "plantillas": [
+    {
+      "id": "auto",
+      "contexto": "Deduce por el contenido qué tipo de grabación es (reunión, clase, entrevista, llamada, charla, nota personal o lluvia de ideas) y adapta el resumen a ese tipo."
+    },
+    {
+      "id": "reunion",
+      "contexto": "Es una reunión de trabajo. Interesan los temas tratados, los acuerdos, las tareas con su responsable y los próximos pasos."
+    },
+    {
+      "id": "clase",
+      "contexto": "Es una clase o conferencia. Interesan los conceptos explicados, los ejemplos y lo que conviene repasar."
+    },
+    {
+      "id": "entrevista",
+      "contexto": "Es una entrevista. Interesan las preguntas planteadas y lo que respondió la persona entrevistada."
+    },
+    {
+      "id": "llamada",
+      "contexto": "Es una llamada comercial. Interesan las necesidades del cliente, las objeciones, los precios o condiciones mencionados y los compromisos."
+    },
+    {
+      "id": "podcast",
+      "contexto": "Es un pódcast o una charla. Interesan los temas, las opiniones de cada participante y las ideas más destacadas."
+    },
+    {
+      "id": "nota",
+      "contexto": "Es una nota de voz personal. Interesan las ideas, recordatorios y tareas que menciona quien habla."
+    },
+    {
+      "id": "ideas",
+      "contexto": "Es una lluvia de ideas. Interesan todas las ideas propuestas, agrupadas, y las que se eligieron o descartaron."
+    }
+  ],
+  "tipos": {
+    "PARRAFO": "Escribe el resumen en prosa continua, en uno o varios párrafos, sin viñetas.",
+    "ESQUEMA": "Escribe un esquema con viñetas jerárquicas (temas y subtemas).",
+    "IDEAS": "Usa dos secciones: «## Ideas principales» (viñetas) y «## Conclusiones» (viñetas).",
+    "ACADEMICO": "Usa las secciones «## Introducción», «## Desarrollo», «## Conclusiones» y «## Conceptos clave».",
+    "ACTA": "Escribe un acta con las secciones «## Fecha y asistentes» (los hablantes), «## Orden del día», «## Acuerdos», «## Tareas» (responsable y plazo si se dicen) y «## Próximos pasos».",
+    "ENTREVISTA": "Escribe pares de pregunta y respuesta resumidos: «**P:** …» seguido de «**R:** …».",
+    "CRONOLOGICO": "Escribe una lista en orden cronológico; cada elemento empieza por la marca de tiempo [mm:ss] de la transcripción.",
+    "EJECUTIVO": "Empieza con «**En resumen:**» y un TL;DR de 2 líneas; después las secciones «## Puntos clave», «## Riesgos» y «## Decisiones necesarias».",
+    "TEMATICO": "Organiza el resumen en secciones «## » por tema, con lo que se dijo de cada uno."
+  },
+  "elementos": {
+    "TAREAS": "Añade una sección «## Tareas y responsables» (quién hace qué y para cuándo, si se dice).",
+    "DECISIONES": "Añade una sección «## Decisiones» con lo que se decidió.",
+    "PREGUNTAS": "Añade una sección «## Preguntas abiertas» con lo que quedó sin resolver.",
+    "CITAS": "Añade una sección «## Citas» con 2 o 3 frases textuales importantes entre comillas y quién las dijo.",
+    "PUNTOS_CLAVE": "Añade una sección «## Puntos clave» con viñetas que empiecen por la marca de tiempo [mm:ss] del momento de la transcripción en que se dice.",
+    "PALABRAS_CLAVE": "Termina con una línea «**Palabras clave:**» y 5 a 8 términos separados por comas."
+  },
+  "parcial": "Esta es la parte {PARTE} de {TOTAL} de una transcripción larga. Resume solo esta parte con detalle (unas {PALABRAS} palabras), en viñetas, conservando las marcas de tiempo [mm:ss], los nombres, las cifras, los acuerdos, las tareas y las preguntas. No añadas introducción ni conclusión.",
+  "final": "A continuación no está la transcripción completa, sino resúmenes parciales y consecutivos de ella (con sus marcas de tiempo). Escribe el resumen final de toda la grabación a partir de ellos.",
+  "marcas": "Cuando te refieras a un momento concreto usa su marca de tiempo tal como aparece en la transcripción, entre corchetes: [mm:ss] o [h:mm:ss]."
+}

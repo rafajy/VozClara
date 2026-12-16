@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verificado": "2026-12-15",
+  "verificado": "2026-12-16",
   "_nota": "Endpoints, IDs de modelo y límites comprobados en la documentación oficial el 2026-12-15 (ver docs/DECISIONES.md). Los modelos se pueden cambiar en Ajustes › Modelos de voz (Avanzado). coste_hora es aproximado y solo sirve para estimar el saldo de los de crédito.",
   "transcripcion": [
     {
@@ -263,5 +263,137 @@
       "limites": {}
     }
   ],
-  "_notaVivo": "Streaming (transcripción en vivo) verificado el 2026-12-15 en la documentación oficial de cada proveedor: vivoUrl es el WebSocket (Gladia: el POST que devuelve la URL del WebSocket) y vivoModelos los modelos de tiempo real (el primero es el predeterminado)."
+  "_notaVivo": "Streaming (transcripción en vivo) verificado el 2026-12-15 en la documentación oficial de cada proveedor: vivoUrl es el WebSocket (Gladia: el POST que devuelve la URL del WebSocket) y vivoModelos los modelos de tiempo real (el primero es el predeterminado).",
+  "_notaResumen": "Resumen y chat (fase 12), verificado el 2026-12-16 en la documentación oficial: Groq (models, rate-limits), Gemini (aistudio.google.com/docs/models), Mistral (models_overview), OpenRouter (/api/v1/models, modelos :free; límites 20/min y 50/día sin créditos), Cloudflare (endpoint compatible con OpenAI /ai/v1/chat/completions), Anthropic (models overview, API versions 2026-10-21) y OpenAI (developers.openai.com/api/docs/models, Responses API). maxTokensEntrada = tokens de transcripción por petición (más largo → resumen jerárquico).",
+  "resumen": [
+    {
+      "id": "gemini",
+      "nombre": "Google Gemini",
+      "tipo": "GRATIS",
+      "api": "gemini",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent",
+      "prueba": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+      "consola": "https://aistudio.google.com/apikey",
+      "docs": "https://aistudio.google.com/docs/models",
+      "modelos": [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
+      ],
+      "entrenaConDatos": true,
+      "limites": {},
+      "maxTokensEntrada": 800000
+    },
+    {
+      "id": "groq",
+      "nombre": "Groq",
+      "tipo": "GRATIS",
+      "api": "openai",
+      "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+      "prueba": "https://api.groq.com/openai/v1/models",
+      "consola": "https://console.groq.com/keys",
+      "docs": "https://console.groq.com/docs/models",
+      "modelos": [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b"
+      ],
+      "entrenaConDatos": false,
+      "limites": {
+        "peticionesMin": 10,
+        "peticionesDia": 100,
+        "tokensDia": 200000
+      },
+      "maxTokensEntrada": 5000
+    },
+    {
+      "id": "mistral",
+      "nombre": "Mistral",
+      "tipo": "GRATIS",
+      "api": "openai",
+      "endpoint": "https://api.mistral.ai/v1/chat/completions",
+      "prueba": "https://api.mistral.ai/v1/models",
+      "consola": "https://console.mistral.ai/api-keys",
+      "docs": "https://docs.mistral.ai/getting-started/models/models_overview/",
+      "modelos": [
+        "mistral-small-latest",
+        "mistral-medium-latest"
+      ],
+      "entrenaConDatos": true,
+      "limites": {},
+      "maxTokensEntrada": 120000
+    },
+    {
+      "id": "openrouter",
+      "nombre": "OpenRouter",
+      "tipo": "GRATIS",
+      "api": "openai",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "prueba": "https://openrouter.ai/api/v1/key",
+      "consola": "https://openrouter.ai/keys",
+      "docs": "https://openrouter.ai/docs/api-reference/limits",
+      "modelos": [
+        "google/gemma-4-31b-it:free",
+        "z-ai/glm-5.3:free",
+        "google/gemma-4-26b-a4b-it:free"
+      ],
+      "entrenaConDatos": true,
+      "limites": {
+        "peticionesMin": 20,
+        "peticionesDia": 50
+      },
+      "maxTokensEntrada": 100000
+    },
+    {
+      "id": "cloudflare",
+      "nombre": "Cloudflare Workers AI",
+      "tipo": "GRATIS",
+      "api": "openai",
+      "endpoint": "https://api.cloudflare.com/client/v4/accounts/{CUENTA}/ai/v1/chat/completions",
+      "prueba": "https://api.cloudflare.com/client/v4/accounts/{CUENTA}/ai/models/search?per_page=1",
+      "consola": "https://dash.cloudflare.com/profile/api-tokens",
+      "docs": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+      "modelos": [
+        "@cf/openai/gpt-oss-120b",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct"
+      ],
+      "entrenaConDatos": false,
+      "necesitaCuenta": true,
+      "limites": {},
+      "maxTokensEntrada": 60000
+    },
+    {
+      "id": "anthropic",
+      "nombre": "Anthropic (Claude)",
+      "tipo": "PAGO",
+      "api": "anthropic",
+      "endpoint": "https://api.anthropic.com/v1/messages",
+      "prueba": "https://api.anthropic.com/v1/models?limit=1",
+      "consola": "https://platform.claude.com/settings/keys",
+      "docs": "https://platform.claude.com/docs/en/models/overview",
+      "modelos": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ],
+      "entrenaConDatos": false,
+      "limites": {},
+      "maxTokensEntrada": 150000
+    },
+    {
+      "id": "openai",
+      "nombre": "OpenAI",
+      "tipo": "PAGO",
+      "api": "openai_responses",
+      "endpoint": "https://api.openai.com/v1/responses",
+      "prueba": "https://api.openai.com/v1/models",
+      "consola": "https://platform.openai.com/api-keys",
+      "docs": "https://developers.openai.com/api/docs/models",
+      "modelos": [
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6.2-sol"
+      ],
+      "entrenaConDatos": false,
+      "limites": {},
+      "maxTokensEntrada": 300000
+    }
+  ]
 }

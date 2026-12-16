@@ -48,6 +48,8 @@ import kotlinx.coroutines.launch
 class AjustesViewModel @Inject constructor(
     private val global: EstadoGlobal,
     private val audios: com.vozclara.app.datos.RepositorioAudios,
+    private val audioDao: com.vozclara.app.datos.bd.AudioDao,
+    private val medidor: com.vozclara.app.motores.asr.vivo.MedidorVivo,
 ) : ViewModel() {
     val ajustes = global.ajustes
     val versionNativo: String? = if (Nativo.disponible()) runCatching { Nativo.version() }.getOrNull() else null
@@ -63,6 +65,14 @@ class AjustesViewModel @Inject constructor(
         viewModelScope.launch { alTerminar(runCatching { audios.crearDatosPrueba() }.getOrDefault(false)) }
     }
     fun quitarSimulados() { viewModelScope.launch { audios.quitarEstadosSimulados() } }
+
+    /** Laboratorio: mide whisper aislado sobre el audio activo (null = sin audio activo o sin modelo). */
+    fun medirVivo(alTerminar: (String?) -> Unit) {
+        viewModelScope.launch {
+            val audio = global.ajustes.value?.audioActivoId?.let { audioDao.obtener(it) }
+            alTerminar(audio?.let { runCatching { medidor.medir(it) }.getOrElse { e -> e.toString() } })
+        }
+    }
 }
 
 @Composable
@@ -127,7 +137,8 @@ fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltV
         }
         SeccionAjustes.MODELOS_VOZ -> SeccionModelosVoz()
         SeccionAjustes.MODELOS_HABLANTES -> SeccionModelosVoz(soloHablantes = true)
-        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarAislarVoz, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados)
+        SeccionAjustes.MODELOS_RESUMEN -> SeccionModelosResumen()
+        SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarAislarVoz, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados, vm::medirVivo)
         else -> EstadoVacio(
             icono = seccion.icono,
             titulo = stringResource(seccion.titulo),

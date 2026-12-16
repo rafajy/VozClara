@@ -40,6 +40,9 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
     fun cambiarTranscripcion(cambio: (com.vozclara.app.motores.asr.AjustesTranscripcion) -> com.vozclara.app.motores.asr.AjustesTranscripcion) {
         ambito.launch { repositorio.cambiarTranscripcion(cambio) }
     }
+    fun cambiarResumen(cambio: (com.vozclara.app.resumen.AjustesResumen) -> com.vozclara.app.resumen.AjustesResumen) {
+        ambito.launch { repositorio.cambiarResumen(cambio) }
+    }
     fun cambiarNube(cambio: (com.vozclara.app.motores.nube.AjustesNube) -> com.vozclara.app.motores.nube.AjustesNube) {
         ambito.launch { repositorio.cambiarNube(cambio) }
     }

@@ -21,6 +21,8 @@ data class Limites(
     val moneda: String? = null,
     /** Coste aproximado por hora de audio (para estimar el saldo de los de crédito). */
     val costeHora: Double? = null,
+    /** Resumen y chat: tokens (entrada + salida) al día. */
+    val tokensDia: Long? = null,
 )
 
 @Serializable
@@ -52,11 +54,20 @@ data class Proveedor(
     /** flac o wav. */
     val formatoTrozo: String = "flac",
     val limites: Limites = Limites(),
+    /** Resumen y chat: tokens de entrada que caben en una petición (texto más largo → troceado jerárquico). */
+    val maxTokensEntrada: Int = 0,
 )
 
 @Serializable
-data class CatalogoNube(val version: Int, val verificado: String = "", val transcripcion: List<Proveedor>) {
-    fun proveedor(id: String): Proveedor? = transcripcion.firstOrNull { it.id == id }
+data class CatalogoNube(
+    val version: Int, val verificado: String = "", val transcripcion: List<Proveedor>,
+    /** Proveedores de resumen y chat (fase 12). Con el mismo id que uno de transcripción comparten la clave. */
+    val resumen: List<Proveedor> = emptyList(),
+) {
+    fun proveedor(id: String): Proveedor? = transcripcion.firstOrNull { it.id == id } ?: resumen.firstOrNull { it.id == id }
+    fun deResumen(id: String): Proveedor? = resumen.firstOrNull { it.id == id }
+    /** Un proveedor por id (para las claves): primero los de transcripción. */
+    val todos: List<Proveedor> get() = transcripcion + resumen.filter { r -> transcripcion.none { it.id == r.id } }
 }
 
 /** Lee `assets/proveedores.json` (endpoints, modelos y límites verificados; nada de esto va en el código). */

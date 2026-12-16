@@ -110,6 +110,7 @@ fun AppVozClara(
             Peticion.ABRIR_TEXTO -> { nav.irADestino(RutaTexto); alPeticionHecha() }
             Peticion.ABRIR_TRANSCRIBIR -> { nav.irADestino(RutaTranscripcion); alPeticionHecha() }
             Peticion.ABRIR_TRATAR -> { nav.irADestino(RutaTratamiento); alPeticionHecha() }
+            Peticion.ABRIR_RESUMIR -> { nav.irADestino(RutaResumen); alPeticionHecha() }
             else -> { nav.irADestino(RutaCaptura); alPeticionHecha() }
         }
     }
@@ -220,7 +221,13 @@ fun AppVozClara(
                         alAbrirModelos = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_VOZ.name)) { launchSingleTop = true } })
                 }
                 composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar, alTranscribir = { nav.irADestino(RutaTranscripcion) }) }
-                composable<RutaResumen> { PantallaResumen(elegirAudio, grabarImportar) }
+                composable<RutaResumen> {
+                    PantallaResumen(
+                        elegirAudio, grabarImportar,
+                        alTranscribir = { nav.irADestino(RutaTranscripcion) },
+                        alAjustesResumen = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_RESUMEN.name)) { launchSingleTop = true } },
+                    )
+                }
                 composable<RutaGestion> { PantallaGestion(grabarImportar, alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } }) }
                 composable<RutaPapelera> { PantallaPapelera() }
                 composable<RutaAjustes> { PantallaAjustes(alAbrir = { nav.navigate(RutaAjustesSeccion(it.name)) }) }

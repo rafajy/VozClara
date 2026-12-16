@@ -26,6 +26,7 @@ class ColaTrabajos @Inject constructor(
     @ApplicationContext private val contexto: Context,
     private val trabajos: TrabajoDao,
     private val transcripciones: TranscripcionDao,
+    private val resumenes: com.vozclara.app.datos.bd.ResumenDao,
 ) {
     private val wm by lazy { WorkManager.getInstance(contexto) }
 
@@ -84,6 +85,23 @@ class ColaTrabajos @Inject constructor(
         return id
     }
 
+    /**
+     * Encola un resumen ya creado en la tabla `resumen`. Cada uno es un trabajo independiente: con la nube se hacen
+     * en paralelo; con el modelo local esperan su turno dentro del motor.
+     */
+    suspend fun encolarResumen(resumenId: Long, audioId: Long): String {
+        val peticion = OneTimeWorkRequestBuilder<ResumenWorker>()
+            .setInputData(workDataOf(ResumenWorker.CLAVE_RESUMEN to resumenId))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .addTag(ETIQUETA).addTag(Trabajo.TIPO_RESUMIR)
+            .build()
+        val id = peticion.id.toString()
+        trabajos.guardar(Trabajo(id = id, tipo = Trabajo.TIPO_RESUMIR, audioId = audioId))
+        resumenes.ponerTrabajo(resumenId, id)
+        wm.enqueue(peticion)
+        return id
+    }
+
     /** Turno de transcripción: solo un modelo grande en memoria a la vez; los demás esperan «En cola». */
     val turnoAsr = kotlinx.coroutines.sync.Mutex()
 
@@ -93,7 +111,8 @@ class ColaTrabajos @Inject constructor(
         wm.cancelUniqueWork("tratar_$audioId")
     }
 
-    suspend fun cancelar(id: String) {
+    /** Devuelve true si el trabajo estaba en marcha (su worker se encargará de marcar lo que haga falta). */
+    suspend fun cancelar(id: String): Boolean {
         val t = trabajos.obtener(id)
         // Se marca antes de cancelar: el worker distingue así la cancelación del usuario de una parada del sistema.
         if (t != null && t.estado == Trabajo.EN_CURSO) {
@@ -102,6 +121,7 @@ class ColaTrabajos @Inject constructor(
         wm.cancelWorkById(java.util.UUID.fromString(id))
         // Si aún no había empezado, el worker no llega a marcarlo: se marca aquí.
         if (t != null && t.estado == Trabajo.EN_COLA) trabajos.terminar(id, Trabajo.CANCELADO, null, null)
+        return t != null && t.estado == Trabajo.EN_CURSO
     }
 
     suspend fun limpiarTerminados() = trabajos.limpiarTerminados()
@@ -112,6 +132,7 @@ class ColaTrabajos @Inject constructor(
             .filter { !it.state.isFinished }.map { it.id.toString() }
         trabajos.marcarInterrumpidos(vivos.ifEmpty { listOf("") }, motivo)
         transcripciones.borrarHuerfanas()
+        resumenes.marcarInterrumpidos(vivos.ifEmpty { listOf("") }, motivo)
     }
 
     companion object {

@@ -49,4 +49,7 @@ object ModuloDatos {
 
     @Provides
     fun tratamientoDao(bd: BaseDatos): com.vozclara.app.datos.bd.TratamientoDao = bd.tratamientoDao()
+
+    @Provides
+    fun resumenDao(bd: BaseDatos): com.vozclara.app.datos.bd.ResumenDao = bd.resumenDao()
 }

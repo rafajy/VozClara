@@ -21,6 +21,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,6 +46,7 @@ fun SeccionLaboratorio(
     alCambiarSimulacion: (Boolean, String?) -> Unit,
     alCrearDatosPrueba: (alTerminar: (Boolean) -> Unit) -> Unit,
     alQuitarSimulados: () -> Unit,
+    alMedirVivo: (alTerminar: (String?) -> Unit) -> Unit = {},
 ) {
     val aislar: @Composable () -> Unit = {
         ListItem(
@@ -96,5 +101,20 @@ fun SeccionLaboratorio(
                 avisos.mostrar(recursos.getString(R.string.lab_datos_quitados))
             }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_datos_quitar)) }
         }
+        HorizontalDivider(Modifier.padding(top = 16.dp))
+        var midiendo by remember { mutableStateOf(false) }
+        var informe by remember { mutableStateOf<String?>(null) }
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.lab_medir_vivo)) },
+            supportingContent = { Text(informe ?: stringResource(R.string.lab_medir_vivo_desc)) },
+        )
+        FilledTonalButton(
+            onClick = {
+                midiendo = true
+                alMedirVivo { r -> midiendo = false; informe = r ?: recursos.getString(R.string.lab_medir_vivo_sin) }
+            },
+            enabled = !midiendo,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).heightIn(min = 48.dp),
+        ) { Text(stringResource(if (midiendo) R.string.lab_medir_vivo_midiendo else R.string.lab_medir_vivo_boton)) }
     }
 }

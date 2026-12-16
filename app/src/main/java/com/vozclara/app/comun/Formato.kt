@@ -9,6 +9,9 @@ import java.util.Locale
 /** Formatos de presentación comunes (duración, tamaño, fecha). */
 object Formato {
     /** «4:05» o «1:02:03». */
+    /** 200.000 (separador de miles español). */
+    fun miles(n: Long): String = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-ES")).format(n)
+
     fun duracion(ms: Long): String {
         val s = (ms / 1000).coerceAtLeast(0)
         val h = s / 3600; val m = (s % 3600) / 60; val seg = s % 60

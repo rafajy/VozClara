@@ -124,6 +124,9 @@ class MotorVivoLocal(
 
     /** Hilo ASR: dueño del contexto de whisper, que libera al salir. */
     private fun bucleAsr() {
+        // Prioridad alta (sin llegar a la de audio de la grabación): los hilos de ggml la heredan y así no quedan
+        // relegados a los núcleos pequeños mientras se graba.
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
         try { bucleAsrInterno() } finally {
             synchronized(cerrojo) { if (ctx != 0L) { Whisper.liberar(ctx); ctx = 0L } }
         }

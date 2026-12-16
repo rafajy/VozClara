@@ -113,6 +113,7 @@ class NubeViewModel @Inject constructor(
     val pruebas = mutableStateMapOf<String, Prueba>()
 
     fun ordenados(a: AjustesNube): List<Proveedor> = SelectorMotores.ordenar(gestor.catalogo, a.copy(soloGratis = false))
+    fun ordenadosResumen(a: AjustesNube): List<Proveedor> = com.vozclara.app.resumen.SelectorResumen.ordenar(gestor.catalogo, a.copy(soloGratis = false))
     fun proveedor(id: String) = gestor.proveedor(id)
     fun cambiar(cambio: (AjustesNube) -> AjustesNube) = global.cambiarNube(cambio)
     fun modelo(p: Proveedor, a: AjustesNube) = gestor.modelo(p, a)
@@ -148,7 +149,7 @@ class NubeViewModel @Inject constructor(
 
     /** Sube (−1) o baja (+1) un proveedor dentro de su tipo. */
     fun mover(p: Proveedor, delta: Int) = cambiar { a ->
-        val lista = ordenados(a).filter { it.tipo == p.tipo }.map { it.id }.toMutableList()
+        val lista = (ordenados(a) + ordenadosResumen(a)).distinctBy { it.id }.filter { it.tipo == p.tipo }.map { it.id }.toMutableList()
         val i = lista.indexOf(p.id)
         val j = i + delta
         if (i < 0 || j !in lista.indices) return@cambiar a
@@ -159,12 +160,15 @@ class NubeViewModel @Inject constructor(
 }
 
 /** Interruptores y lista de proveedores de Ajustes › Modelos de voz. */
-fun LazyListScope.ListaNube(vm: NubeViewModel, a: AjustesNube, modo: ModoUso, configurados: Set<String>, usos: Map<String, EstadoUso>, alAsistente: () -> Unit) {
+fun LazyListScope.ListaNube(
+    vm: NubeViewModel, a: AjustesNube, modo: ModoUso, configurados: Set<String>, usos: Map<String, EstadoUso>,
+    resumen: Boolean = false, alAsistente: () -> Unit,
+) {
     item {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.modelos_nube_titulo), style = MaterialTheme.typography.titleSmall,
+            Text(stringResource(if (resumen) R.string.modelos_resumen_nube_titulo else R.string.modelos_nube_titulo), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.nube_titulo_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(if (resumen) R.string.modelos_resumen_nube_desc else R.string.nube_titulo_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilaInterruptorNube(stringResource(R.string.nube_solo_gratis), stringResource(R.string.nube_solo_gratis_desc), a.soloGratis) { v ->
                 vm.cambiar { it.copy(soloGratis = v) }
             }
@@ -177,13 +181,16 @@ fun LazyListScope.ListaNube(vm: NubeViewModel, a: AjustesNube, modo: ModoUso, co
             }
         }
     }
-    items(vm.ordenados(a), key = { "nube_" + it.id }) { p ->
-        TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = false)
+    items(if (resumen) vm.ordenadosResumen(a) else vm.ordenados(a), key = { "nube_" + it.id }) { p ->
+        TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = false, resumen = resumen)
     }
 }
 
 @Composable
-fun TarjetaProveedor(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: ModoUso, conectado: Boolean, uso: EstadoUso, inicialAbierta: Boolean) {
+fun TarjetaProveedor(
+    vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: ModoUso, conectado: Boolean, uso: EstadoUso, inicialAbierta: Boolean,
+    resumen: Boolean = false,
+) {
     var abierta by rememberSaveable(p.id) { mutableStateOf(inicialAbierta) }
     val desactivado = a.soloGratis && p.tipo == TipoProveedor.PAGO
     val contexto = LocalContext.current
@@ -215,7 +222,7 @@ fun TarjetaProveedor(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: Modo
             }
             if (desactivado) Text(stringResource(R.string.nube_pago_desactivado), style = MaterialTheme.typography.bodySmall)
             if (p.entrenaConDatos) Text(stringResource(R.string.nube_entrena), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            if (conectado) UsoProveedor(p, uso)
+            if (conectado) UsoProveedor(p, uso, resumen)
             if (abierta) {
                 Text(stringResource(R.string.nube_como_clave), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 Text(stringResource(guia(p.id)), style = MaterialTheme.typography.bodyMedium)
@@ -224,7 +231,7 @@ fun TarjetaProveedor(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: Modo
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.nube_abrir_consola)) }
                 EditorClave(vm, p, conectado)
-                if (modo.alMenos(ModoUso.MEDIO)) SelectorModelo(vm, p, a, modo)
+                if (modo.alMenos(ModoUso.MEDIO)) SelectorModelo(vm, p, a, modo, resumen)
             }
         }
     }
@@ -243,9 +250,10 @@ fun EtiquetaTipo(t: TipoProveedor) {
 }
 
 @Composable
-private fun UsoProveedor(p: Proveedor, uso: EstadoUso) {
+private fun UsoProveedor(p: Proveedor, uso: EstadoUso, resumen: Boolean = false) {
     val idioma = LocalConfiguration.current.locales[0]
-    Text(stringResource(R.string.nube_uso_hoy, uso.dia.peticiones, Formato.duracion(uso.dia.audioMs)), style = MaterialTheme.typography.bodySmall)
+    if (resumen) Text(stringResource(R.string.nube_uso_hoy_tokens, uso.dia.peticiones, Formato.miles(uso.dia.tokens)), style = MaterialTheme.typography.bodySmall)
+    else Text(stringResource(R.string.nube_uso_hoy, uso.dia.peticiones, Formato.duracion(uso.dia.audioMs)), style = MaterialTheme.typography.bodySmall)
     if (p.limites.audioSegMes != null) Text(stringResource(R.string.nube_uso_mes, Formato.duracion(uso.mes.audioMs)), style = MaterialTheme.typography.bodySmall)
     LogicaCupos.fraccionUsada(p, uso)?.let { f ->
         LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
@@ -324,22 +332,24 @@ private fun ResultadoPrueba(r: Prueba) {
 }
 
 @Composable
-private fun SelectorModelo(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: ModoUso) {
-    val actual = vm.modelo(p, a)
+private fun SelectorModelo(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo: ModoUso, resumen: Boolean = false) {
+    // Los modelos de resumen se guardan con otra clave para no pisar el de transcripción del mismo proveedor.
+    val clave = if (resumen) com.vozclara.app.resumen.SelectorResumen.clave(p.id) else p.id
+    val actual = a.modelos[clave]?.takeIf { it.isNotBlank() } ?: p.modelos.first()
     Text(stringResource(R.string.nube_modelo), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         p.modelos.forEach { m ->
-            FilterChip(selected = actual == m, onClick = { vm.cambiar { it.copy(modelos = it.modelos + (p.id to m)) } },
+            FilterChip(selected = actual == m, onClick = { vm.cambiar { it.copy(modelos = it.modelos + (clave to m)) } },
                 label = { Text(m) }, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
     if (modo.alMenos(ModoUso.AVANZADO)) {
-        var otro by rememberSaveable(p.id + "_otro") { mutableStateOf(actual.takeIf { it !in p.modelos }.orEmpty()) }
+        var otro by rememberSaveable(clave + "_otro") { mutableStateOf(actual.takeIf { it !in p.modelos }.orEmpty()) }
         OutlinedTextField(
             value = otro,
             onValueChange = { v ->
                 otro = v.trim()
-                vm.cambiar { it.copy(modelos = if (otro.isBlank()) it.modelos - p.id else it.modelos + (p.id to otro)) }
+                vm.cambiar { it.copy(modelos = if (otro.isBlank()) it.modelos - clave else it.modelos + (clave to otro)) }
             },
             singleLine = true, label = { Text(stringResource(R.string.nube_modelo_otro)) }, modifier = Modifier.fillMaxWidth(),
         )
@@ -377,7 +387,7 @@ fun AsistenteConectarGratis(vm: NubeViewModel, alCerrar: () -> Unit, alVerTodos:
                     val p = vm.proveedor(id) ?: return@forEach
                     Text(stringResource(para), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).semantics { heading() })
-                    TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = true)
+                    TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = true, resumen = id == "gemini")
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                     if (alVerTodos != null) TextButton(onClick = { alCerrar(); alVerTodos() }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -402,5 +412,7 @@ fun guia(id: String): Int = when (id) {
     "speechmatics" -> R.string.guia_speechmatics
     "gladia" -> R.string.guia_gladia
     "openai" -> R.string.guia_openai
+    "openrouter" -> R.string.guia_openrouter
+    "anthropic" -> R.string.guia_anthropic
     else -> R.string.guia_generica
 }

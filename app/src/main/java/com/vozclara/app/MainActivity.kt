@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
             ACCION_ABRIR_TEXTO -> vm.pedir(Peticion.ABRIR_TEXTO)
             ACCION_ABRIR_TRANSCRIBIR -> vm.pedir(Peticion.ABRIR_TRANSCRIBIR)
             ACCION_ABRIR_TRATAR -> vm.pedir(Peticion.ABRIR_TRATAR)
+            ACCION_ABRIR_RESUMIR -> vm.pedir(Peticion.ABRIR_RESUMIR)
             Intent.ACTION_SEND -> vm.importarCompartidos(listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)))
             Intent.ACTION_SEND_MULTIPLE -> vm.importarCompartidos(IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty())
         }
@@ -116,5 +117,6 @@ class MainActivity : ComponentActivity() {
         const val ACCION_ABRIR_TEXTO = "com.vozclara.app.action.ABRIR_TEXTO"
         const val ACCION_ABRIR_TRANSCRIBIR = "com.vozclara.app.action.ABRIR_TRANSCRIBIR"
         const val ACCION_ABRIR_TRATAR = "com.vozclara.app.action.ABRIR_TRATAR"
+        const val ACCION_ABRIR_RESUMIR = "com.vozclara.app.action.ABRIR_RESUMIR"
     }
 }

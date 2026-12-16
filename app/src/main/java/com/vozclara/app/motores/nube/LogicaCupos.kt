@@ -28,6 +28,7 @@ object LogicaCupos {
         val l = p.limites
         val fracciones = buildList {
             l.peticionesDia?.let { add(e.dia.peticiones.toDouble() / it) }
+            l.tokensDia?.let { add(e.dia.tokens.toDouble() / it) }
             l.audioSegDia?.let { add(e.dia.audioMs / 1000.0 / it) }
             l.audioSegMes?.let { add(e.mes.audioMs / 1000.0 / it) }
             l.neuronasDia?.let { add(neuronas(l, e.dia.audioMs) / it) }

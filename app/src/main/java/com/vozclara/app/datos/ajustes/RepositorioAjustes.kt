@@ -44,6 +44,8 @@ data class Ajustes(
     val transcripcion: AjustesTranscripcion = AjustesTranscripcion(),
     /** Proveedores de nube, «Solo servicios gratuitos» y modo solo local (las claves van cifradas aparte). */
     val nube: AjustesNube = AjustesNube(),
+    /** Opciones de Resumir (fase 12). */
+    val resumen: com.vozclara.app.resumen.AjustesResumen = com.vozclara.app.resumen.AjustesResumen(),
 ) {
     companion object {
         const val DIAS_PAPELERA_DEFECTO = 30
@@ -69,6 +71,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val ORDEN_GESTION = stringPreferencesKey("orden_gestion")
         val TRANSCRIPCION = stringPreferencesKey("transcripcion")
         val NUBE = stringPreferencesKey("nube")
+        val RESUMEN = stringPreferencesKey("resumen")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -94,6 +97,10 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         it[Claves.TRANSCRIPCION] = json.encodeToString(AjustesTranscripcion.serializer(), cambio(leerTranscripcion(it[Claves.TRANSCRIPCION])))
     }
 
+    suspend fun cambiarResumen(cambio: (com.vozclara.app.resumen.AjustesResumen) -> com.vozclara.app.resumen.AjustesResumen) = almacen.edit {
+        it[Claves.RESUMEN] = json.encodeToString(com.vozclara.app.resumen.AjustesResumen.serializer(), cambio(leerResumen(it[Claves.RESUMEN])))
+    }
+
     suspend fun cambiarNube(cambio: (AjustesNube) -> AjustesNube) = almacen.edit {
         it[Claves.NUBE] = json.encodeToString(AjustesNube.serializer(), cambio(leerNube(it[Claves.NUBE])))
     }
@@ -113,6 +120,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             ordenGestion = p[Claves.ORDEN_GESTION].orEmpty(),
             transcripcion = leerTranscripcion(p[Claves.TRANSCRIPCION]),
             nube = leerNube(p[Claves.NUBE]),
+            resumen = leerResumen(p[Claves.RESUMEN]),
         )
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -123,6 +131,10 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
 
         fun leerTranscripcion(texto: String?): AjustesTranscripcion =
             texto?.let { runCatching { json.decodeFromString(AjustesTranscripcion.serializer(), it) }.getOrNull() } ?: AjustesTranscripcion()
+
+        fun leerResumen(texto: String?): com.vozclara.app.resumen.AjustesResumen =
+            texto?.let { runCatching { json.decodeFromString(com.vozclara.app.resumen.AjustesResumen.serializer(), it) }.getOrNull() }
+                ?: com.vozclara.app.resumen.AjustesResumen()
 
         fun leerNube(texto: String?): AjustesNube =
             texto?.let { runCatching { json.decodeFromString(AjustesNube.serializer(), it) }.getOrNull() } ?: AjustesNube()

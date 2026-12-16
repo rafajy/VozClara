@@ -194,6 +194,8 @@ data class Trabajo(
         const val TIPO_HABLANTES = "HABLANTES"
         /** Generar la versión tratada (fase 10). */
         const val TIPO_TRATAR = "TRATAR"
+        /** Generar un resumen (fase 12). */
+        const val TIPO_RESUMIR = "RESUMIR"
         const val EN_COLA = "EN_COLA"
         const val EN_CURSO = "EN_CURSO"
         const val HECHO = "HECHO"
@@ -308,3 +310,52 @@ data class VersionTratada(
     val canales: Int,
     val creadaEn: Long = System.currentTimeMillis(),
 )
+
+// ── Resúmenes (fase 12) ──
+
+/**
+ * Un resumen de un audio. Se crea al encolarlo (`estado` EN_CURSO, contenido vacío que se va rellenando) y el
+ * trabajo lo termina. Los resúmenes pedidos a la vez comparten [lote] (cada uno es una pestaña). [peticionJson] guarda
+ * todo lo necesario para regenerarlo igual.
+ */
+@Entity(
+    tableName = "resumen",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class Resumen(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    val transcripcionId: Long?,
+    val lote: Long,
+    val plantilla: String,
+    val tipo: String,
+    val extension: String,
+    val instrucciones: String = "",
+    /** `local` o id del proveedor de nube (el que lo hizo al terminar). */
+    val motor: String = "",
+    val modelo: String = "",
+    val contenidoMd: String = "",
+    val estado: String = EN_CURSO,
+    val error: String? = null,
+    val trabajoId: String? = null,
+    val peticionJson: String = "",
+    val editado: Boolean = false,
+    val creadoEn: Long = System.currentTimeMillis(),
+    val duracionProcesoMs: Long = 0,
+) {
+    val terminado: Boolean get() = estado == HECHO
+
+    companion object {
+        const val EN_CURSO = "EN_CURSO"
+        const val HECHO = "HECHO"
+        const val ERROR = "ERROR"
+        const val CANCELADO = "CANCELADO"
+        const val MOTOR_LOCAL = "local"
+    }
+}
+
+/** Índice de texto completo de los resúmenes (búsqueda global, fase 13). */
+@Fts4(contentEntity = Resumen::class)
+@Entity(tableName = "resumen_fts")
+data class ResumenFts(val contenidoMd: String)

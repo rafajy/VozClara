@@ -30,7 +30,11 @@ data class Catalogo(
     val hablantes: List<ModeloWhisper> = emptyList(),
     /** Mejora de voz por IA descargable (DPDFNet, fase 11). GTCRN va incluido en la app (assets/modelos). */
     val mejora: List<ModeloWhisper> = emptyList(),
-)
+    /** Modelos de lenguaje (Gemma, `.litertlm`) para resumir y chatear en el móvil (fase 12). */
+    val llm: List<ModeloWhisper> = emptyList(),
+) {
+    val todos: List<ModeloWhisper> get() = whisper + hablantes + mejora + llm
+}
 
 /** Lee `assets/catalogo_modelos.json` (URL, tamaño y SHA-256 verificados de cada modelo). */
 object CatalogoModelos {
@@ -50,6 +54,9 @@ object CatalogoModelos {
     /** Huella de voz que se usa para hablantes: la predeterminada o la primera. */
     fun huellaPredeterminada(catalogo: Catalogo): ModeloWhisper? =
         catalogo.hablantes.firstOrNull { it.predeterminado } ?: catalogo.hablantes.firstOrNull()
+
+    /** Modelo de lenguaje predeterminado (Gemma 4 E2B). */
+    fun llmPredeterminado(catalogo: Catalogo): ModeloWhisper? = catalogo.llm.firstOrNull { it.predeterminado } ?: catalogo.llm.firstOrNull()
 
     fun predeterminado(catalogo: Catalogo): ModeloWhisper =
         catalogo.whisper.firstOrNull { it.predeterminado } ?: catalogo.whisper.first()

@@ -59,6 +59,7 @@ class ModelosVozViewModel @Inject constructor(
     private val gestor: GestorModelos,
     private val global: EstadoGlobal,
     private val hablantes: HablanteDao,
+    private val llmLocal: com.vozclara.app.motores.llm.MotorLlmLocal,
 ) : ViewModel() {
     /** Huella de voz para reconocer hablantes (fase 08). */
     val huella: ModeloWhisper? get() = gestor.huella
@@ -76,7 +77,13 @@ class ModelosVozViewModel @Inject constructor(
 
     fun descargar(id: String) = gestor.descargar(id)
     fun cancelar(id: String) = gestor.cancelar(id)
-    fun borrar(id: String) { viewModelScope.launch { gestor.borrar(id) } }
+    /** Un modelo de Gemma cargado se descarga antes de borrar su archivo (si no, el espacio no se libera). */
+    fun borrar(id: String) {
+        viewModelScope.launch {
+            if (gestor.catalogo.llm.any { it.id == id }) llmLocal.liberar()
+            gestor.borrar(id)
+        }
+    }
     fun ocupado(): Long = gestor.bytesOcupados()
 
     /** El predeterminado fija el modelo exacto; si es el de una calidad, también cambia la calidad. */
@@ -84,6 +91,11 @@ class ModelosVozViewModel @Inject constructor(
     /** Modelo de la transcripción en vivo (null = el más rápido descargado). */
     fun cambiarModeloVivo(id: String?) = global.cambiarGrabacion { it.copy(vivoModelo = id) }
     fun predeterminadoDe(modelo: String?): String = modelo ?: CatalogoModelos.predeterminado(gestor.catalogo).id
+
+    // ── Modelos de resumen (Gemma, fase 12) ──
+    val llm: List<ModeloWhisper> get() = gestor.catalogo.llm
+    fun llmPredeterminadoDe(modelo: String?): String? = modelo ?: CatalogoModelos.llmPredeterminado(gestor.catalogo)?.id
+    fun hacerLlmPredeterminado(m: ModeloWhisper) = global.cambiarResumen { it.copy(modeloLocal = m.id) }
 }
 
 /** [soloHablantes]: Ajustes › Modelos de hablantes (huella de voz y voces conocidas, sin Whisper ni nube). */
@@ -232,16 +244,18 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
 }
 
 @Composable
-private fun TarjetaModelo(
+internal fun TarjetaModelo(
     m: ModeloWhisper, estado: EstadoModelo, esPredeterminado: Boolean, esHuella: Boolean = false,
     alDescargar: () -> Unit, alCancelar: () -> Unit, alBorrar: () -> Unit, alPredeterminado: () -> Unit,
+    /** Texto de detalle propio (modelos de resumen); null = el de Whisper o el de huella. */
+    detalle: String? = null,
 ) {
     val contexto = LocalContext.current
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(m.nombre, style = MaterialTheme.typography.titleMedium)
             Text(
-                if (esHuella) stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes))
+                detalle ?: if (esHuella) stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes))
                 else stringResource(
                     R.string.modelo_detalle, stringResource(nombreCalidad(m.calidad)), Formato.tamano(contexto, m.bytes),
                     puntos(m.precision), puntos(m.velocidad),
