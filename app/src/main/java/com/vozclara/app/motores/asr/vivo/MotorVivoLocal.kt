@@ -49,8 +49,9 @@ class MotorVivoLocal(
     private var muestras = 0L
     private var ultimoProvisionalMs = 0L
     /**
-     * Como mucho 4 hilos: ggml espera activamente en cada barrera y, con todos los núcleos ocupados, la grabación y la
-     * interfaz desplazan algún hilo y cada barrera se alarga (en el móvil, un tramo tardaba decenas de segundos).
+     * Un solo hilo: ggml espera activamente en cada barrera y, mientras se graba, el planificador desplaza algún hilo y
+     * cada barrera se alarga. Medido en el móvil (fase 13) **durante una grabación**, Whisper Base con 2 s de audio:
+     * 1 hilo 0,6 s; 2 hilos 6,3 s; 4 hilos 16,6 s (sin grabar, 4 hilos 0,3 s). Con 1 hilo el vivo va en tiempo real.
      */
     private val hilos = config.hilos.coerceIn(1, MAX_HILOS)
     private val opciones = OpcionesAsr(modelo = config.modelo, vocabulario = config.vocabulario, hilos = hilos)
@@ -229,7 +230,7 @@ class MotorVivoLocal(
     companion object {
         private const val TAG = "VozClaraVivo"
         const val MIN_PROVISIONAL_MS = 1_500L
-        const val MAX_HILOS = 4
+        const val MAX_HILOS = 1
         /** Tramos cerrados pendientes de transcribir como máximo (≈1–2 min de habla). */
         const val MAX_PENDIENTES = 8
         /** Clave de aviso: el vivo va con retraso y se ha saltado alguna frase (no se detiene). */

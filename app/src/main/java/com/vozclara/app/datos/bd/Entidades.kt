@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -35,8 +36,12 @@ data class Audio(
     @ColumnInfo(defaultValue = "") val notas: String = "",
 )
 
+/**
+ * Índices de texto completo (búsqueda global, fase 13). Tokenizador unicode61: sin mayúsculas ni acentos («cancion»
+ * encuentra «Canción»).
+ */
 /** Índice de texto completo de nombres y notas de audio (búsqueda en Gestión y búsqueda global). */
-@Fts4(contentEntity = Audio::class)
+@Fts4(contentEntity = Audio::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "audio_fts")
 data class AudioFts(
     val nombre: String,
@@ -157,7 +162,7 @@ data class Segmento(
 )
 
 /** Índice de texto completo de los segmentos (búsqueda global, fase 13). */
-@Fts4(contentEntity = Segmento::class)
+@Fts4(contentEntity = Segmento::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "segmento_fts")
 data class SegmentoFts(val texto: String)
 
@@ -356,6 +361,38 @@ data class Resumen(
 }
 
 /** Índice de texto completo de los resúmenes (búsqueda global, fase 13). */
-@Fts4(contentEntity = Resumen::class)
+@Fts4(contentEntity = Resumen::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "resumen_fts")
 data class ResumenFts(val contenidoMd: String)
+
+// ── Chat con el audio (fase 13) ──
+
+/** Un mensaje del chat de un audio: pregunta del usuario o respuesta de la IA (con citas [mm:ss] en el texto). */
+@Entity(
+    tableName = "mensaje_chat",
+    foreignKeys = [ForeignKey(entity = Audio::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("audioId")],
+)
+data class MensajeChat(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioId: Long,
+    /** USUARIO o IA. */
+    val rol: String,
+    val texto: String,
+    val estado: String = HECHO,
+    val error: String? = null,
+    /** `local` o id del proveedor de nube que respondió. */
+    val motor: String = "",
+    val modelo: String = "",
+    val creadoEn: Long = System.currentTimeMillis(),
+) {
+    val esUsuario: Boolean get() = rol == USUARIO
+
+    companion object {
+        const val USUARIO = "USUARIO"
+        const val IA = "IA"
+        const val EN_CURSO = "EN_CURSO"
+        const val HECHO = "HECHO"
+        const val ERROR = "ERROR"
+    }
+}

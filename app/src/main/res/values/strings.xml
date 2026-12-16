@@ -67,7 +67,20 @@
     <string name="vacio_gestion_titulo">Aún no tienes audios</string>
     <string name="vacio_gestion_desc">Los audios que grabes o importes aparecerán aquí.</string>
     <string name="vacio_busqueda_titulo">Busca en todos tus audios</string>
-    <string name="vacio_busqueda_desc">Podrás buscar en nombres, transcripciones y resúmenes.</string>
+    <string name="vacio_busqueda_desc">Busca en nombres, transcripciones, resúmenes, notas y marcadores. Da igual escribir con o sin acentos.</string>
+    <string name="busqueda_pista">Buscar en todos los audios</string>
+    <string name="busqueda_sin_resultados">Sin resultados</string>
+    <string name="busqueda_error">No se pudo buscar</string>
+    <string name="busqueda_error_desc">Ha fallado la búsqueda. Prueba con otras palabras o vuelve a intentarlo.</string>
+    <string name="busqueda_sin_resultados_desc">Prueba con otras palabras o con el principio de una palabra. Solo se busca en los audios que no están en la papelera.</string>
+    <string name="busqueda_total">Coincidencias: %1$d · Audios: %2$d</string>
+    <string name="busqueda_ver_mas">Ver %1$d más</string>
+    <string name="busqueda_ver_menos">Ver menos</string>
+    <string name="busqueda_en_nombre">Nombre</string>
+    <string name="busqueda_en_notas">Notas del audio</string>
+    <string name="busqueda_en_texto">Transcripción</string>
+    <string name="busqueda_en_resumen">Resumen · %1$s</string>
+    <string name="busqueda_en_marcador">Marcador o nota</string>
     <string name="vacio_trabajos_titulo">No hay trabajos en curso</string>
     <string name="vacio_trabajos_desc">Aquí verás el progreso de tratar, transcribir y resumir.</string>
 
@@ -395,7 +408,7 @@
     <string name="lab_datos_sin_audio">Primero graba o importa un audio</string>
     <string name="lab_datos_quitados">Estados simulados quitados</string>
     <string name="lab_medir_vivo">Medir whisper del texto en vivo</string>
-    <string name="lab_medir_vivo_desc">Transcribe 2 s y 6 s del audio activo con el modelo más pequeño instalado, con 1, 2 y 4 hilos, sin grabar a la vez.</string>
+    <string name="lab_medir_vivo_desc">Transcribe 2 s y 6 s del audio activo con el modelo más pequeño instalado, con 1, 2 y 4 hilos, y con el prompt del vivo. Para comparar, mídelo también mientras se graba.</string>
     <string name="lab_medir_vivo_boton">Medir</string>
     <string name="lab_medir_vivo_midiendo">Midiendo…</string>
     <string name="lab_medir_vivo_sin">Elige un audio activo y descarga un modelo de voz.</string>
@@ -1100,6 +1113,12 @@
     <string name="resumen_cupo_fraccion">%1$s: usado el %2$d %% del cupo</string>
     <string name="resumen_guardar_plantilla">Guardar como plantilla</string>
     <string name="resumen_nombre_plantilla">Nombre de la plantilla</string>
+    <string name="resumen_plantilla_editar">Editar plantilla</string>
+    <string name="resumen_plantilla_borrar">Borrar plantilla</string>
+    <string name="resumen_plantilla_borrar_titulo">¿Borrar «%1$s»?</string>
+    <string name="resumen_plantilla_borrar_desc">Los resúmenes ya hechos con ella no cambian.</string>
+    <string name="resumen_plantilla_guarda_desc">Guarda también el tipo y la extensión elegidos ahora.</string>
+    <string name="resumen_aviso_entrena">Aviso: en su plan gratuito, %1$s puede usar el texto para entrenar sus modelos.</string>
     <string name="resumen_usara_local">Se hará en el móvil con %1$s (sin enviar nada).</string>
     <string name="resumen_usara_nube">Se enviará el texto a %1$s.</string>
     <string name="resumen_falta_modelo">Para resumir sin conexión hay que descargar Gemma (≈2,5 GB) en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
@@ -1178,4 +1197,35 @@
     <string name="guia_anthropic">1. Entra en platform.claude.com (es de pago por uso; la suscripción de claude.ai no incluye la API).\n2. En «API keys» crea una clave.\n3. Cópiala y pégala aquí.</string>
     <string name="resumen_regenerar_editado_titulo">¿Regenerar un resumen editado?</string>
     <string name="resumen_regenerar_editado_desc">Has cambiado este resumen a mano. Se generará uno nuevo y, cuando esté listo, sustituirá a este con tus cambios.</string>
+    <!-- Chat con el audio (fase 13) -->
+    <string name="destino_chat">Preguntar al audio</string>
+    <string name="chat_preguntar">Preguntar sobre el audio</string>
+    <string name="chat_preguntar_audio">Preguntar sobre el audio</string>
+    <string name="chat_vacio_audio">Elige un audio transcrito para hacerle preguntas sobre su contenido.</string>
+    <string name="chat_sin_texto_desc">Para preguntar sobre el audio, primero hay que transcribirlo.</string>
+    <string name="chat_intro">Pregunta lo que quieras sobre lo que se dice en el audio. Las respuestas citan el momento exacto: toca una marca como [01:23] para escucharlo.</string>
+    <string name="chat_sugeridas">Preguntas sugeridas</string>
+    <string-array name="chat_sugerencias">
+        <item>¿De qué se habla al principio?</item>
+        <item>¿Cuáles son los temas principales?</item>
+        <item>¿Qué decisiones o acuerdos se tomaron?</item>
+        <item>¿Se mencionan fechas, plazos o tareas?</item>
+        <item>¿Cómo termina?</item>
+    </string-array>
+    <string name="chat_sugerencia_hablantes">¿Qué opina cada persona?</string>
+    <string name="chat_pista">Escribe tu pregunta</string>
+    <string name="chat_enviar">Enviar pregunta</string>
+    <string name="chat_parar">Parar la respuesta</string>
+    <string name="chat_pensando">Pensando…</string>
+    <string name="chat_vaciar">Borrar conversación</string>
+    <string name="chat_vaciar_titulo">¿Borrar la conversación?</string>
+    <string name="chat_vaciar_desc">Se borran todas las preguntas y respuestas de este audio.</string>
+    <string name="chat_usara_local">Responde Gemma en el móvil (%1$s), sin enviar nada.</string>
+    <string name="chat_usara_nube">Se enviará el texto a %1$s para responder.</string>
+    <string name="chat_falta_modelo">Para preguntar sin conexión hay que descargar Gemma en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
+    <string name="chat_error_sin_texto">El audio ya no tiene transcripción.</string>
+    <string name="chat_error_vacio">El modelo no devolvió ninguna respuesta. Prueba a preguntar de otra forma.</string>
+    <string name="chat_error_generico">No se pudo responder. Inténtalo de nuevo.</string>
+    <string name="chat_cancelado">Respuesta cancelada.</string>
+    <string name="chat_interrumpido">La app se cerró antes de terminar la respuesta.</string>
 </resources>

@@ -77,6 +77,8 @@ data class AjustesResumen(
     /** Avanzado: tokens de transcripción por trozo (0 = automático según el motor). */
     val tokensTrozo: Int = 0,
     val plantillasPropias: List<PlantillaPropia> = emptyList(),
+    /** Motor del chat con el audio (Medio/Avanzado; en Simple siempre Automático). Fase 13. */
+    val motorChat: String = MotorResumenElegido.AUTOMATICO.name,
 ) {
     companion object { const val PLANTILLA_AUTO = "auto" }
 }

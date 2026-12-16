@@ -130,6 +130,33 @@ class ResumenViewModel @Inject constructor(
         .mapNotNull { nube.catalogo.deResumen(it) }
         .firstOrNull { it.entrenaConDatos && it.id !in ajustesNube.value.avisosAceptados && it.id !in aceptadosAhora }
 
+    /** Nombres de los proveedores de la cadena que entrenan con los datos (aviso permanente). */
+    fun queEntrenan(e: EleccionResumen): List<String> = (e as? EleccionResumen.Nube)?.cadena.orEmpty()
+        .mapNotNull { nube.catalogo.deResumen(it) }.filter { it.entrenaConDatos }.map { it.nombre }
+
+    /**
+     * Guarda una plantilla propia con las opciones actuales (tipo, extensión) o, con [editar], la actualiza (nombre,
+     * instrucciones y las opciones actuales) y la deja elegida.
+     */
+    fun guardarPlantilla(editar: PlantillaPropia?, nombre: String, instrucciones: String) = cambiar { x ->
+        val tipo = x.tipos.firstOrNull() ?: TipoResumen.IDEAS.name
+        if (editar == null) {
+            val id = "propia_" + System.currentTimeMillis()
+            x.copy(plantilla = id, plantillasPropias = x.plantillasPropias + PlantillaPropia(id, nombre, tipo, x.extension, x.instrucciones))
+        } else {
+            val nueva = editar.copy(nombre = nombre, tipo = tipo, extension = x.extension, instrucciones = instrucciones)
+            x.copy(plantilla = editar.id, instrucciones = instrucciones,
+                plantillasPropias = x.plantillasPropias.map { if (it.id == editar.id) nueva else it })
+        }
+    }
+
+    fun borrarPlantilla(p: PlantillaPropia) = cambiar { x ->
+        x.copy(
+            plantillasPropias = x.plantillasPropias.filterNot { it.id == p.id },
+            plantilla = if (x.plantilla == p.id) AjustesResumen.PLANTILLA_AUTO else x.plantilla,
+        )
+    }
+
     fun aceptarAviso(p: Proveedor) {
         aceptadosAhora += p.id
         global.cambiarNube { it.copy(avisosAceptados = it.avisosAceptados + p.id) }
@@ -158,7 +185,8 @@ class ResumenViewModel @Inject constructor(
 
     private fun limiteDe(e: EleccionResumen): Int = when (e) {
         is EleccionResumen.Local -> local.maxTokensEntrada
-        is EleccionResumen.Nube -> e.cadena.mapNotNull { nube.catalogo.deResumen(it)?.maxTokensEntrada?.takeIf { m -> m > 0 } }.minOrNull() ?: 30_000
+        // El troceado se calcula para quien responde: la estimación, para el primero de la cadena.
+        is EleccionResumen.Nube -> e.cadena.firstOrNull()?.let { nube.catalogo.deResumen(it)?.maxTokensEntrada?.takeIf { m -> m > 0 } } ?: 30_000
         else -> local.maxTokensEntrada
     }
 
@@ -170,7 +198,7 @@ class ResumenViewModel @Inject constructor(
 
     private fun cupo(e: EleccionResumen): String? {
         val p = (e as? EleccionResumen.Nube)?.cadena?.firstOrNull()?.let { nube.catalogo.deResumen(it) } ?: return null
-        val u = usos.value[p.id] ?: EstadoUso()
+        val u = usos.value[SelectorResumen.clave(p.id)] ?: EstadoUso()
         val l = p.limites
         return when {
             l.peticionesDia != null -> contexto.getString(R.string.resumen_cupo_peticiones, p.nombre, (l.peticionesDia - u.dia.peticiones).coerceAtLeast(0))

@@ -52,4 +52,10 @@ object ModuloDatos {
 
     @Provides
     fun resumenDao(bd: BaseDatos): com.vozclara.app.datos.bd.ResumenDao = bd.resumenDao()
+
+    @Provides
+    fun busquedaDao(bd: BaseDatos): com.vozclara.app.datos.bd.BusquedaDao = bd.busquedaDao()
+
+    @Provides
+    fun chatDao(bd: BaseDatos): com.vozclara.app.datos.bd.ChatDao = bd.chatDao()
 }

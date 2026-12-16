@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Summarize
@@ -101,13 +102,14 @@ fun PantallaResumen(
     alGrabarImportar: () -> Unit,
     alTranscribir: () -> Unit = {},
     alAjustesResumen: () -> Unit = {},
+    alPreguntar: () -> Unit = {},
 ) {
     PantallaSinAudioActivo(
         icono = Icons.Rounded.Summarize,
         texto = stringResource(R.string.vacio_resumir),
         alElegirAudio = alElegirAudio,
         alGrabarImportar = alGrabarImportar,
-    ) { _ -> ContenidoResumen(hiltViewModel(), alTranscribir, alAjustesResumen) }
+    ) { _ -> ContenidoResumen(hiltViewModel(), alTranscribir, alAjustesResumen, alPreguntar) }
 }
 
 private sealed interface DialogoResumen {
@@ -118,11 +120,13 @@ private sealed interface DialogoResumen {
     data class Privacidad(val p: Proveedor, val regenerar: Resumen? = null) : DialogoResumen
     data class RegenerarEditado(val r: Resumen) : DialogoResumen
     data object Historial : DialogoResumen
-    data object GuardarPlantilla : DialogoResumen
+    /** [editar] != null: se edita esa plantilla propia; si no, se guarda una nueva con las opciones actuales. */
+    data class GuardarPlantilla(val editar: PlantillaPropia? = null) : DialogoResumen
+    data class BorrarPlantilla(val p: PlantillaPropia) : DialogoResumen
 }
 
 @Composable
-private fun ColumnScope.ContenidoResumen(vm: ResumenViewModel, alTranscribir: () -> Unit, alAjustes: () -> Unit) {
+private fun ColumnScope.ContenidoResumen(vm: ResumenViewModel, alTranscribir: () -> Unit, alAjustes: () -> Unit, alPreguntar: () -> Unit) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val e = estado ?: return
     val modo by vm.modo.collectAsStateWithLifecycle()
@@ -161,7 +165,7 @@ private fun ColumnScope.ContenidoResumen(vm: ResumenViewModel, alTranscribir: ()
 
     LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
         item(key = "form") {
-            FormularioResumen(vm, modo, a, e, alAjustes, alPedir = { el -> enviar(el, null) }, alGuardarPlantilla = { dialogo = DialogoResumen.GuardarPlantilla })
+            FormularioResumen(vm, modo, a, e, alAjustes, alPedir = { el -> enviar(el, null) }, alDialogo = { dialogo = it }, alPreguntar = alPreguntar)
         }
         if (lote != null) {
             item(key = "lote") { Lote(vm, lote, e.trabajos, modo, alDialogo = { dialogo = it }, alRegenerar = alRegenerar) }
@@ -220,16 +224,17 @@ private fun ColumnScope.ContenidoResumen(vm: ResumenViewModel, alTranscribir: ()
             },
             confirmButton = { TextButton(onClick = { dialogo = null }) { Text(stringResource(R.string.cerrar)) } },
         )
-        DialogoResumen.GuardarPlantilla -> DialogoGuardarPlantilla(alGuardar = { nombre ->
-            vm.cambiar { x ->
-                val id = "propia_" + System.currentTimeMillis()
-                x.copy(
-                    plantilla = id,
-                    plantillasPropias = x.plantillasPropias + PlantillaPropia(id, nombre, x.tipos.firstOrNull() ?: TipoResumen.IDEAS.name, x.extension, x.instrucciones),
-                )
-            }
+        is DialogoResumen.GuardarPlantilla -> DialogoGuardarPlantilla(d.editar, alGuardar = { nombre, instrucciones ->
+            vm.guardarPlantilla(d.editar, nombre, instrucciones)
             dialogo = null
         }, alCerrar = { dialogo = null })
+        is DialogoResumen.BorrarPlantilla -> AlertDialog(
+            onDismissRequest = { dialogo = null },
+            title = { Text(stringResource(R.string.resumen_plantilla_borrar_titulo, d.p.nombre)) },
+            text = { Text(stringResource(R.string.resumen_plantilla_borrar_desc)) },
+            confirmButton = { TextButton(onClick = { vm.borrarPlantilla(d.p); dialogo = null }) { Text(stringResource(R.string.borrar)) } },
+            dismissButton = { TextButton(onClick = { dialogo = null }) { Text(stringResource(R.string.cancelar)) } },
+        )
         null -> Unit
     }
 }
@@ -240,7 +245,7 @@ private fun stringTipo(vm: ResumenViewModel, r: Resumen): String = vm.titulo(r).
 @Composable
 private fun FormularioResumen(
     vm: ResumenViewModel, modo: ModoUso, a: AjustesResumen, e: EstadoResumen, alAjustes: () -> Unit,
-    alPedir: (EleccionResumen) -> Unit, alGuardarPlantilla: () -> Unit,
+    alPedir: (EleccionResumen) -> Unit, alDialogo: (DialogoResumen) -> Unit, alPreguntar: () -> Unit,
 ) {
     val medio = modo != ModoUso.SIMPLE
     val avanzado = modo == ModoUso.AVANZADO
@@ -258,6 +263,21 @@ private fun FormularioResumen(
                         FilterChip(selected = a.plantilla == p.id, onClick = {
                             vm.cambiar { it.copy(plantilla = p.id, tipos = listOf(p.tipo), extension = p.extension, instrucciones = p.instrucciones) }
                         }, label = { Text(p.nombre) })
+                    }
+                }
+                // Plantillas propias desde Medio: guardar las opciones actuales, editar o borrar la elegida.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val propia = a.plantillasPropias.firstOrNull { it.id == a.plantilla }
+                    TextButton(onClick = { alDialogo(DialogoResumen.GuardarPlantilla()) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.resumen_guardar_plantilla))
+                    }
+                    if (propia != null) {
+                        TextButton(onClick = { alDialogo(DialogoResumen.GuardarPlantilla(propia)) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.resumen_plantilla_editar))
+                        }
+                        TextButton(onClick = { alDialogo(DialogoResumen.BorrarPlantilla(propia)) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.resumen_plantilla_borrar))
+                        }
                     }
                 }
                 Titulo(R.string.resumen_extension)
@@ -298,7 +318,7 @@ private fun FormularioResumen(
                     }
                 }
             }
-            if (avanzado) OpcionesAvanzadas(vm, a, e, alGuardarPlantilla)
+            if (avanzado) OpcionesAvanzadas(vm, a, e)
             val el = remember(a, modo, e) { vm.eleccion() }
             Motor(vm, el, alAjustes)
             val n = vm.tiposElegidos().size
@@ -309,6 +329,11 @@ private fun FormularioResumen(
             ) {
                 Icon(Icons.Rounded.Summarize, null); Spacer(Modifier.width(8.dp))
                 Text(if (n > 1) stringResource(R.string.resumen_boton_varios, n) else stringResource(R.string.resumen_boton))
+            }
+            // Chat con el audio (E §9.1).
+            OutlinedButton(onClick = alPreguntar, enabled = e.transcripcion != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.QuestionAnswer, null); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.chat_preguntar_audio))
             }
         }
     }
@@ -354,12 +379,17 @@ private fun Motor(vm: ResumenViewModel, el: EleccionResumen, alAjustes: () -> Un
             Text(texto, style = MaterialTheme.typography.bodyMedium,
                 color = if (problema) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant)
             if (accion != null) TextButton(onClick = alAjustes, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(accion)) }
+            // Aviso permanente (E §7): servicios de la cadena que pueden usar el texto para entrenar.
+            vm.queEntrenan(el).takeIf { it.isNotEmpty() }?.let { nombres ->
+                Text(stringResource(R.string.resumen_aviso_entrena, nombres.joinToString(", ")), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun OpcionesAvanzadas(vm: ResumenViewModel, a: AjustesResumen, e: EstadoResumen, alGuardarPlantilla: () -> Unit) {
+private fun OpcionesAvanzadas(vm: ResumenViewModel, a: AjustesResumen, e: EstadoResumen) {
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     when (a.motor) {
         MotorResumenElegido.NUBE.name -> {
@@ -428,7 +458,6 @@ private fun OpcionesAvanzadas(vm: ResumenViewModel, a: AjustesResumen, e: Estado
             )
         }
     }
-    OutlinedButton(onClick = alGuardarPlantilla, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.resumen_guardar_plantilla)) }
 }
 
 /** Pestañas de un lote (un resumen por tipo pedido a la vez). */
@@ -569,16 +598,23 @@ private fun DialogoEditar(r: Resumen, alGuardar: (String) -> Unit, alCerrar: () 
 }
 
 @Composable
-private fun DialogoGuardarPlantilla(alGuardar: (String) -> Unit, alCerrar: () -> Unit) {
-    var nombre by rememberSaveable { mutableStateOf("") }
+private fun DialogoGuardarPlantilla(editar: PlantillaPropia?, alGuardar: (String, String) -> Unit, alCerrar: () -> Unit) {
+    var nombre by rememberSaveable { mutableStateOf(editar?.nombre.orEmpty()) }
+    var instrucciones by rememberSaveable { mutableStateOf(editar?.instrucciones.orEmpty()) }
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text(stringResource(R.string.resumen_guardar_plantilla)) },
+        title = { Text(stringResource(if (editar != null) R.string.resumen_plantilla_editar else R.string.resumen_guardar_plantilla)) },
         text = {
-            OutlinedTextField(value = nombre, onValueChange = { nombre = it }, label = { Text(stringResource(R.string.resumen_nombre_plantilla)) },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = nombre, onValueChange = { nombre = it }, label = { Text(stringResource(R.string.resumen_nombre_plantilla)) },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
+                if (editar != null) {
+                    OutlinedTextField(value = instrucciones, onValueChange = { instrucciones = it }, label = { Text(stringResource(R.string.resumen_instrucciones)) }, minLines = 2)
+                }
+                Text(stringResource(R.string.resumen_plantilla_guarda_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         },
-        confirmButton = { TextButton(onClick = { alGuardar(nombre.trim()) }, enabled = nombre.isNotBlank()) { Text(stringResource(R.string.guardar)) } },
+        confirmButton = { TextButton(onClick = { alGuardar(nombre.trim(), instrucciones) }, enabled = nombre.isNotBlank()) { Text(stringResource(R.string.guardar)) } },
         dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
     )
 }

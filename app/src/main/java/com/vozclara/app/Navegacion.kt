@@ -145,6 +145,7 @@ fun AppVozClara(
         destino.es(RutaAjustes) -> stringResource(R.string.destino_ajustes)
         seccion != null -> stringResource(SeccionAjustes.desde(seccion).titulo)
         destino.es(RutaBusqueda) -> stringResource(R.string.destino_busqueda)
+        destino.es(RutaChat) -> stringResource(R.string.destino_chat)
         destino.es(RutaTrabajos) -> stringResource(R.string.destino_trabajos)
         destino.es(RutaPapelera) -> stringResource(R.string.destino_papelera)
         else -> Destino.entries.firstOrNull { destino.es(it.ruta) }?.let { stringResource(it.titulo) }.orEmpty()
@@ -220,19 +221,34 @@ fun AppVozClara(
                     PantallaTranscripcion(elegirAudio, grabarImportar, alVerTexto = { nav.irADestino(RutaTexto) },
                         alAbrirModelos = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_VOZ.name)) { launchSingleTop = true } })
                 }
-                composable<RutaTexto> { PantallaTexto(elegirAudio, grabarImportar, alTranscribir = { nav.irADestino(RutaTranscripcion) }) }
+                composable<RutaTexto> {
+                    PantallaTexto(elegirAudio, grabarImportar, alTranscribir = { nav.irADestino(RutaTranscripcion) },
+                        alPreguntar = { nav.navigate(RutaChat) { launchSingleTop = true } })
+                }
                 composable<RutaResumen> {
                     PantallaResumen(
                         elegirAudio, grabarImportar,
                         alTranscribir = { nav.irADestino(RutaTranscripcion) },
                         alAjustesResumen = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_RESUMEN.name)) { launchSingleTop = true } },
+                        alPreguntar = { nav.navigate(RutaChat) { launchSingleTop = true } },
+                    )
+                }
+                composable<RutaChat> {
+                    com.vozclara.app.chat.PantallaChat(
+                        elegirAudio, grabarImportar,
+                        alTranscribir = { nav.irADestino(RutaTranscripcion) },
+                        alAjustes = { nav.navigate(RutaAjustesSeccion(SeccionAjustes.MODELOS_RESUMEN.name)) { launchSingleTop = true } },
                     )
                 }
                 composable<RutaGestion> { PantallaGestion(grabarImportar, alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } }) }
                 composable<RutaPapelera> { PantallaPapelera() }
                 composable<RutaAjustes> { PantallaAjustes(alAbrir = { nav.navigate(RutaAjustesSeccion(it.name)) }) }
                 composable<RutaAjustesSeccion> { e -> PantallaSeccionAjustes(SeccionAjustes.desde(e.toRoute<RutaAjustesSeccion>().seccion)) }
-                composable<RutaBusqueda> { PantallaBusqueda() }
+                composable<RutaBusqueda> {
+                    PantallaBusqueda(alAbrir = { d ->
+                        nav.irADestino(if (d == com.vozclara.app.busqueda.DestinoBusqueda.RESUMIR) RutaResumen else RutaTexto)
+                    })
+                }
                 composable<RutaTrabajos> { PantallaTrabajos() }
             }
         }

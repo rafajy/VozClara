@@ -57,6 +57,15 @@ class MedidorVivo @Inject constructor(
                     anotar("$segundos s · $hilos hilos · audio_ctx $audioCtx → ${System.currentTimeMillis() - t} ms (r=$r)")
                 }
             }
+            // Fase 13: lo que el vivo hace distinto de la medida aislada. Prompt de estilo + texto anterior (como en el
+            // vivo) y codificador completo (latencia «Estable»), con 4 hilos y 2 s de audio.
+            val pcm2 = PreparadorAsr.leer(wav, 0, 2_000L).let { it.copyOf(it.size + DetectorVoz.FRECUENCIA * MotorVivoLocal.RELLENO_MS / 1000) }
+            val prompt = com.vozclara.app.motores.asr.Prompt.inicial("") + " " + "y entonces dijimos que la reunión sería el martes por la mañana para revisar los presupuestos del próximo trimestre con todo el equipo".take(MotorVivoLocal.CONTEXTO_CARACTERES)
+            for ((nombre, ctxAudio, p) in listOf(Triple("con prompt", MotorVivoLocal.audioCtx(pcm2.size), prompt), Triple("codificador completo", 0, ""))) {
+                val t = System.currentTimeMillis()
+                val r = Whisper.transcribir(ctx, pcm2, 4, 1, 0f, 0.6f, p, 0, ctxAudio, true, oyente)
+                anotar("2 s · 4 hilos · $nombre → ${System.currentTimeMillis() - t} ms (r=$r)")
+            }
         } finally {
             Whisper.liberar(ctx)
         }

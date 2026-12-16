@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 @Serializable object RutaAjustes
 @Serializable data class RutaAjustesSeccion(val seccion: String)
 @Serializable object RutaBusqueda
+@Serializable object RutaChat
 @Serializable object RutaTrabajos
 @Serializable object RutaPapelera
 

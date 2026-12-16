@@ -182,7 +182,7 @@ fun LazyListScope.ListaNube(
         }
     }
     items(if (resumen) vm.ordenadosResumen(a) else vm.ordenados(a), key = { "nube_" + it.id }) { p ->
-        TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = false, resumen = resumen)
+        TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[if (resumen) com.vozclara.app.resumen.SelectorResumen.clave(p.id) else p.id] ?: EstadoUso(), inicialAbierta = false, resumen = resumen)
     }
 }
 
@@ -387,7 +387,7 @@ fun AsistenteConectarGratis(vm: NubeViewModel, alCerrar: () -> Unit, alVerTodos:
                     val p = vm.proveedor(id) ?: return@forEach
                     Text(stringResource(para), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).semantics { heading() })
-                    TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[p.id] ?: EstadoUso(), inicialAbierta = true, resumen = id == "gemini")
+                    TarjetaProveedor(vm, p, a, modo, p.id in configurados, usos[if (id == "gemini") com.vozclara.app.resumen.SelectorResumen.clave(p.id) else p.id] ?: EstadoUso(), inicialAbierta = true, resumen = id == "gemini")
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                     if (alVerTodos != null) TextButton(onClick = { alCerrar(); alVerTodos() }, modifier = Modifier.heightIn(min = 48.dp)) {

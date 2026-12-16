@@ -94,12 +94,12 @@ class ResumenWorker @AssistedInject constructor(
             } else {
                 try {
                     hayRespaldo = p.respaldoLocal?.let { modelos.instalado(it) } == true
-                    var usado: Pair<String, String>? = null
-                    val res = Resumidor(textos, maxEntradaNube(p)) { pet, alTexto ->
-                        nube.generar(p.nube, p.modelosNube, pet, ::avisarCambio).also { usado = it.proveedor.id to it.modelo }.respuesta.texto
-                            .also(alTexto)
-                    }.resumir(p, lineas, propia, ::informar) { escribir(r.id, it) }
-                    motor = usado?.first.orEmpty(); modelo = usado?.second.orEmpty()
+                    // Si un proveedor falla por cupo o clave, el resumen se rehace con el siguiente y con su tamaño de trozo.
+                    val (res, pv) = nube.conCadena(p.nube, p.modelosNube, ::avisarCambio) { pv ->
+                        Resumidor(textos, pv.maxEntrada) { pet, alTexto -> pv.generar(pet).texto.also(alTexto) }
+                            .resumir(p, lineas, propia, ::informar) { escribir(r.id, it) }
+                    }
+                    motor = pv.proveedor.id; modelo = pv.modelo
                     res
                 } catch (e: ErrorNube) {
                     val pasajero = e.tipo in listOf(TipoErrorNube.CUPO, TipoErrorNube.CREDITO, TipoErrorNube.LIMITE, TipoErrorNube.RED, TipoErrorNube.SERVIDOR)
@@ -173,9 +173,6 @@ class ResumenWorker @AssistedInject constructor(
         return resumidor.resumir(p, lineas, propia, ::informar) { escribir(id, it) }
     }
 
-    /** El trozo se calcula para el proveedor más pequeño de la cadena (por si hay que cambiar a mitad). */
-    private fun maxEntradaNube(p: PeticionResumen): Int =
-        p.nube.mapNotNull { id -> gestorNube.catalogo.deResumen(id)?.maxTokensEntrada?.takeIf { it > 0 } }.minOrNull() ?: 30_000
 
     /** Guarda el texto parcial como mucho cada 700 ms (el que se ve mientras se genera). */
     private fun escribir(id: Long, md: String) {

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -104,13 +105,13 @@ import com.vozclara.app.exportar.OpcionesExport
 import kotlinx.coroutines.launch
 
 @Composable
-fun PantallaTexto(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit, alTranscribir: () -> Unit = {}, vm: TextoViewModel = hiltViewModel()) {
+fun PantallaTexto(alElegirAudio: () -> Unit, alGrabarImportar: () -> Unit, alTranscribir: () -> Unit = {}, alPreguntar: () -> Unit = {}, vm: TextoViewModel = hiltViewModel()) {
     PantallaSinAudioActivo(
         icono = Icons.AutoMirrored.Rounded.Article,
         texto = stringResource(R.string.vacio_texto),
         alElegirAudio = alElegirAudio,
         alGrabarImportar = alGrabarImportar,
-    ) { _ -> ContenidoTexto(vm, alTranscribir) }
+    ) { _ -> ContenidoTexto(vm, alTranscribir, alPreguntar) }
 }
 
 /** Diálogo abierto en la pantalla Texto. */
@@ -127,7 +128,7 @@ private sealed interface Dialogo {
 }
 
 @Composable
-private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> Unit) {
+private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> Unit, alPreguntar: () -> Unit) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val e = estado
     if (e == null) {
@@ -233,6 +234,8 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
         // Lo que no cabe se desplaza; hablantes y el menú ⋮ quedan siempre visibles a la derecha.
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                // Chat con el audio (E §9.1), en los tres modos.
+                IconButton(onClick = alPreguntar) { Icon(Icons.Rounded.QuestionAnswer, stringResource(R.string.chat_preguntar)) }
                 IconButton(onClick = { copiar(vm.textoPlano(mostrarTurnos)) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.copiar)) }
                 IconButton(onClick = { compartirTexto() }) { Icon(Icons.Rounded.Share, stringResource(R.string.compartir)) }
                 if (medio) {

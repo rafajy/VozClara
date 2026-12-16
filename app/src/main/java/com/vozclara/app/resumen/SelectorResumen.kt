@@ -42,7 +42,7 @@ object SelectorResumen {
         val localOk = local != null && instalado(local)
         val exacto = a.proveedor.takeIf { modo == ModoUso.AVANZADO && motor == MotorResumenElegido.NUBE }
         val permitidos = ordenar(catalogo, nube).filter { it.id in configurados }.let { l -> if (exacto != null) l.filter { it.id == exacto } else l }
-        val cadena = permitidos.filter { !LogicaCupos.agotado(it, usos[it.id] ?: EstadoUso()) }
+        val cadena = permitidos.filter { !LogicaCupos.agotado(it, usos[clave(it.id)] ?: EstadoUso()) }
         val sinNube = when {
             nube.soloLocal -> MotivoSinNube.SOLO_LOCAL
             permitidos.isEmpty() -> MotivoSinNube.SIN_CLAVES
@@ -77,6 +77,6 @@ object SelectorResumen {
             .map { it.value }
     }
 
-    /** Clave del modelo elegido en [AjustesNube.modelos]: los de resumen van con prefijo para no pisar los de voz. */
-    fun clave(id: String) = "llm:$id"
+    /** Clave del modelo elegido en [AjustesNube.modelos] y del contador de uso: con prefijo para no pisar los de voz. */
+    fun clave(id: String) = com.vozclara.app.motores.llm.UsoLlm.clave(id)
 }

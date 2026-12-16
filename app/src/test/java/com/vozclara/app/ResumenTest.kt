@@ -166,8 +166,11 @@ class ResumenTest {
         assertEquals(listOf("anthropic", "openai"), conPago.cadena.takeLast(2))
         assertEquals("openai/gpt-oss-120b", n.modelos["groq"])
         // Agotado por tokens del día → fuera de la cadena.
-        val agotado = mapOf("groq" to EstadoUso(dia = SumaUso(1, 0, 200_000)))
+        val agotado = mapOf("llm:groq" to EstadoUso(dia = SumaUso(1, 0, 200_000)))
         assertFalse("groq" in (elegir(a = a, configurados = todos, usos = agotado) as EleccionResumen.Nube).cadena)
+        // El uso de transcripción de Groq («groq») no cuenta para el cupo de resumen («llm:groq»).
+        val soloVoz = mapOf("groq" to EstadoUso(dia = SumaUso(1, 0, 200_000)))
+        assertTrue("groq" in (elegir(a = a, configurados = todos, usos = soloVoz) as EleccionResumen.Nube).cadena)
     }
 
     // ── Clientes de nube ──
