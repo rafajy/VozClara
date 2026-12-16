@@ -138,7 +138,8 @@ class FlujoAutomatico @Inject constructor(
         // Hablantes: con la huella de voz descargada (o si la nube los reconoce); si no, se transcribe sin ellos.
         val nubeHablantes = opciones.nube.firstOrNull()?.let { nube.proveedor(it)?.hablantes } == true
         val hablantes = if (huellaOk || nubeHablantes) PreajustesHablantes.resolver(ModoUso.SIMPLE, a.transcripcion.hablantes, Cpu.nucleosGrandes()) else null
-        cola.encolarTranscripcion(audioId, opciones.copy(conHablantes = hablantes != null), null, null, hablantes, flujo = codificar(resto))
+        // Respeta «Transcribir el audio mejorado» aunque el flujo use la elección automática (Simple).
+        cola.encolarTranscripcion(audioId, opciones.copy(conHablantes = hablantes != null, usarTratado = a.transcripcion.usarTratado), null, null, hablantes, flujo = codificar(resto))
     }
 
     private suspend fun resumir(audioId: Long, nombre: String) {

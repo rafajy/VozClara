@@ -82,6 +82,7 @@ class SistemaViewModel @Inject constructor(
     private val prueba: PruebaRendimiento,
 ) : ViewModel() {
     val ajustes = global.ajustes
+    fun marcarTutorialVisto() = global.marcarTutorialVisto()
 
     // ── Privacidad ──
     fun cambiarPrivacidad(c: (AjustesPrivacidad) -> AjustesPrivacidad) = global.cambiarPrivacidad(c)
@@ -103,7 +104,7 @@ class SistemaViewModel @Inject constructor(
             var originales = 0L; var tratados = 0L; var caches = 0L
             for (d in audios) for (f in d.walkTopDown().filter { it.isFile }) when {
                 d.name.startsWith(".") -> caches += f.length()
-                f.name == ArchivosAudio.NOMBRE_PCM16K || f.name == ArchivosAudio.NOMBRE_ONDA -> caches += f.length()
+                f.name == ArchivosAudio.NOMBRE_PCM16K || f.name.startsWith(ArchivosAudio.PREFIJO_PCM16K_TRATADO) || f.name == ArchivosAudio.NOMBRE_ONDA -> caches += f.length()
                 f.name.startsWith(PREFIJO_TRATADO) -> tratados += f.length()
                 else -> originales += f.length()
             }
@@ -124,7 +125,9 @@ class SistemaViewModel @Inject constructor(
                     .any { it.state == WorkInfo.State.RUNNING }
             }.getOrDefault(true) || trabajoCopia.value?.state == WorkInfo.State.RUNNING
             if (!ocupado) File(archivos.raiz, "audios").listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }.forEach { d ->
-                File(d, ArchivosAudio.NOMBRE_PCM16K).takeIf { it.isFile }?.let { liberado += it.length(); it.delete() }
+                d.listFiles().orEmpty().filter {
+                    it.isFile && (it.name == ArchivosAudio.NOMBRE_PCM16K || it.name.startsWith(ArchivosAudio.PREFIJO_PCM16K_TRATADO))
+                }.forEach { liberado += it.length(); it.delete() }
             }
             // La caché compilada de Gemma («litertlm») se conserva: rehacerla tarda y puede estar en uso.
             val enUso = if (ocupado) setOf("litertlm", "copia", "tratamiento") else setOf("litertlm")

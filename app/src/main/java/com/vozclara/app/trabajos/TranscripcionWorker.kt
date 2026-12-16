@@ -16,6 +16,9 @@ import com.vozclara.app.datos.bd.Trabajo
 import com.vozclara.app.datos.bd.TrabajoDao
 import com.vozclara.app.datos.bd.Transcripcion
 import com.vozclara.app.datos.bd.TranscripcionDao
+import com.vozclara.app.datos.bd.TratamientoDao
+import com.vozclara.app.tratamiento.DatosTratar
+import com.vozclara.app.tratamiento.MapaCadena
 import com.vozclara.app.motores.asr.AudioPcm
 import com.vozclara.app.motores.asr.ErrorTranscripcion
 import com.vozclara.app.motores.asr.MotorWhisperLocal
@@ -72,6 +75,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private val hablantes: MotorHablantesLocal,
     private val hablanteDao: HablanteDao,
     private val flujo: FlujoAutomatico,
+    private val tratamiento: TratamientoDao,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
@@ -115,8 +119,16 @@ class TranscripcionWorker @AssistedInject constructor(
         try {
             etapa(ETAPA_PREPARANDO, 0f, null)
             runCatching { setForeground(primerPlano(0f, texto(R.string.etapa_preparando))) }
-            val original = archivos.absoluta(audio.rutaOriginal)
-            val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
+            // La versión tratada vigente (si se pidió y existe); «Volver a reconocer hablantes» usa el original,
+            // como los tiempos de la transcripción base.
+            val tratada = if (baseId == null && opciones.usarTratado) versionTratada(audio.id) else null
+            val original = tratada?.archivo ?: archivos.absoluta(audio.rutaOriginal)
+            val wav = File(archivos.carpeta(audio.id), tratada?.cache ?: ArchivosAudio.NOMBRE_PCM16K)
+            // Solo se guarda la caché de la versión vigente.
+            if (tratada != null) archivos.carpeta(audio.id).listFiles().orEmpty()
+                .filter { it.name.startsWith(ArchivosAudio.PREFIJO_PCM16K_TRATADO) && it.name != tratada.cache && !it.name.endsWith(".tmp") }
+                .forEach { it.delete() }
+            val mapa = tratada?.mapa?.takeIf { it.cambia }
             val duracion = PreparadorAsr.preparar(applicationContext, original, wav, { p ->
                 actualizar(ETAPA_PREPARANDO, p * PESO_PREPARAR, null)
             }, { isStopped })
@@ -130,15 +142,20 @@ class TranscripcionWorker @AssistedInject constructor(
                 terminarBien(copia.id, audio.id, inicio)
                 return@withContext Result.success()
             }
-            val desde = inputData.getLong(CLAVE_DESDE, -1).takeIf { it >= 0 }?.coerceAtMost(duracion) ?: 0L
-            val hasta = inputData.getLong(CLAVE_HASTA, -1).takeIf { it > desde }?.coerceAtMost(duracion) ?: duracion
+            // Los límites del fragmento llegan en la línea de tiempo del original.
+            val desdeOrig = inputData.getLong(CLAVE_DESDE, -1).takeIf { it >= 0 }
+            val hastaOrig = inputData.getLong(CLAVE_HASTA, -1).takeIf { it > (desdeOrig ?: 0L) }
+            val desde = desdeOrig?.let { mapa?.aTratado(it) ?: it }?.coerceAtMost(duracion) ?: 0L
+            val hasta = hastaOrig?.let { mapa?.aTratado(it) ?: it }?.takeIf { it > desde }?.coerceAtMost(duracion) ?: duracion
             val esFragmento = desde > 0 || hasta < duracion
             transcripcionId = transcripciones.insertar(
                 Transcripcion(
                     audioId = audio.id,
                     motor = opciones.nube.firstOrNull() ?: motor.id,
                     modelo = opciones.nube.firstOrNull()?.let { opciones.modelosNube[it] } ?: opciones.modelo,
-                    fragmentoInicioMs = desde.takeIf { esFragmento }, fragmentoFinMs = hasta.takeIf { esFragmento },
+                    fragmentoInicioMs = (desdeOrig ?: 0L).takeIf { esFragmento },
+                    fragmentoFinMs = (hastaOrig ?: audio.duracionMs).takeIf { esFragmento },
+                    fuente = if (tratada != null) Transcripcion.FUENTE_TRATADO else Transcripcion.FUENTE_ORIGINAL,
                     opcionesJson = ColaTrabajos.escribirOpciones(opciones),
                 ),
             )
@@ -158,7 +175,7 @@ class TranscripcionWorker @AssistedInject constructor(
                 // Los segmentos llegan desde el hilo nativo: se guardan en orden con un canal.
                 val canal = Channel<SegmentoAsr>(Channel.UNLIMITED)
                 val guardador = launch {
-                    for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, s)))
+                    for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, aOriginal(s, mapa))))
                 }
                 fun avance(p: Float, etapa: String) {
                     val total = PESO_PREPARAR + p * (finAsr - PESO_PREPARAR)
@@ -184,10 +201,11 @@ class TranscripcionWorker @AssistedInject constructor(
             if (enNube) transcripciones.cambiarMotor(transcripcionId, resultado.motor, resultado.modelo)
             if (opcionesHablantes != null) {
                 val pcm = AudioPcm(wav, duracion, desde, hasta)
-                val segs = transcripciones.segmentos(transcripcionId).map(::aAsr)
+                // Los hablantes se buscan en el audio transcrito (el tratado), así que los tiempos vuelven a su línea.
+                val segs = transcripciones.segmentos(transcripcionId).map(::aAsr).map { aTratado(it, mapa) }
                 // Si falla el reconocimiento de hablantes, la transcripción (que ya costó tiempo o cupo) se guarda sin ellos.
                 avisoHablantes = try {
-                    reconocer(transcripcionId, pcm, segs, resultado.segmentos, opcionesHablantes, finAsr); null
+                    reconocer(transcripcionId, pcm, segs, resultado.segmentos, opcionesHablantes, finAsr, mapa); null
                 } catch (e: ErrorTranscripcion) { mensajeHablantes(e) } catch (e: OutOfMemoryError) { texto(R.string.trabajo_error_memoria) }
             }
             terminarBien(transcripcionId, audio.id, inicio, avisoHablantes)
@@ -242,6 +260,20 @@ class TranscripcionWorker @AssistedInject constructor(
         else -> texto(R.string.trabajo_error_motor)
     }
 
+    /** [cache]: nombre de su caché de 16 kHz, con la firma de la cadena (otra versión → otra caché). */
+    private class Tratada(val archivo: File, val mapa: MapaCadena, val cache: String)
+
+    /** Versión tratada vigente con su mapa de tiempos (solo las operaciones que contiene), o null si no hay o falta el archivo. */
+    private suspend fun versionTratada(audioId: Long): Tratada? {
+        val v = tratamiento.version(audioId) ?: return null
+        val archivo = archivos.absoluta(v.ruta).takeIf { it.isFile && it.length() > 0 } ?: return null
+        val datos = DatosTratar(audios.obtener(audioId) ?: return null, tratamiento.todas(audioId), v)
+        // Una versión que no corresponde a ningún prefijo de la cadena activa (cambio a medias) no se usa.
+        if (datos.renderizadas.isEmpty()) return null
+        val firma = v.firmaCadena.filter { it.isLetterOrDigit() }.take(24)
+        return Tratada(archivo, datos.mapa, "${ArchivosAudio.PREFIJO_PCM16K_TRATADO}$firma.wav")
+    }
+
     /** «Reconocer hablantes» sobre una transcripción ya hecha: copia sus segmentos en una versión nueva con hablantes. */
     private class Copia(val id: Long, val base: Transcripcion, val segs: List<SegmentoAsr>)
 
@@ -265,7 +297,10 @@ class TranscripcionWorker @AssistedInject constructor(
      * si todas vienen de un único trozo; si no (o no hay), sherpa-onnx en el móvil. Sin huella de voz descargada y
      * con etiquetas de varios trozos de la nube, se usan esas (cada trozo con sus propios hablantes).
      */
-    private suspend fun reconocer(id: Long, pcm: AudioPcm, segs: List<SegmentoAsr>, deNube: List<SegmentoAsr>, o: OpcionesHablantes, desde: Float) {
+    private suspend fun reconocer(
+        id: Long, pcm: AudioPcm, segs: List<SegmentoAsr>, deNube: List<SegmentoAsr>, o: OpcionesHablantes, desde: Float,
+        mapa: MapaCadena? = null,
+    ) {
         if (segs.isEmpty()) return
         etapa(ETAPA_HABLANTES, desde, null)
         runCatching { setForeground(primerPlano(desde, texto(R.string.etapa_hablantes))) }
@@ -298,7 +333,7 @@ class TranscripcionWorker @AssistedInject constructor(
             colorArgb = ColoresHablantes.VARIOS, orden = indiceVarios, varios = true)
         val entidades = alineados.map { s ->
             val h = if (s.hablante == AlineadorHablantes.VARIOS) indiceVarios else s.hablante
-            aEntidad(id, s.segmento).copy(hablanteId = h.toLong())
+            aEntidad(id, aOriginal(s.segmento, mapa)).copy(hablanteId = h.toLong())
         }
         withContext(NonCancellable) { transcripciones.ponerHablantes(id, lista, entidades) }
     }
@@ -395,6 +430,25 @@ class TranscripcionWorker @AssistedInject constructor(
         const val ETAPA_NUBE = "nube:"
         private const val PESO_PREPARAR = 0.1f
         private val json = Json { encodeDefaults = true }
+
+        /** Tiempos del audio tratado → tiempos del original (segmento y palabras). */
+        fun aOriginal(s: SegmentoAsr, mapa: MapaCadena?): SegmentoAsr = if (mapa == null) s else convertir(s, mapa::aOriginal, true)
+
+        fun aTratado(s: SegmentoAsr, mapa: MapaCadena?): SegmentoAsr = if (mapa == null) s else convertir(s, mapa::aTratado, false)
+
+        /**
+         * Al pasar al original, un fin que cae justo en una unión no debe cubrir el hueco quitado (aOriginal lleva
+         * la unión al final del hueco): se convierte el último instante incluido, como en MapaCadena.reubicar.
+         */
+        private fun convertir(s: SegmentoAsr, f: (Long) -> Long, finExclusivo: Boolean): SegmentoAsr {
+            fun fin(inicio: Long, finMs: Long): Long =
+                (if (finExclusivo && finMs > inicio) f(finMs - 1) + 1 else f(finMs))
+            val i = f(s.inicioMs)
+            return s.copy(
+                inicioMs = i, finMs = fin(s.inicioMs, s.finMs).coerceAtLeast(i),
+                palabras = s.palabras.map { p -> val pi = f(p.inicioMs); p.copy(inicioMs = pi, finMs = fin(p.inicioMs, p.finMs).coerceAtLeast(pi)) },
+            )
+        }
 
         fun aAsr(s: Segmento) = SegmentoAsr(
             s.inicioMs, s.finMs, s.texto, s.confianza,

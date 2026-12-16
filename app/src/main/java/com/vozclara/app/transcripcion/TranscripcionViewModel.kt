@@ -148,9 +148,20 @@ class TranscripcionViewModel @Inject constructor(
     }
 
     /** Empieza a transcribir el audio activo (o el fragmento [desdeMs, hastaMs)); con [conHablantes], también quién habla. */
+    /** Última petición de esta pantalla (audio, fragmento, hablantes), para que «Reintentar» repita lo mismo. */
+    private var ultima: Triple<Long, Pair<Long?, Long?>, Boolean>? = null
+
+    /** «Reintentar» tras un error: repite la última petición del mismo audio; si no se conoce (otra sesión, «Hacerlo todo»), una completa. */
+    fun reintentar(t: Trabajo) {
+        if (t.tipo == Trabajo.TIPO_HABLANTES) { reconocerHablantes(); return }
+        val u = ultima?.takeIf { it.first == t.audioId }
+        if (u != null) transcribir(u.second.first, u.second.second, u.third) else transcribir()
+    }
+
     fun transcribir(desdeMs: Long? = null, hastaMs: Long? = null, conHablantes: Boolean = false) {
         viewModelScope.launch {
             val id = audioId.first() ?: return@launch
+            ultima = Triple(id, desdeMs to hastaMs, conHablantes)
             val a = global.ajustes.first() ?: return@launch
             // Lee /sys, comprueba archivos y descifra claves: fuera del hilo principal.
             val e = withContext(Dispatchers.IO) {

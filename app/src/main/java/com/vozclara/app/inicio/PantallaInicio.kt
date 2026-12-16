@@ -29,6 +29,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,6 +81,10 @@ class InicioViewModel @Inject constructor(
     val recientes: StateFlow<List<AudioConEstado>> = gestion.observarRecientesConEstado(3)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun activar(id: Long) = global.cambiarAudioActivo(id)
+    /** El tutorial se ofrece en Inicio hasta que se ve o se descarta (null mientras cargan los ajustes). */
+    val ofrecerTutorial: StateFlow<Boolean> = global.ajustes.map { it != null && !it.tutorialVisto }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun marcarTutorialVisto() = global.marcarTutorialVisto()
 }
 
 @Composable
@@ -82,6 +93,9 @@ fun PantallaInicio(
     vm: InicioViewModel = hiltViewModel(),
 ) {
     val recientes by vm.recientes.collectAsStateWithLifecycle()
+    val ofrecerTutorial by vm.ofrecerTutorial.collectAsStateWithLifecycle()
+    var verTutorial by rememberSaveable { mutableStateOf(false) }
+    if (verTutorial) com.vozclara.app.comun.ui.DialogoTutorial { verTutorial = false; vm.marcarTutorialVisto() }
     val avisos = LocalAvisos.current
     val sinAudio = stringResource(R.string.inicio_hacerlo_todo_sin_audio)
     val enMarcha = stringResource(R.string.inicio_hacerlo_todo_en_marcha)
@@ -117,6 +131,29 @@ fun PantallaInicio(
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.inicio_hacerlo_todo))
+                    }
+                }
+            }
+        }
+        if (ofrecerTutorial) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.animateItem(),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.tutorial_inicio_titulo), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.tutorial_inicio_texto), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            Button(onClick = { verTutorial = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.tutorial_ver))
+                            }
+                            TextButton(onClick = vm::marcarTutorialVisto, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.tutorial_inicio_ahora_no))
+                            }
+                        }
                     }
                 }
             }
@@ -182,11 +219,13 @@ private fun TarjetaFuncion(d: Destino, alPulsar: () -> Unit) {
             Icon(d.iconoSeleccionado, contentDescription = null, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(8.dp))
             Text(stringResource(d.titulo), style = MaterialTheme.typography.titleMedium)
+            val lineasSub = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 4 else 2
             Text(
                 stringResource(d.subtitulo),
                 style = MaterialTheme.typography.bodySmall,
-                minLines = 2,
-                maxLines = 2,
+                // Con letra muy grande el subtítulo puede ocupar hasta 4 líneas (todas las tarjetas igual de altas).
+                minLines = lineasSub,
+                maxLines = lineasSub,
                 overflow = TextOverflow.Ellipsis,
             )
         }

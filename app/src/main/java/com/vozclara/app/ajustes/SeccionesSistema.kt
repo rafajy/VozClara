@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Help
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Mic
@@ -267,6 +268,7 @@ internal fun SeccionDiagnostico(alModelosVoz: () -> Unit, vm: SistemaViewModel =
     val micro by vm.micro.collectAsStateWithLifecycle()
     val probando by vm.probandoMicro.collectAsStateWithLifecycle()
     var dialogo by remember { mutableStateOf<Int?>(null) }
+    var tutorialDesdeGuia by remember { mutableStateOf(false) }
     val sinPermiso = stringResource(R.string.diag_micro_permiso)
     val vacio = stringResource(R.string.diag_registro_vacio)
     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -296,13 +298,22 @@ internal fun SeccionDiagnostico(alModelosVoz: () -> Unit, vm: SistemaViewModel =
         }
         FilaAccion(stringResource(R.string.diag_registro_borrar), null, Icons.Rounded.Delete) { vm.borrarRegistro(); avisos.mostrar(vacio) }
         Cabecera(stringResource(R.string.diag_recursos))
+        FilaAccion(stringResource(R.string.tutorial), stringResource(R.string.tutorial_desc), Icons.Rounded.School) { dialogo = R.string.tutorial }
         FilaAccion(stringResource(R.string.diag_guia), stringResource(R.string.diag_guia_desc), Icons.Rounded.Help) { dialogo = R.string.diag_guia }
         FilaAccion(stringResource(R.string.diag_acerca), stringResource(R.string.diag_acerca_desc), Icons.Rounded.Info) { dialogo = R.string.diag_acerca }
     }
-    dialogo?.let { d ->
+    when (dialogo) {
+        // Visto desde aquí, Inicio deja de ofrecerlo; si se abrió desde la guía, se vuelve a ella.
+        R.string.tutorial -> com.vozclara.app.comun.ui.DialogoTutorial {
+            vm.marcarTutorialVisto(); dialogo = if (tutorialDesdeGuia) R.string.diag_guia else null; tutorialDesdeGuia = false
+        }
+        R.string.diag_guia -> com.vozclara.app.comun.ui.DialogoGuia(
+            alCerrar = { dialogo = null }, alVerTutorial = { tutorialDesdeGuia = true; dialogo = R.string.tutorial },
+        )
+    }
+    dialogo?.takeIf { it != R.string.tutorial && it != R.string.diag_guia }?.let { d ->
         val texto = when (d) {
             R.string.diag_registro_ver -> vm.leerRegistro().ifBlank { vacio }
-            R.string.diag_guia -> stringResource(R.string.diag_guia_texto)
             else -> stringResource(R.string.diag_acerca_texto, com.vozclara.app.BuildConfig.VERSION_NAME)
         }
         AlertDialog(

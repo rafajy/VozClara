@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: 15
+Fase actual: 16
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -18,18 +18,18 @@ Fase actual: 15
 | 12 | Resúmenes | hecha (c12) | Probada en el móvil: Gemma 4 E2B copiado por cable carga en **GPU**; «Acta + Esquema + Ideas» a la vez sobre conversacion_3voces → 3 pestañas en cola, las 3 listas en ≈90 s, con hablantes y puntos clave [mm:ss]; tocar [00:09] salta y reproduce desde 0:09; «Nube» sin claves → mensaje claro, botón a Ajustes y «Resumir» deshabilitado; Ajustes › Modelos de resumen OK; icono «resumido» encendido; 0 cierres. Pendiente 09 comprobado (frase con el audio sin cargar empieza en esa frase). 15 tests nuevos (152 en total) |
 | 13 | Chat con el audio y búsqueda global | hecha (c13) | Probada en el móvil: migración v8→v9 sin incidencias; buscar «reunion» encuentra «reunión» en la transcripción y al tocar abre Texto sonando desde 0:33; chat con Gemma local: «¿De qué se habla al principio?» → respuesta en ≈9 s con cita [00:00] que salta al audio; plantillas propias guardar/editar/borrar; cancelar el 1.º de 3 resúmenes locales → «Cancelado» y los otros 2 terminan (≈42 s); 0 cierres. Vivo medido **mientras se graba**: 1 hilo 0,6 s / 2 hilos 6,3 s / 4 hilos 16,6 s (2 s de audio) → el vivo pasa a 1 hilo. 16 tests nuevos (168 en total) |
 | 14 | Ajustes completos, privacidad y copia de seguridad | hecha (c14) | Probada en el móvil: activar el bloqueo pide la huella; al volver tras 17 s fuera, pantalla «VozClara está bloqueada» + huella; «Hacerlo todo» sobre monologo.mp3 → tratado, transcrito con hablantes y resumido; exportar copia (ZIP 77,6 MB, 32 audios, válido en el PC); importar «Fusionar» → 0 añadidos / 32 ya estaban; «Reemplazar todo» → 32 audios restaurados con su transcripción; 0 cierres. 8 tests nuevos (176 en total) |
-| 15 | Pulido de experiencia | pendiente | |
+| 15 | Pulido de experiencia | hecha (c15) | Probada en el móvil: tutorial de 6 pantallas desde Inicio (la tarjeta desaparece al verlo); Simple: «Mejorar automáticamente» → «Transcribir otra vez» usa la **versión tratada** (caché `pcm16k_tratado_<firma>.wav`) con el texto correcto; Medio: exportar los 6 formatos (SRT con tiempos correctos); Avanzado con letra al 200 %: título y etiquetas de las barras se cortaban → corregido en código (próximo APK). Guía de uso en 11 apartados, tarjeta de error con «Reintentar»/«Ver detalles», arranque aligerado. 3 tests nuevos |
 | 16 | Versión final | pendiente | |
 
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
+- **Fase 15 · probar en el móvil** (APK de la fase 16): con letra al 200 %, que el título, el chip de modo y la etiqueta de la barra inferior ya no se cortan; «Hacerlo todo» completo en Medio y Avanzado (en la fase 15 se probó por pasos en Simple).
 - **Fase 07/11/13 · probar el texto en vivo con 1 hilo** (próximo APK): grabar con «Transcribir mientras grabo» (Base) y mirar en `adb logcat -s VozClaraVivo` que cada tramo tarda < 2 s. Causa medida en la fase 13: varios hilos de ggml se hunden mientras se graba.
 - **Fase 11 · probar en el móvil** en Avanzado: aplicar un perfil, «Deshacer el grupo» y comprobar la insignia y el icono de Gestión (no dio tiempo en la ventana).
 - **Fase 08 · probar en el móvil** que, tras «Volver a reconocer hablantes», la primera palabra de cada turno va con su hablante (no dio tiempo en las ventanas de las fases 10 y 11).
 - **Fase 12 · probar en el móvil**: regenerar un resumen editado (pide confirmación y el anterior se conserva hasta que el nuevo está listo); tras 90 s sin resumir, el logcat dice «Gemma descargado por reposo». (Cancelar 1 de 3 ya probado en la fase 13.)
 - **Fase 13 · probar en el móvil** (próximo APK): chat «Borrar conversación» mientras responde; Resumir en Medio muestra «Guardar como plantilla»; con TalkBack, la respuesta del chat se anuncia al llegar.
-- **Fase 14 · transcribir la versión tratada** (E §5, del verificador): hoy siempre se transcribe el original, así que el paso «Mejorar» de «Hacerlo todo» no mejora el texto. Hay que usar la versión tratada vigente (con su propia caché de 16 kHz, `fuente = TRATADO` y los tiempos pasados al original con el mapa de tiempos si hubo cortes).
 - **Fase 14 · probar en el móvil**: con «Procesar solo cargando», que el trabajo arranca al enchufar con la app cerrada y sigue en primer plano más de 10 min (Android 12+ no deja iniciar el servicio desde segundo plano; si falla, pedir la exención de batería o esperar la condición dentro de un trabajo urgente); copia automática diaria en una carpeta; «Vibrar al terminar» con sonido (canal nuevo).
 
 ## Avisos para el usuario
@@ -87,3 +87,7 @@ Fase actual: 15
 - **Fase 14 · la copia no incluye ajustes ni claves API** (las claves están cifradas con una llave del móvil que no se puede exportar): tras restaurar en otro móvil hay que volver a pegar las claves.
 - **Fase 14 · en el móvil** queda la copia `Download/VozClaraPruebas/VozClara_copia_2026-12-16_1648.zip` (77 MB) y el bloqueo **activado**; desactívalo en Ajustes › Privacidad si no lo quieres. Las pruebas pendientes de las fases 07–13 no cupieron en esta ventana (siguen arriba).
 - **Fase 14 · mejoras hechas tras la revisión, que llegarán en el APK de la fase 15** (sin gastar compilación): importar coloca los archivos dentro de la transacción de la BD y borra los antiguos solo después de confirmar (un cierre a mitad ya no deja audios sin archivo); «Reemplazar» espera a que paren los trabajos; con la app bloqueada, TalkBack no puede leer lo que hay debajo; cada exportación usa su propia carpeta temporal y salta archivos que desaparecen; «Limpiar cachés» no borra temporales en uso; «Hacerlo todo» no se repite con un doble toque ni rehace una transcripción o un resumen ya hechos; nuevo canal de notificación con sonido y vibración; las transcripciones a medias no se importan; permiso persistente del archivo mientras dura la copia.
+- **Fase 15 · mejoras hechas tras la prueba y la revisión, que llegarán en el APK de la fase 16** (sin gastar compilación): letra al 200 % (título, chip de modo y etiqueta inferior ya no se cortan; subtítulos de Inicio en hasta 4 líneas); «Guardar como voz conocida» funcionaba mal tras transcribir la versión tratada; los fines de frase ya no cubren un silencio recortado; «Reintentar» repite el fragmento y los hablantes; «Hacerlo todo» respeta «Transcribir el audio mejorado»; textos de la guía y del tutorial ajustados a la app; ver el tutorial desde Ajustes lo quita de Inicio.
+- **Fase 15 · ajuste del móvil cambiado:** para la prueba subí el tiempo de pantalla a 10 min (`screen_off_timeout`) y no anoté el valor anterior; ponlo como lo tenías en Ajustes › Pantalla. La letra ya está otra vez al 100 %.
+- **Fase 15 · en el móvil** «monologo» queda tratado («Mejorar automáticamente») y con una transcripción nueva de la versión tratada; el modo quedó en Avanzado.
+- **Fase 15 · pruébalo tú:** el tutorial (Ajustes › Diagnóstico y recursos › Tutorial) y la guía de uso; en Transcribir (Medio), el interruptor «Transcribir el audio mejorado».

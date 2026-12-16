@@ -106,7 +106,7 @@ fun BarraSuperior(
             scrollBehavior = scrollBehavior,
             colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             navigationIcon = iconoNavegacion,
-            title = {
+            title = { LimitarEscalaTexto(ESCALA_MAX_BARRA) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         titulo,
@@ -120,7 +120,7 @@ fun BarraSuperior(
                         ChipModo(modo)
                     }
                 }
-            },
+            } },
             actions = acciones,
         )
     } else {
@@ -128,16 +128,33 @@ fun BarraSuperior(
             scrollBehavior = scrollBehavior,
             colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             navigationIcon = iconoNavegacion,
-            title = {
+            title = { LimitarEscalaTexto(ESCALA_MAX_BARRA) {
                 Column {
                     Text(titulo, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (modo != ModoUso.SIMPLE) ChipModo(modo)
                 }
-            },
+            } },
             actions = acciones,
         )
     }
 }
+
+/**
+ * Fase 15 (letra al 200 %): la barra superior tiene alto fijo y 4 acciones; su título crece como mucho hasta
+ * [max] (el contenido de la pantalla sí llega al 200 %). Así no se corta en «Trans…» ni «Modo Ava».
+ */
+@Composable
+fun LimitarEscalaTexto(max: Float, contenido: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    if (d.fontScale <= max) contenido()
+    else androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, max),
+        content = contenido,
+    )
+}
+
+/** Tope de la escala de letra en las barras (superior e inferior). */
+const val ESCALA_MAX_BARRA = 1.15f
 
 /** Chip discreto con el modo actual (solo Medio y Avanzado). */
 @Composable

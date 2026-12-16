@@ -40,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.vozclara.app.R
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -237,3 +238,59 @@ fun TarjetaAudioActivo(conEstado: com.vozclara.app.datos.bd.AudioConEstado, alPu
         }
     }
 }
+
+/**
+ * Error en lenguaje llano (docs/03_DISENO_UI.md › Estados): explicación + «Reintentar» y, en Avanzado,
+ * «Ver detalles» con las últimas líneas del registro de errores.
+ */
+@Composable
+fun TarjetaError(titulo: String, texto: String?, alReintentar: (() -> Unit)?, conDetalles: Boolean) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val vacio = androidx.compose.ui.res.stringResource(com.vozclara.app.R.string.diag_registro_vacio)
+    var detalles by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            if (!texto.isNullOrBlank()) Text(texto, style = MaterialTheme.typography.bodyMedium)
+            if (alReintentar != null || conDetalles) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    if (alReintentar != null) {
+                        Button(onClick = alReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(androidx.compose.ui.res.stringResource(com.vozclara.app.R.string.reintentar))
+                        }
+                    }
+                    if (conDetalles) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                detalles = com.vozclara.app.comun.RegistroErrores.leer(contexto).takeLast(LARGO_DETALLES)
+                                    .ifBlank { vacio }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(androidx.compose.ui.res.stringResource(com.vozclara.app.R.string.ver_detalles)) }
+                    }
+                }
+            }
+        }
+    }
+    detalles?.let { d ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { detalles = null },
+            title = { Text(androidx.compose.ui.res.stringResource(com.vozclara.app.R.string.ver_detalles)) },
+            text = {
+                androidx.compose.foundation.text.selection.SelectionContainer(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text(d, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { detalles = null }) {
+                    Text(androidx.compose.ui.res.stringResource(com.vozclara.app.R.string.cerrar))
+                }
+            },
+        )
+    }
+}
+
+private const val LARGO_DETALLES = 3000

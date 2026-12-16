@@ -32,11 +32,16 @@ class VozClaraApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        archivos.limpiarTemporalesInterrumpidos()
-        publicarAtajoGrabar()
-        purgarPapelera()
+        com.vozclara.app.comun.RegistroErrores.instalar(this)
         Notificaciones.crearCanales(this)
         val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val arranque = System.currentTimeMillis()
+        // Fase 15 (arranque < 1,5 s): disco y acceso directo fuera del hilo principal.
+        ambito.launch {
+            runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) }
+            publicarAtajoGrabar()
+        }
+        purgarPapelera()
         ambito.launch {
             runCatching { cola.repararInterrumpidos(getString(R.string.trabajo_interrumpido)) }
         }
@@ -53,7 +58,6 @@ class VozClaraApp : Application(), Configuration.Provider {
                 runCatching { com.vozclara.app.datos.copia.CopiaWorker.programar(this@VozClaraApp, ajustes.ajustes.first().copia) }
             }
         }
-        com.vozclara.app.comun.RegistroErrores.instalar(this)
     }
 
     override val workManagerConfiguration: Configuration

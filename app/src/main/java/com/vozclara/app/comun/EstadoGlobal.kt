@@ -33,6 +33,7 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
     fun cambiarTema(tema: TemaApp) { ambito.launch { repositorio.cambiarTema(tema) } }
     fun cambiarColorDinamico(activo: Boolean) { ambito.launch { repositorio.cambiarColorDinamico(activo) } }
     fun marcarBienvenidaVista() { ambito.launch { repositorio.marcarBienvenidaVista() } }
+    fun marcarTutorialVisto() { ambito.launch { repositorio.marcarTutorialVisto() } }
     fun cambiarGrabacion(cambio: (AjustesGrabacion) -> AjustesGrabacion) { ambito.launch { repositorio.cambiarGrabacion(cambio) } }
     fun cambiarAudioActivo(id: Long?) { ambito.launch { repositorio.cambiarAudioActivo(id) } }
     fun cambiarDiasPapelera(dias: Int) { ambito.launch { repositorio.cambiarDiasPapelera(dias) } }

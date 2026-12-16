@@ -128,7 +128,10 @@ private fun ColumnScope.ContenidoTranscribir(
             return@Column
         }
         when {
-            t?.estado == Trabajo.ERROR -> TarjetaMensaje(stringResource(R.string.transcribir_error_titulo), t.error.orEmpty(), error = true)
+            t?.estado == Trabajo.ERROR -> com.vozclara.app.comun.ui.TarjetaError(
+                stringResource(R.string.transcribir_error_titulo), t.error, conDetalles = modo == ModoUso.AVANZADO,
+                alReintentar = { vm.reintentar(t) },
+            )
             t?.estado == Trabajo.CANCELADO -> TarjetaMensaje(stringResource(R.string.transcribir_cancelada), null)
         }
         if (activa != null) {
@@ -344,6 +347,9 @@ private fun OpcionesMedio(
     }
     FilaInterruptor(stringResource(R.string.opcion_numeros), stringResource(if (a.numerosEnCifras) R.string.opcion_numeros_cifras else R.string.opcion_numeros_letras),
         a.numerosEnCifras) { v -> cambiar { it.copy(numerosEnCifras = v) } }
+    FilaInterruptor(stringResource(R.string.opcion_fuente_tratado), stringResource(R.string.opcion_fuente_tratado_desc), a.usarTratado) { v ->
+        cambiar { it.copy(usarTratado = v) }
+    }
 }
 
 /** Medio: qué servicio se usará y cuánto le queda hoy. Avanzado y «Nube»: elegir el servicio exacto. */

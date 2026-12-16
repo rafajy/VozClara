@@ -175,7 +175,10 @@ private fun ColumnScope.ContenidoTratar(vm: TratamientoViewModel) {
                     TextButton(onClick = vm::cancelarRender) { Text(stringResource(R.string.cancelar)) }
                 }
             } else if (trabajo?.estado == com.vozclara.app.datos.bd.Trabajo.ERROR) {
-                Text(trabajo?.error ?: stringResource(R.string.tratar_error_render), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                com.vozclara.app.comun.ui.TarjetaError(
+                    stringResource(R.string.tratar_error_render), trabajo?.error?.takeIf { it != stringResource(R.string.tratar_error_render) },
+                    alReintentar = null, conDetalles = modo == ModoUso.AVANZADO,
+                )
             }
         } }
         item { SelectorAmbito(vm, sel != null) }

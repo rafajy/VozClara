@@ -193,7 +193,12 @@ fun AppVozClara(
                                         contentDescription = if (seleccionado) null else stringResource(d.etiqueta),
                                     )
                                 },
-                                label = { Text(stringResource(d.etiqueta), maxLines = 1) },
+                                label = {
+                                    // Hueco de ~65 dp: la etiqueta no crece («Transcribir» ya casi lo llena al 100 %).
+                                    com.vozclara.app.comun.ui.LimitarEscalaTexto(1f) {
+                                        Text(stringResource(d.etiqueta), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
+                                },
                                 alwaysShowLabel = false,
                             )
                         }

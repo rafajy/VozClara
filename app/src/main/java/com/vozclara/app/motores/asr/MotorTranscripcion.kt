@@ -28,6 +28,8 @@ data class OpcionesAsr(
     /** Pedir hablantes a la nube (si el proveedor los da); en local se hace después con sherpa-onnx. */
     val conHablantes: Boolean = false,
     val numHablantes: Int? = null,
+    /** Transcribir la versión tratada vigente si existe (los tiempos se guardan siempre en la línea del original). */
+    val usarTratado: Boolean = true,
 )
 
 @Serializable

@@ -225,6 +225,12 @@ class TextoViewModel @Inject constructor(
             if (voz < VOZ_MINIMA_MS) { avisar(R.string.voz_muestra_corta); return@launch }
             val audio = audios.obtener(t.audioId) ?: return@launch
             val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
+            // Los tiempos están en la línea del original; si se transcribió el tratado, su caché de 16 kHz no existe aún.
+            if (!wav.isFile) runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.vozclara.app.motores.audio.PreparadorAsr.preparar(contexto, archivos.absoluta(audio.rutaOriginal), wav, {}, { false })
+                }
+            }
             if (!wav.isFile) { avisar(R.string.voz_sin_audio); return@launch }
             val r = runCatching {
                 val tramos = segs.sortedByDescending { it.finMs - it.inicioMs }.map { it.inicioMs to it.finMs }

@@ -46,11 +46,12 @@ class ArchivosAudio @Inject constructor(@ApplicationContext private val contexto
 
     /**
      * Borra carpetas temporales de importaciones y grabaciones interrumpidas por el cierre del proceso.
-     * Solo se llama al arrancar el proceso, cuando no puede haber ninguna en curso.
+     * Se llama al arrancar el proceso, en segundo plano: [anterioresA] limita a las carpetas anteriores al arranque
+     * para no tocar una grabación o importación recién empezada.
      */
-    fun limpiarTemporalesInterrumpidos() {
+    fun limpiarTemporalesInterrumpidos(anterioresA: Long = Long.MAX_VALUE) {
         carpetaAudios.listFiles()
-            ?.filter { it.isDirectory && (it.name.startsWith(".$PREFIJO_IMPORTACION") || it.name.startsWith(".$PREFIJO_GRABACION") || it.name.startsWith(".$PREFIJO_COPIA")) }
+            ?.filter { it.isDirectory && it.lastModified() < anterioresA && (it.name.startsWith(".$PREFIJO_IMPORTACION") || it.name.startsWith(".$PREFIJO_GRABACION") || it.name.startsWith(".$PREFIJO_COPIA")) }
             ?.forEach { it.deleteRecursively() }
     }
 
@@ -58,6 +59,8 @@ class ArchivosAudio @Inject constructor(@ApplicationContext private val contexto
         const val NOMBRE_ONDA = "onda_original.bin"
         /** Caché del audio a 16 kHz mono para ASR (borrable: se regenera). */
         const val NOMBRE_PCM16K = "pcm16k.wav"
+        /** Caché de 16 kHz de la versión tratada vigente: `pcm16k_tratado_<firma>.wav` (solo se guarda la última). */
+        const val PREFIJO_PCM16K_TRATADO = "pcm16k_tratado_"
         const val PREFIJO_IMPORTACION = "importando"
         const val PREFIJO_GRABACION = "grabando"
         /** Copia de seguridad que se está importando. */

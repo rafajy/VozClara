@@ -30,6 +30,8 @@ data class Ajustes(
     val tema: TemaApp = TemaApp.SISTEMA,
     val colorDinamico: Boolean = true,
     val bienvenidaVista: Boolean = false,
+    /** Fase 15: el tutorial se vio o se descartó (deja de ofrecerse en Inicio). */
+    val tutorialVisto: Boolean = false,
     val grabacion: AjustesGrabacion = AjustesGrabacion(),
     /** Audio sobre el que trabajan Tratar, Transcribir, Texto y Resumir (§0.2). */
     val audioActivoId: Long? = null,
@@ -73,6 +75,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val TEMA = stringPreferencesKey("tema")
         val DINAMICO = booleanPreferencesKey("color_dinamico")
         val BIENVENIDA = booleanPreferencesKey("bienvenida_vista")
+        val TUTORIAL = booleanPreferencesKey("tutorial_visto")
         val GRABACION = stringPreferencesKey("grabacion")
         val AUDIO_ACTIVO = longPreferencesKey("audio_activo")
         val SIMULACION = booleanPreferencesKey("lab_simulacion")
@@ -98,6 +101,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
     suspend fun cambiarTema(tema: TemaApp) = almacen.edit { it[Claves.TEMA] = tema.name }
     suspend fun cambiarColorDinamico(activo: Boolean) = almacen.edit { it[Claves.DINAMICO] = activo }
     suspend fun marcarBienvenidaVista() = almacen.edit { it[Claves.BIENVENIDA] = true }
+    suspend fun marcarTutorialVisto() = almacen.edit { it[Claves.TUTORIAL] = true }
     suspend fun cambiarGrabacion(cambio: (AjustesGrabacion) -> AjustesGrabacion) = almacen.edit {
         it[Claves.GRABACION] = json.encodeToString(AjustesGrabacion.serializer(), cambio(leerGrabacion(it[Claves.GRABACION])))
     }
@@ -142,6 +146,7 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             tema = enumSeguro(p[Claves.TEMA], TemaApp.SISTEMA),
             colorDinamico = p[Claves.DINAMICO] ?: true,
             bienvenidaVista = p[Claves.BIENVENIDA] ?: false,
+            tutorialVisto = p[Claves.TUTORIAL] ?: false,
             grabacion = leerGrabacion(p[Claves.GRABACION]),
             audioActivoId = p[Claves.AUDIO_ACTIVO],
             simulacionActiva = p[Claves.SIMULACION] ?: false,

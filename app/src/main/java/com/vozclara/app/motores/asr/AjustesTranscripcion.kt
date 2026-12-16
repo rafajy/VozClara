@@ -19,6 +19,8 @@ data class AjustesTranscripcion(
     val quitarMuletillas: Boolean = false,
     /** true = números en cifras («25»), false = en letras («veinticinco»). */
     val numerosEnCifras: Boolean = true,
+    /** Fuente: la versión tratada si existe (por defecto) o siempre el original. */
+    val usarTratado: Boolean = true,
     // Avanzado
     /** Modelo exacto; null = el de la calidad. También es el «predeterminado» de Ajustes › Modelos de voz. */
     val modelo: String? = null,

@@ -145,5 +145,6 @@ object SelectorMotores {
         vocabulario = a.vocabulario,
         quitarMuletillas = modo != ModoUso.SIMPLE && a.quitarMuletillas,
         numerosEnCifras = modo == ModoUso.SIMPLE || a.numerosEnCifras,
+        usarTratado = modo == ModoUso.SIMPLE || a.usarTratado,
     )
 }
