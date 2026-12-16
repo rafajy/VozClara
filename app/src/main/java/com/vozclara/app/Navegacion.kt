@@ -1,5 +1,7 @@
 package com.vozclara.app
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -202,6 +204,7 @@ fun AppVozClara(
         ) { relleno ->
             val elegirAudio = { nav.irADestino(RutaGestion) }
             val grabarImportar = { nav.irADestino(RutaCaptura) }
+            val sinAnim = com.vozclara.app.comun.tema.LocalApariencia.current.reducirAnimaciones
             NavHost(
                 navController = nav,
                 startDestination = RutaInicio,
@@ -209,10 +212,10 @@ fun AppVozClara(
                     .fillMaxSize()
                     .padding(relleno)
                     .consumeWindowInsets(relleno),
-                enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 } },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 10 } },
-                popExitTransition = { fadeOut(tween(120)) },
+                enterTransition = { if (sinAnim) EnterTransition.None else fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 } },
+                exitTransition = { if (sinAnim) ExitTransition.None else fadeOut(tween(120)) },
+                popEnterTransition = { if (sinAnim) EnterTransition.None else fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 10 } },
+                popExitTransition = { if (sinAnim) ExitTransition.None else fadeOut(tween(120)) },
             ) {
                 composable<RutaInicio> { PantallaInicio(alIrA = { nav.irADestino(it.ruta) }) }
                 composable<RutaCaptura> { PantallaCaptura(alIrA = { nav.irADestino(it.ruta) }) }
@@ -243,7 +246,14 @@ fun AppVozClara(
                 composable<RutaGestion> { PantallaGestion(grabarImportar, alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } }) }
                 composable<RutaPapelera> { PantallaPapelera() }
                 composable<RutaAjustes> { PantallaAjustes(alAbrir = { nav.navigate(RutaAjustesSeccion(it.name)) }) }
-                composable<RutaAjustesSeccion> { e -> PantallaSeccionAjustes(SeccionAjustes.desde(e.toRoute<RutaAjustesSeccion>().seccion)) }
+                composable<RutaAjustesSeccion> { e ->
+                    PantallaSeccionAjustes(
+                        SeccionAjustes.desde(e.toRoute<RutaAjustesSeccion>().seccion),
+                        alTrabajos = { nav.navigate(RutaTrabajos) { launchSingleTop = true } },
+                        alPapelera = { nav.navigate(RutaPapelera) { launchSingleTop = true } },
+                        alSeccion = { s -> nav.navigate(RutaAjustesSeccion(s.name)) },
+                    )
+                }
                 composable<RutaBusqueda> {
                     PantallaBusqueda(alAbrir = { d ->
                         nav.irADestino(if (d == com.vozclara.app.busqueda.DestinoBusqueda.RESUMIR) RutaResumen else RutaTexto)

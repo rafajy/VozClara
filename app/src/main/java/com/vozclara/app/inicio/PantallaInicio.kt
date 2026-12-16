@@ -57,13 +57,20 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class InicioViewModel @Inject constructor(
     gestion: GestionDao,
     private val global: EstadoGlobal,
     val reproductor: ControlReproductor,
+    private val flujo: com.vozclara.app.trabajos.FlujoAutomatico,
 ) : ViewModel() {
+    /** «Hacerlo todo» sobre el último audio (docs/01_ESPECIFICACION.md §0.4). */
+    fun hacerloTodo(id: Long) {
+        global.cambiarAudioActivo(id)
+        viewModelScope.launch { runCatching { flujo.hacerloTodo(id) } }
+    }
     val recientes: StateFlow<List<AudioConEstado>> = gestion.observarRecientesConEstado(3)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun activar(id: Long) = global.cambiarAudioActivo(id)
@@ -77,7 +84,7 @@ fun PantallaInicio(
     val recientes by vm.recientes.collectAsStateWithLifecycle()
     val avisos = LocalAvisos.current
     val sinAudio = stringResource(R.string.inicio_hacerlo_todo_sin_audio)
-    val pronto = stringResource(R.string.proximamente)
+    val enMarcha = stringResource(R.string.inicio_hacerlo_todo_en_marcha)
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -100,7 +107,11 @@ fun PantallaInicio(
                         text = { Text(stringResource(R.string.inicio_grabar_ahora)) },
                     )
                     FilledTonalButton(
-                        onClick = { avisos.mostrar(if (recientes.isEmpty()) sinAudio else pronto) },
+                        onClick = {
+                            val ultimo = recientes.firstOrNull()?.audio
+                            if (ultimo == null) avisos.mostrar(sinAudio)
+                            else { vm.hacerloTodo(ultimo.id); avisos.mostrar(enMarcha.format(ultimo.nombre)) }
+                        },
                         modifier = Modifier.heightIn(min = 56.dp),
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null)

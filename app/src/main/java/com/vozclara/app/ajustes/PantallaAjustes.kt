@@ -59,6 +59,12 @@ class AjustesViewModel @Inject constructor(
     fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
     fun cambiarSimulacion(activa: Boolean, uri: String?) = global.cambiarSimulacion(activa, uri)
     fun cambiarAislarVoz(activa: Boolean) = global.cambiarAislarVoz(activa)
+    fun cambiarApariencia(c: (com.vozclara.app.datos.ajustes.AjustesApariencia) -> com.vozclara.app.datos.ajustes.AjustesApariencia) = global.cambiarApariencia(c)
+    fun cambiarProceso(c: (com.vozclara.app.datos.ajustes.AjustesProceso) -> com.vozclara.app.datos.ajustes.AjustesProceso) = global.cambiarProceso(c)
+    fun cambiarRendimiento(c: (com.vozclara.app.datos.ajustes.AjustesRendimiento) -> com.vozclara.app.datos.ajustes.AjustesRendimiento) = global.cambiarRendimiento(c)
+    fun cambiarGenerales(c: (com.vozclara.app.datos.ajustes.AjustesGenerales) -> com.vozclara.app.datos.ajustes.AjustesGenerales) = global.cambiarGenerales(c)
+    fun cambiarGrabacion(c: (com.vozclara.app.captura.AjustesGrabacion) -> com.vozclara.app.captura.AjustesGrabacion) = global.cambiarGrabacion(c)
+    fun cambiarHilos(h: Int) = global.cambiarTranscripcion { it.copy(hilos = h) }
 
     /** Laboratorio: audios de prueba con estados simulados para los filtros de Gestión. */
     fun crearDatosPrueba(alTerminar: (Boolean) -> Unit) {
@@ -77,11 +83,12 @@ class AjustesViewModel @Inject constructor(
 
 @Composable
 fun PantallaAjustes(alAbrir: (SeccionAjustes) -> Unit, vm: AjustesViewModel = hiltViewModel()) {
+    val compacta = com.vozclara.app.comun.tema.LocalApariencia.current.compacta
     LazyColumn(Modifier.fillMaxSize()) {
         items(SeccionAjustes.entries) { s ->
             ListItem(
                 leadingContent = { Icon(s.icono, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                supportingContent = { Text(stringResource(s.descripcion)) },
+                supportingContent = if (compacta) null else { { Text(stringResource(s.descripcion)) } },
                 modifier = Modifier.clickable(role = Role.Button) { alAbrir(s) },
             ) { Text(stringResource(s.titulo)) }
         }
@@ -99,70 +106,27 @@ fun PantallaAjustes(alAbrir: (SeccionAjustes) -> Unit, vm: AjustesViewModel = hi
 }
 
 @Composable
-fun PantallaSeccionAjustes(seccion: SeccionAjustes, vm: AjustesViewModel = hiltViewModel()) {
+fun PantallaSeccionAjustes(
+    seccion: SeccionAjustes,
+    alTrabajos: () -> Unit = {},
+    alPapelera: () -> Unit = {},
+    alSeccion: (SeccionAjustes) -> Unit = {},
+    vm: AjustesViewModel = hiltViewModel(),
+) {
     val ajustes by vm.ajustes.collectAsStateWithLifecycle()
     val a = ajustes ?: Ajustes()
     when (seccion) {
-        SeccionAjustes.APARIENCIA -> Column(Modifier.verticalScroll(rememberScrollState())) {
-            Cabecera(stringResource(R.string.ajustes_tema))
-            Column(Modifier.selectableGroup()) {
-                listOf(
-                    TemaApp.SISTEMA to R.string.tema_sistema,
-                    TemaApp.CLARO to R.string.tema_claro,
-                    TemaApp.OSCURO to R.string.tema_oscuro,
-                ).forEach { (t, res) ->
-                    OpcionRadio(stringResource(res), null, a.tema == t) { vm.cambiarTema(t) }
-                }
-            }
-            val soportado = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            ListItem(
-                supportingContent = {
-                    Text(stringResource(if (soportado) R.string.ajustes_color_dinamico_desc else R.string.ajustes_color_dinamico_no))
-                },
-                trailingContent = { Switch(checked = a.colorDinamico && soportado, onCheckedChange = null, enabled = soportado) },
-                modifier = Modifier.toggleable(
-                    value = a.colorDinamico && soportado,
-                    enabled = soportado,
-                    role = Role.Switch,
-                    onValueChange = { vm.cambiarColorDinamico(it) },
-                )) { Text(stringResource(R.string.ajustes_color_dinamico)) }
-        }
-        SeccionAjustes.GENERALES -> Column(Modifier.verticalScroll(rememberScrollState())) {
-            Cabecera(stringResource(R.string.ajustes_modo_defecto))
-            Column(Modifier.selectableGroup()) {
-                ModoUso.entries.forEach { m ->
-                    OpcionRadio(stringResource(m.nombreRes()), stringResource(m.descripcionRes()), a.modoUso == m) { vm.cambiarModo(m) }
-                }
-            }
-        }
+        SeccionAjustes.APARIENCIA -> SeccionApariencia(a, vm)
+        SeccionAjustes.INFO_PROCESO -> SeccionInfoProceso(a, vm, alTrabajos)
+        SeccionAjustes.GENERALES -> SeccionGenerales(a, vm, alPapelera)
         SeccionAjustes.MODELOS_VOZ -> SeccionModelosVoz()
         SeccionAjustes.MODELOS_HABLANTES -> SeccionModelosVoz(soloHablantes = true)
         SeccionAjustes.MODELOS_RESUMEN -> SeccionModelosResumen()
+        SeccionAjustes.RENDIMIENTO_CONFIG -> SeccionRendimientoConfig(a, vm)
+        SeccionAjustes.RENDIMIENTO_VOZ -> SeccionRendimientoVoz(a)
         SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarAislarVoz, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados, vm::medirVivo)
-        else -> EstadoVacio(
-            icono = seccion.icono,
-            titulo = stringResource(seccion.titulo),
-            texto = stringResource(R.string.ajustes_seccion_vacia),
-        )
+        SeccionAjustes.DIAGNOSTICO -> SeccionDiagnostico(alModelosVoz = { alSeccion(SeccionAjustes.MODELOS_VOZ) })
+        SeccionAjustes.PRIVACIDAD -> SeccionPrivacidad(a)
+        SeccionAjustes.ALMACENAMIENTO -> SeccionAlmacenamiento(a, alPapelera)
     }
-}
-
-@Composable
-private fun Cabecera(texto: String) {
-    Text(
-        texto,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-            .semantics { heading() },
-    )
-}
-
-@Composable
-private fun OpcionRadio(titulo: String, descripcion: String?, seleccionado: Boolean, alElegir: () -> Unit) {
-    ListItem(
-        leadingContent = { RadioButton(selected = seleccionado, onClick = null) },
-        supportingContent = descripcion?.let { { Text(it) } },
-        modifier = Modifier.selectable(selected = seleccionado, role = Role.RadioButton, onClick = alElegir)) { Text(titulo) }
 }

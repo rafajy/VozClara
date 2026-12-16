@@ -135,10 +135,22 @@ private fun ColumnScope.ContenidoTranscribir(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.transcribir_lista), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(R.string.transcribir_lista_detalle, vm.nombreModelo(activa!!), Formato.duracion(activa!!.duracionProcesoMs)),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val tecnico by vm.resumenTecnico.collectAsStateWithLifecycle()
+                    val durAudio by vm.duracionAudio.collectAsStateWithLifecycle()
+                    if (tecnico) {
+                        val t = activa!!
+                        Text(
+                            stringResource(R.string.transcribir_lista_detalle, vm.nombreModelo(t), Formato.duracion(t.duracionProcesoMs)),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val audioMs = (t.fragmentoFinMs ?: durAudio) - (t.fragmentoInicioMs ?: 0L)
+                        if (t.duracionProcesoMs > 0 && audioMs > 0) {
+                            Text(
+                                stringResource(R.string.transcribir_tecnico_velocidad, Formato.decimal(audioMs.toDouble() / t.duracionProcesoMs, 1)),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     FilledTonalButton(onClick = alVerTexto, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ver_texto)) }
                 }
             }
@@ -177,7 +189,7 @@ private fun ColumnScope.ContenidoTranscribir(
                 is AvisoTranscribir.Privacidad -> AlertDialog(
                     onDismissRequest = vm::cerrarAviso,
                     title = { Text(stringResource(R.string.nube_privacidad_titulo)) },
-                    text = { Text(stringResource(R.string.nube_privacidad_texto, av.proveedores.joinToString(", ") { it.nombre })) },
+                    text = { Text(stringResource(if (av.proveedores.any { it.entrenaConDatos }) R.string.nube_privacidad_texto else R.string.privacidad_aviso_envio_audio, av.proveedores.joinToString(", ") { it.nombre })) },
                     confirmButton = { TextButton(onClick = { vm.aceptarPrivacidad(av) }) { Text(stringResource(R.string.nube_privacidad_aceptar)) } },
                     dismissButton = { TextButton(onClick = vm::cerrarAviso) { Text(stringResource(R.string.cancelar)) } },
                 )

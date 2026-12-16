@@ -171,7 +171,10 @@ class TranscripcionViewModel @Inject constructor(
             when (e) {
                 is Eleccion.Local -> { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
                 is Eleccion.Nube -> {
-                    val pendientes = e.opciones.nube.mapNotNull { nube.proveedor(it) }.filter { it.entrenaConDatos && it.id !in a.nube.avisosAceptados }
+                    val cadena = e.opciones.nube.mapNotNull { nube.proveedor(it) }
+                    // «Avisar antes de enviar a la nube» (Privacidad): se confirma siempre con el primero de la cadena.
+                    val pendientes = cadena.filter { it.entrenaConDatos && it.id !in a.nube.avisosAceptados }
+                        .ifEmpty { if (a.privacidad.avisarNube) cadena.take(1) else emptyList() }
                     if (pendientes.isNotEmpty()) _aviso.value = AvisoTranscribir.Privacidad(pendientes, e.opciones, desdeMs, hastaMs, hablantes)
                     else { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
                 }
@@ -183,7 +186,7 @@ class TranscripcionViewModel @Inject constructor(
 
     /** Acepta el aviso de privacidad (no se vuelve a mostrar para esos proveedores) y envía. */
     fun aceptarPrivacidad(av: AvisoTranscribir.Privacidad) {
-        global.cambiarNube { it.copy(avisosAceptados = it.avisosAceptados + av.proveedores.map { p -> p.id }) }
+        global.cambiarNube { it.copy(avisosAceptados = it.avisosAceptados + av.proveedores.filter { p -> p.entrenaConDatos }.map { p -> p.id }) }
         _aviso.value = null
         viewModelScope.launch {
             val id = audioId.first() ?: return@launch
@@ -191,13 +194,18 @@ class TranscripcionViewModel @Inject constructor(
         }
     }
 
-    private fun hayRed(): Boolean {
-        val cm = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
+    /** Red apta para la nube (respeta «Usar la nube solo con Wi‑Fi» de Ajustes › Rendimiento). */
+    private fun hayRed(): Boolean = com.vozclara.app.comun.Red.nubeDisponible(contexto, global.ajustes.value?.rendimiento?.nubeSoloWifi == true)
 
     /** Nombre legible: el del catálogo local, o «Groq · whisper-large-v3-turbo» en la nube. */
+    /** Duración del audio activo (para el ×tiempo real del resumen técnico). */
+    val duracionAudio: StateFlow<Long> = audioId.flatMapLatest { id -> if (id == null) flowOf(null) else audios.observar(id) }
+        .map { it?.duracionMs ?: 0L }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    /** Ajustes › Información de procesamiento › «Mostrar resumen técnico». */
+    val resumenTecnico: StateFlow<Boolean> = global.ajustes.map { it?.proceso?.resumenTecnico != false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     fun nombreModelo(t: Transcripcion): String =
         nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
 

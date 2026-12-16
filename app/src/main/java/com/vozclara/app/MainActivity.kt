@@ -2,7 +2,15 @@ package com.vozclara.app
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.vozclara.app.comun.PantallaBloqueo
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -16,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
@@ -35,6 +44,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class PrincipalViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val contexto: android.content.Context,
     private val global: EstadoGlobal,
     private val peticiones: PeticionesApp,
     private val importador: ImportadorAudios,
@@ -52,6 +62,29 @@ class PrincipalViewModel @Inject constructor(
         peticiones.pedir(Peticion.ABRIR_GRABAR)
     }
     fun cambiarModo(m: ModoUso) = global.cambiarModo(m)
+
+    // ── Bloqueo (Ajustes › Privacidad) ──
+    /** Bloqueada al abrir (proceso nuevo); si el bloqueo está apagado no se muestra nunca. */
+    private val _bloqueada = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val bloqueada: kotlinx.coroutines.flow.StateFlow<Boolean> = _bloqueada
+    private var salidaEn: Long? = null
+    fun desbloquear() { _bloqueada.value = false }
+    fun alSalir(ahora: Long) { salidaEn = ahora }
+    fun alVolver(ahora: Long) {
+        val p = global.ajustes.value?.privacidad ?: return
+        val fuera = salidaEn?.let { ahora - it } ?: return
+        salidaEn = null
+        if (com.vozclara.app.comun.Bloqueo.debeBloquear(p.bloqueo, p.minutosBloqueo, fuera)) _bloqueada.value = true
+    }
+
+    init {
+        // Sin bloqueo activado al abrir, la app empieza desbloqueada (así activarlo después no la bloquea de golpe).
+        viewModelScope.launch {
+            val a = global.ajustes.filterNotNull().first()
+            if (!a.privacidad.bloqueo || !com.vozclara.app.comun.Bloqueo.disponible(contexto)) _bloqueada.value = false
+        }
+    }
+
     fun terminarBienvenida(m: ModoUso) {
         global.cambiarModo(m)
         global.marcarBienvenidaVista()
@@ -73,23 +106,46 @@ class MainActivity : ComponentActivity() {
             val ajustes by vm.ajustes.collectAsStateWithLifecycle()
             val modo by vm.modo.collectAsStateWithLifecycle()
             val peticion by vm.peticion.collectAsStateWithLifecycle()
+            val bloqueada by vm.bloqueada.collectAsStateWithLifecycle()
             val a = ajustes ?: return@setContent
+            val ocultar = a.privacidad.ocultarContenido
+            val bloqueo = a.privacidad.bloqueo
+            // Privacidad: FLAG_SECURE (sin capturas ni vista en Recientes); con bloqueo, tampoco miniatura en Recientes.
+            LaunchedEffect(ocultar, bloqueo) {
+                if (ocultar) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!(ocultar || bloqueo))
+            }
             val oscuro = esTemaOscuro(a.tema)
             // Iconos de las barras del sistema acordes al tema elegido en la app (no solo al del sistema).
             LaunchedEffect(oscuro) {
                 val estilo = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { oscuro }
                 enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
             }
-            TemaVozClara(tema = a.tema, colorDinamico = a.colorDinamico) {
+            TemaVozClara(tema = a.tema, colorDinamico = a.colorDinamico, apariencia = a.apariencia) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    if (!a.bienvenidaVista) {
-                        PantallaBienvenida(modoInicial = a.modoUso, alTerminar = vm::terminarBienvenida)
-                    } else {
-                        AppVozClara(modo = modo, alCambiarModo = vm::cambiarModo, peticion = peticion, alPeticionHecha = vm::peticionHecha)
+                    // Bloqueada: el contenido de debajo no existe para TalkBack ni para otros servicios de accesibilidad.
+                    val tapado = bloqueo && bloqueada
+                    Box(if (tapado) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                        if (!a.bienvenidaVista) {
+                            PantallaBienvenida(modoInicial = a.modoUso, alTerminar = vm::terminarBienvenida)
+                        } else {
+                            AppVozClara(modo = modo, alCambiarModo = vm::cambiarModo, peticion = peticion, alPeticionHecha = vm::peticionHecha)
+                        }
                     }
+                    if (tapado) PantallaBloqueo(alDesbloquear = vm::desbloquear, alSalir = { moveTaskToBack(true) })
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.alSalir(SystemClock.elapsedRealtime())
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.alVolver(SystemClock.elapsedRealtime())
     }
 
     override fun onNewIntent(intent: Intent) {

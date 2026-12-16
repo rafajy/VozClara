@@ -2,7 +2,6 @@ package com.vozclara.app.trabajos
 
 import android.content.Context
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.vozclara.app.datos.bd.Trabajo
@@ -44,9 +43,11 @@ class ColaTrabajos @Inject constructor(
     suspend fun encolarTranscripcion(
         audioId: Long, opciones: OpcionesAsr, desdeMs: Long?, hastaMs: Long?,
         hablantes: OpcionesHablantes? = null, baseId: Long? = null,
+        /** «Hacerlo todo»: pasos que faltan tras este (ver [FlujoAutomatico]). */
+        flujo: String? = null,
     ): String {
         val tipo = if (baseId != null) Trabajo.TIPO_HABLANTES else Trabajo.TIPO_TRANSCRIBIR
-        val peticion = OneTimeWorkRequestBuilder<TranscripcionWorker>()
+        val peticion = Condiciones.preparar(OneTimeWorkRequestBuilder<TranscripcionWorker>())
             .setInputData(
                 workDataOf(
                     TranscripcionWorker.CLAVE_AUDIO to audioId,
@@ -55,9 +56,9 @@ class ColaTrabajos @Inject constructor(
                     TranscripcionWorker.CLAVE_HASTA to (hastaMs ?: -1L),
                     TranscripcionWorker.CLAVE_HABLANTES to hablantes?.let { json.encodeToString(OpcionesHablantes.serializer(), it) },
                     TranscripcionWorker.CLAVE_BASE to (baseId ?: -1L),
+                    CLAVE_FLUJO to flujo,
                 ),
             )
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag(ETIQUETA).addTag(tipo)
             .build()
         val id = peticion.id.toString()
@@ -72,11 +73,10 @@ class ColaTrabajos @Inject constructor(
      * Renderiza la versión tratada de un audio con su cadena actual. Un render nuevo sustituye al que hubiera en curso
      * o en cola (REPLACE): siempre se renderiza la cadena entera, así que el anterior ya no sirve.
      */
-    suspend fun encolarTratamiento(audioId: Long): String {
+    suspend fun encolarTratamiento(audioId: Long, autoMejora: Boolean = false, flujo: String? = null): String {
         trabajos.cancelarActivos(audioId, Trabajo.TIPO_TRATAR)
-        val peticion = OneTimeWorkRequestBuilder<TratamientoWorker>()
-            .setInputData(workDataOf(TratamientoWorker.CLAVE_AUDIO to audioId))
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        val peticion = Condiciones.preparar(OneTimeWorkRequestBuilder<TratamientoWorker>())
+            .setInputData(workDataOf(TratamientoWorker.CLAVE_AUDIO to audioId, TratamientoWorker.CLAVE_AUTO to autoMejora, CLAVE_FLUJO to flujo))
             .addTag(ETIQUETA).addTag(Trabajo.TIPO_TRATAR)
             .build()
         val id = peticion.id.toString()
@@ -90,9 +90,8 @@ class ColaTrabajos @Inject constructor(
      * en paralelo; con el modelo local esperan su turno dentro del motor.
      */
     suspend fun encolarResumen(resumenId: Long, audioId: Long): String {
-        val peticion = OneTimeWorkRequestBuilder<ResumenWorker>()
+        val peticion = Condiciones.preparar(OneTimeWorkRequestBuilder<ResumenWorker>())
             .setInputData(workDataOf(ResumenWorker.CLAVE_RESUMEN to resumenId))
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag(ETIQUETA).addTag(Trabajo.TIPO_RESUMIR)
             .build()
         val id = peticion.id.toString()
@@ -138,6 +137,8 @@ class ColaTrabajos @Inject constructor(
     companion object {
         const val ETIQUETA = "trabajo"
         const val ETAPA_CANCELANDO = "cancelando"
+        /** Pasos de «Hacerlo todo» que faltan tras el trabajo (ver [FlujoAutomatico]). */
+        const val CLAVE_FLUJO = "flujo"
         private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         fun leerOpciones(texto: String): OpcionesAsr = json.decodeFromString(OpcionesAsr.serializer(), texto)
         fun escribirOpciones(o: OpcionesAsr): String = json.encodeToString(OpcionesAsr.serializer(), o)

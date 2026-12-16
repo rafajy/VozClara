@@ -87,10 +87,13 @@ fun MiniReproductor(control: ControlReproductor, alAbrirTexto: (Long) -> Unit) {
     val ultimo = remember { mutableStateOf<EstadoReproductor?>(null) }
     SideEffect { estado?.let { ultimo.value = it } }
     val mostrado = estado ?: ultimo.value
+    val sinAnim = com.vozclara.app.comun.tema.LocalApariencia.current.reducirAnimaciones
     AnimatedVisibility(
         visible = estado != null,
-        enter = slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
-        exit = slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it } + fadeOut(),
+        enter = if (sinAnim) androidx.compose.animation.EnterTransition.None
+            else slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+        exit = if (sinAnim) androidx.compose.animation.ExitTransition.None
+            else slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it } + fadeOut(),
     ) {
         mostrado?.let { ContenidoMini(it, control, alAbrirTexto) }
     }

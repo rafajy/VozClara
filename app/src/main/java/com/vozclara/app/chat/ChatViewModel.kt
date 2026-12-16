@@ -105,13 +105,16 @@ class ChatViewModel @Inject constructor(
     private val aceptadosAhora = mutableSetOf<String>()
 
     /** Primer proveedor de la cadena que entrena con los datos y cuyo aviso aún no se aceptó (null = se puede enviar). */
-    fun avisoPendiente(e: EleccionResumen): Proveedor? = (e as? EleccionResumen.Nube)?.cadena.orEmpty()
-        .mapNotNull { nube.catalogo.deResumen(it) }
-        .firstOrNull { it.entrenaConDatos && it.id !in ajustesNube.value.avisosAceptados && it.id !in aceptadosAhora }
+    fun avisoPendiente(e: EleccionResumen): Proveedor? {
+        val cadena = (e as? EleccionResumen.Nube)?.cadena.orEmpty().mapNotNull { nube.catalogo.deResumen(it) }
+        cadena.firstOrNull { it.entrenaConDatos && it.id !in ajustesNube.value.avisosAceptados && it.id !in aceptadosAhora }?.let { return it }
+        // Ajustes › Privacidad › «Avisar antes de enviar a la nube»: una confirmación por pantalla con cualquier servicio.
+        return if (global.ajustes.value?.privacidad?.avisarNube == true) cadena.firstOrNull()?.takeIf { it.id !in aceptadosAhora } else null
+    }
 
     fun aceptarAviso(p: Proveedor) {
         aceptadosAhora += p.id
-        global.cambiarNube { it.copy(avisosAceptados = it.avisosAceptados + p.id) }
+        if (p.entrenaConDatos) global.cambiarNube { it.copy(avisosAceptados = it.avisosAceptados + p.id) }
     }
 
     fun preguntar(pregunta: String, e: EleccionResumen) {
@@ -137,8 +140,6 @@ class ChatViewModel @Inject constructor(
         else -> nube.proveedor(m.motor)?.nombre ?: m.motor
     }
 
-    private fun hayRed(): Boolean = runCatching {
-        val cm = contexto.getSystemService(android.net.ConnectivityManager::class.java)
-        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }.getOrDefault(true)
+    /** Red apta para la nube (respeta «Usar la nube solo con Wi‑Fi» de Ajustes › Rendimiento). */
+    private fun hayRed(): Boolean = com.vozclara.app.comun.Red.nubeDisponible(contexto, global.ajustes.value?.rendimiento?.nubeSoloWifi == true)
 }

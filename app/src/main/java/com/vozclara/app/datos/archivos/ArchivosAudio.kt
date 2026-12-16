@@ -50,7 +50,7 @@ class ArchivosAudio @Inject constructor(@ApplicationContext private val contexto
      */
     fun limpiarTemporalesInterrumpidos() {
         carpetaAudios.listFiles()
-            ?.filter { it.isDirectory && (it.name.startsWith(".$PREFIJO_IMPORTACION") || it.name.startsWith(".$PREFIJO_GRABACION")) }
+            ?.filter { it.isDirectory && (it.name.startsWith(".$PREFIJO_IMPORTACION") || it.name.startsWith(".$PREFIJO_GRABACION") || it.name.startsWith(".$PREFIJO_COPIA")) }
             ?.forEach { it.deleteRecursively() }
     }
 
@@ -60,5 +60,7 @@ class ArchivosAudio @Inject constructor(@ApplicationContext private val contexto
         const val NOMBRE_PCM16K = "pcm16k.wav"
         const val PREFIJO_IMPORTACION = "importando"
         const val PREFIJO_GRABACION = "grabando"
+        /** Copia de seguridad que se está importando. */
+        const val PREFIJO_COPIA = "importando_copia"
     }
 }

@@ -77,6 +77,7 @@ class ResumenWorker @AssistedInject constructor(
             return@withContext Result.success()
         }
         nombreAudio = audio.nombre
+        Condiciones.esperarTemperatura(applicationContext)
         val inicio = System.currentTimeMillis()
         try {
             val p = json.decodeFromString(PeticionResumen.serializer(), r.peticionJson)
@@ -95,10 +96,10 @@ class ResumenWorker @AssistedInject constructor(
                 try {
                     hayRespaldo = p.respaldoLocal?.let { modelos.instalado(it) } == true
                     // Si un proveedor falla por cupo o clave, el resumen se rehace con el siguiente y con su tamaño de trozo.
-                    val (res, pv) = nube.conCadena(p.nube, p.modelosNube, ::avisarCambio) { pv ->
+                    val (res, pv) = Condiciones.conTurnoResumen { nube.conCadena(p.nube, p.modelosNube, ::avisarCambio) { pv ->
                         Resumidor(textos, pv.maxEntrada) { pet, alTexto -> pv.generar(pet).texto.also(alTexto) }
                             .resumir(p, lineas, propia, ::informar) { escribir(r.id, it) }
-                    }
+                    } }
                     motor = pv.proveedor.id; modelo = pv.modelo
                     res
                 } catch (e: ErrorNube) {
@@ -120,6 +121,7 @@ class ResumenWorker @AssistedInject constructor(
             marcarParada(r.id)
             throw e
         } catch (e: Throwable) {
+            com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Resumen", e)
             val msg = when (e) {
                 is ErrorResumen -> e.message.orEmpty()
                 is ErrorNube -> MensajesNube.mensaje(applicationContext, e)

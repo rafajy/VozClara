@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -34,9 +36,24 @@ class VozClaraApp : Application(), Configuration.Provider {
         publicarAtajoGrabar()
         purgarPapelera()
         Notificaciones.crearCanales(this)
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        ambito.launch {
             runCatching { cola.repararInterrumpidos(getString(R.string.trabajo_interrumpido)) }
         }
+        // Ajustes que leen piezas sin inyección (notificaciones de los workers).
+        ambito.launch {
+            ajustes.ajustes.collect {
+                Notificaciones.proceso = it.proceso
+                com.vozclara.app.trabajos.Condiciones.rendimiento = it.rendimiento
+            }
+        }
+        // Copia automática: se (re)programa solo cuando cambia su configuración.
+        ambito.launch {
+            ajustes.ajustes.map { Triple(it.copia.frecuencia, it.copia.carpeta, it.copia.conservar) }.distinctUntilChanged().collect {
+                runCatching { com.vozclara.app.datos.copia.CopiaWorker.programar(this@VozClaraApp, ajustes.ajustes.first().copia) }
+            }
+        }
+        com.vozclara.app.comun.RegistroErrores.instalar(this)
     }
 
     override val workManagerConfiguration: Configuration

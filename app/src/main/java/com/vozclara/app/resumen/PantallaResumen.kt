@@ -195,7 +195,7 @@ private fun ColumnScope.ContenidoResumen(vm: ResumenViewModel, alTranscribir: ()
         is DialogoResumen.Privacidad -> AlertDialog(
             onDismissRequest = { dialogo = null },
             title = { Text(stringResource(R.string.resumen_privacidad_titulo, d.p.nombre)) },
-            text = { Text(stringResource(R.string.resumen_privacidad_desc, d.p.nombre)) },
+            text = { Text(stringResource(if (d.p.entrenaConDatos) R.string.resumen_privacidad_desc else R.string.privacidad_aviso_envio_texto, d.p.nombre)) },
             confirmButton = {
                 TextButton(onClick = { vm.aceptarAviso(d.p); enviar(vm.eleccion(), d.regenerar) }) { Text(stringResource(R.string.resumen_privacidad_aceptar)) }
             },

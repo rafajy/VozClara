@@ -17,6 +17,13 @@ interface AudioDao {
     @Query("SELECT * FROM audio WHERE id = :id")
     suspend fun obtener(id: Long): Audio?
 
+    /** Grabaciones desde [desde] (para el número `{n}` del nombre automático). */
+    @Query("SELECT COUNT(*) FROM audio WHERE creadoEn >= :desde AND origen = :origen")
+    suspend fun contarGrabadosDesde(desde: Long, origen: OrigenAudio): Int
+
+    @Query("SELECT * FROM audio")
+    suspend fun todos(): List<Audio>
+
     @Insert
     suspend fun insertar(audio: Audio): Long
 

@@ -93,11 +93,8 @@ class CapturaViewModel @Inject constructor(
         }
     }
 
-    private fun hayRed(): Boolean {
-        val cm = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
+    /** Red apta para la nube (respeta «Usar la nube solo con Wi‑Fi» de Ajustes › Rendimiento). */
+    private fun hayRed(): Boolean = com.vozclara.app.comun.Red.nubeDisponible(contexto, global.ajustes.value?.rendimiento?.nubeSoloWifi == true)
 
     fun pausar() = ServicioGrabacion.enviar(contexto, ServicioGrabacion.ACCION_PAUSAR)
     fun reanudar() = ServicioGrabacion.enviar(contexto, ServicioGrabacion.ACCION_REANUDAR)

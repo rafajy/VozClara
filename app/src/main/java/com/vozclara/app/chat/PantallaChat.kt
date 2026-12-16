@@ -181,7 +181,7 @@ private fun ColumnScope.ContenidoChat(vm: ChatViewModel, alTranscribir: () -> Un
         AlertDialog(
             onDismissRequest = { aviso = null },
             title = { Text(stringResource(R.string.resumen_privacidad_titulo, p.nombre)) },
-            text = { Text(stringResource(R.string.resumen_privacidad_desc, p.nombre)) },
+            text = { Text(stringResource(if (p.entrenaConDatos) R.string.resumen_privacidad_desc else R.string.privacidad_aviso_envio_texto, p.nombre)) },
             confirmButton = { TextButton(onClick = { vm.aceptarAviso(p); aviso = null; enviar(pregunta) }) { Text(stringResource(R.string.resumen_privacidad_aceptar)) } },
             dismissButton = { TextButton(onClick = { aviso = null }) { Text(stringResource(R.string.cancelar)) } },
         )

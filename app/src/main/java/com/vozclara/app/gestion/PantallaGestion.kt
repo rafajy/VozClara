@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -92,6 +93,8 @@ private sealed interface Dialogo {
     data class Renombrar(val id: Long) : Dialogo
     data class Info(val id: Long) : Dialogo
     data class Etiquetas(val ids: Set<Long>) : Dialogo
+    /** Ajustes generales › «Confirmar antes de borrar». */
+    data class ConfirmarBorrar(val ids: Set<Long>) : Dialogo
 }
 
 /** Gestión de audios (docs/01_ESPECIFICACION.md §8). */
@@ -123,11 +126,19 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, alPapelera: () -> Unit, vm: Ge
     val compartir = { ids: Set<Long> ->
         if (!compartirAudios(contexto, vm.audiosDe(ids), vm)) avisos.mostrar(recursos.getString(R.string.aviso_error_compartir))
     }
-    val borrar = { ids: Set<Long> ->
+    val borrarYa = { ids: Set<Long> ->
         vm.aPapelera(ids)
         avisos.mostrar(recursos.getQuantityString(R.plurals.aviso_papelera, ids.size, ids.size), recursos.getString(R.string.accion_deshacer)) {
             vm.restaurar(ids)
         }
+    }
+    val confirmarBorrar by vm.confirmarBorrar.collectAsStateWithLifecycle()
+    val borrar = { ids: Set<Long> -> if (confirmarBorrar) dialogo = Dialogo.ConfirmarBorrar(ids) else borrarYa(ids) }
+    /** «Hacerlo todo» (pasos = null) o una acción por lotes (Tratar, Transcribir, Resumir). */
+    val lanzar = { ids: Set<Long>, pasos: List<com.vozclara.app.trabajos.PasoFlujo>? ->
+        vm.lanzarFlujo(ids, pasos)
+        vm.salirSeleccion()
+        avisos.mostrar(recursos.getQuantityString(R.plurals.aviso_flujo_en_marcha, ids.size, ids.size))
     }
     val favorito = { a: AudioConEstado ->
         val nuevo = !a.audio.favorito
@@ -166,7 +177,7 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, alPapelera: () -> Unit, vm: Ge
                 alExportar = { exportar(e.seleccion) },
                 alCompartir = { compartir(e.seleccion) },
                 alBorrar = { borrar(e.seleccion) },
-                alPronto = { avisos.mostrar(recursos.getString(R.string.proximamente)) },
+                alLote = { pasos -> lanzar(e.seleccion, pasos) },
             )
         } else {
             Cabecera(e, vm, alPapelera)
@@ -215,7 +226,7 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, alPapelera: () -> Unit, vm: Ge
                             OpcionMenu.INFO -> dialogo = Dialogo.Info(id)
                             OpcionMenu.COMPARTIR -> compartir(setOf(id))
                             OpcionMenu.EXPORTAR -> exportar(setOf(id))
-                            OpcionMenu.HACERLO_TODO -> avisos.mostrar(recursos.getString(R.string.proximamente))
+                            OpcionMenu.HACERLO_TODO -> lanzar(setOf(id), null)
                             OpcionMenu.SELECCIONAR -> vm.alternarSeleccion(id)
                             OpcionMenu.PAPELERA -> borrar(setOf(id))
                         }
@@ -241,6 +252,13 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, alPapelera: () -> Unit, vm: Ge
             alCrear = { vm.crearEtiqueta(it, d.ids) },
             alBorrar = vm::borrarEtiqueta,
             alCerrar = { dialogo = null },
+        )
+        is Dialogo.ConfirmarBorrar -> AlertDialog(
+            onDismissRequest = { dialogo = null },
+            title = { Text(pluralStringResource(R.plurals.confirmar_borrar_titulo, d.ids.size, d.ids.size)) },
+            text = { Text(stringResource(R.string.confirmar_borrar_texto)) },
+            confirmButton = { TextButton(onClick = { dialogo = null; borrarYa(d.ids) }) { Text(stringResource(R.string.lote_borrar)) } },
+            dismissButton = { TextButton(onClick = { dialogo = null }) { Text(stringResource(R.string.cancelar)) } },
         )
         null -> Unit
     }
@@ -380,7 +398,7 @@ private fun BarraSeleccion(
     alExportar: () -> Unit,
     alCompartir: () -> Unit,
     alBorrar: () -> Unit,
-    alPronto: () -> Unit,
+    alLote: (List<com.vozclara.app.trabajos.PasoFlujo>?) -> Unit,
 ) {
     var mas by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
@@ -396,12 +414,16 @@ private fun BarraSeleccion(
                 Box {
                     IconButton(onClick = { mas = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.lote_mas)) }
                     DropdownMenu(expanded = mas, onDismissRequest = { mas = false }) {
-                        // Acciones por lotes que llegan en sus fases: visibles pero deshabilitadas.
-                        listOf(R.string.lote_tratar, R.string.lote_transcribir, R.string.lote_resumir, R.string.menu_hacerlo_todo).forEach { res ->
+                        // Acciones por lotes: cada audio entra en la cola con los ajustes por defecto.
+                        listOf(
+                            R.string.lote_tratar to listOf(com.vozclara.app.trabajos.PasoFlujo.MEJORAR),
+                            R.string.lote_transcribir to listOf(com.vozclara.app.trabajos.PasoFlujo.TRANSCRIBIR),
+                            R.string.lote_resumir to listOf(com.vozclara.app.trabajos.PasoFlujo.RESUMIR),
+                            R.string.menu_hacerlo_todo to null,
+                        ).forEach { (res, pasos) ->
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.lote_pronto, stringResource(res))) },
-                                onClick = { mas = false; alPronto() },
-                                enabled = false,
+                                text = { Text(stringResource(res)) },
+                                onClick = { mas = false; alLote(pasos) },
                             )
                         }
                     }
@@ -487,6 +509,7 @@ private fun ElementoAudio(
             }
         },
     ) {
+        val compacta = com.vozclara.app.comun.tema.LocalApariencia.current.compacta
         ListItem(
             headlineContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -498,13 +521,16 @@ private fun ElementoAudio(
                             modifier = Modifier.size(18.dp).padding(end = 4.dp),
                         )
                     }
-                    Text(audio.nombre, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(audio.nombre, maxLines = if (compacta) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
             },
             supportingContent = {
                 Column {
-                    Text(stringResource(R.string.gestion_detalle, Formato.duracion(audio.duracionMs), audio.formato, Formato.fecha(audio.creadoEn), Formato.tamano(contexto, audio.tamanoBytes)))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    Text(
+                        stringResource(R.string.gestion_detalle, Formato.duracion(audio.duracionMs), audio.formato, Formato.fecha(audio.creadoEn), Formato.tamano(contexto, audio.tamanoBytes)),
+                        maxLines = if (compacta) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = if (compacta) 0.dp else 4.dp)) {
                         IconosEstado(a)
                         val etiquetas = e.nombresEtiquetas(audio.id)
                         if (etiquetas.isNotEmpty()) {

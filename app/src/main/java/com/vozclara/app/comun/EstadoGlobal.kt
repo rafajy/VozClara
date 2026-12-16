@@ -46,6 +46,17 @@ class EstadoGlobal @Inject constructor(private val repositorio: RepositorioAjust
     fun cambiarNube(cambio: (com.vozclara.app.motores.nube.AjustesNube) -> com.vozclara.app.motores.nube.AjustesNube) {
         ambito.launch { repositorio.cambiarNube(cambio) }
     }
+    fun cambiarApariencia(c: (com.vozclara.app.datos.ajustes.AjustesApariencia) -> com.vozclara.app.datos.ajustes.AjustesApariencia) { ambito.launch { repositorio.cambiarApariencia(c) } }
+    fun cambiarProceso(c: (com.vozclara.app.datos.ajustes.AjustesProceso) -> com.vozclara.app.datos.ajustes.AjustesProceso) { ambito.launch { repositorio.cambiarProceso(c) } }
+    fun cambiarRendimiento(c: (com.vozclara.app.datos.ajustes.AjustesRendimiento) -> com.vozclara.app.datos.ajustes.AjustesRendimiento) { ambito.launch { repositorio.cambiarRendimiento(c) } }
+    fun cambiarGenerales(c: (com.vozclara.app.datos.ajustes.AjustesGenerales) -> com.vozclara.app.datos.ajustes.AjustesGenerales) { ambito.launch { repositorio.cambiarGenerales(c) } }
+    fun cambiarPrivacidad(c: (com.vozclara.app.datos.ajustes.AjustesPrivacidad) -> com.vozclara.app.datos.ajustes.AjustesPrivacidad) { ambito.launch { repositorio.cambiarPrivacidad(c) } }
+    fun cambiarCopia(c: (com.vozclara.app.datos.ajustes.AjustesCopia) -> com.vozclara.app.datos.ajustes.AjustesCopia) { ambito.launch { repositorio.cambiarCopia(c) } }
+    suspend fun cambiarCopiaYEsperar(c: (com.vozclara.app.datos.ajustes.AjustesCopia) -> com.vozclara.app.datos.ajustes.AjustesCopia) { repositorio.cambiarCopia(c) }
+    suspend fun anadirMedicion(m: com.vozclara.app.datos.ajustes.MedicionVoz) {
+        repositorio.cambiarMediciones { (listOf(m) + it).take(30) }
+    }
+    fun borrarMediciones() { ambito.launch { repositorio.cambiarMediciones { emptyList() } } }
     fun cambiarSimulacion(activa: Boolean, uri: String?) { ambito.launch { repositorio.cambiarSimulacion(activa, uri) } }
     fun cambiarAislarVoz(activa: Boolean) { ambito.launch { repositorio.cambiarAislarVoz(activa) } }
 }

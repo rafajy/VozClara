@@ -16,6 +16,8 @@ import com.vozclara.app.motores.nube.AjustesNube
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,6 +48,15 @@ data class Ajustes(
     val nube: AjustesNube = AjustesNube(),
     /** Opciones de Resumir (fase 12). */
     val resumen: com.vozclara.app.resumen.AjustesResumen = com.vozclara.app.resumen.AjustesResumen(),
+    /** Fase 14: el resto de secciones de Ajustes. */
+    val apariencia: AjustesApariencia = AjustesApariencia(),
+    val proceso: AjustesProceso = AjustesProceso(),
+    val rendimiento: AjustesRendimiento = AjustesRendimiento(),
+    val generales: AjustesGenerales = AjustesGenerales(),
+    val privacidad: AjustesPrivacidad = AjustesPrivacidad(),
+    val copia: AjustesCopia = AjustesCopia(),
+    /** Historial de la prueba de rendimiento de voz (las más recientes primero). */
+    val mediciones: List<MedicionVoz> = emptyList(),
 ) {
     companion object {
         const val DIAS_PAPELERA_DEFECTO = 30
@@ -72,6 +83,13 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         val TRANSCRIPCION = stringPreferencesKey("transcripcion")
         val NUBE = stringPreferencesKey("nube")
         val RESUMEN = stringPreferencesKey("resumen")
+        val APARIENCIA = stringPreferencesKey("apariencia")
+        val PROCESO = stringPreferencesKey("proceso")
+        val RENDIMIENTO = stringPreferencesKey("rendimiento")
+        val GENERALES = stringPreferencesKey("generales")
+        val PRIVACIDAD = stringPreferencesKey("privacidad")
+        val COPIA = stringPreferencesKey("copia")
+        val MEDICIONES = stringPreferencesKey("mediciones")
     }
 
     val ajustes: Flow<Ajustes> = almacen.data.map { p -> leer(p) }
@@ -105,6 +123,19 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
         it[Claves.NUBE] = json.encodeToString(AjustesNube.serializer(), cambio(leerNube(it[Claves.NUBE])))
     }
 
+    suspend fun cambiarApariencia(c: (AjustesApariencia) -> AjustesApariencia) = editarJson(Claves.APARIENCIA, AjustesApariencia.serializer(), AjustesApariencia(), c)
+    suspend fun cambiarProceso(c: (AjustesProceso) -> AjustesProceso) = editarJson(Claves.PROCESO, AjustesProceso.serializer(), AjustesProceso(), c)
+    suspend fun cambiarRendimiento(c: (AjustesRendimiento) -> AjustesRendimiento) = editarJson(Claves.RENDIMIENTO, AjustesRendimiento.serializer(), AjustesRendimiento(), c)
+    suspend fun cambiarGenerales(c: (AjustesGenerales) -> AjustesGenerales) = editarJson(Claves.GENERALES, AjustesGenerales.serializer(), AjustesGenerales(), c)
+    suspend fun cambiarPrivacidad(c: (AjustesPrivacidad) -> AjustesPrivacidad) = editarJson(Claves.PRIVACIDAD, AjustesPrivacidad.serializer(), AjustesPrivacidad(), c)
+    suspend fun cambiarCopia(c: (AjustesCopia) -> AjustesCopia) = editarJson(Claves.COPIA, AjustesCopia.serializer(), AjustesCopia(), c)
+    suspend fun cambiarMediciones(c: (List<MedicionVoz>) -> List<MedicionVoz>) =
+        editarJson(Claves.MEDICIONES, ListSerializer(MedicionVoz.serializer()), emptyList(), c)
+
+    private suspend fun <T> editarJson(clave: Preferences.Key<String>, s: KSerializer<T>, defecto: T, cambio: (T) -> T) = almacen.edit {
+        it[clave] = json.encodeToString(s, cambio(leerJson(it[clave], s, defecto)))
+    }
+
     companion object {
         fun leer(p: Preferences): Ajustes = Ajustes(
             modoUso = enumSeguro(p[Claves.MODO], ModoUso.SIMPLE),
@@ -121,7 +152,18 @@ class RepositorioAjustes @Inject constructor(@ApplicationContext contexto: Conte
             transcripcion = leerTranscripcion(p[Claves.TRANSCRIPCION]),
             nube = leerNube(p[Claves.NUBE]),
             resumen = leerResumen(p[Claves.RESUMEN]),
+            apariencia = leerJson(p[Claves.APARIENCIA], AjustesApariencia.serializer(), AjustesApariencia()),
+            proceso = leerJson(p[Claves.PROCESO], AjustesProceso.serializer(), AjustesProceso()),
+            rendimiento = leerJson(p[Claves.RENDIMIENTO], AjustesRendimiento.serializer(), AjustesRendimiento()),
+            generales = leerJson(p[Claves.GENERALES], AjustesGenerales.serializer(), AjustesGenerales()),
+            privacidad = leerJson(p[Claves.PRIVACIDAD], AjustesPrivacidad.serializer(), AjustesPrivacidad()),
+            copia = leerJson(p[Claves.COPIA], AjustesCopia.serializer(), AjustesCopia()),
+            mediciones = leerJson(p[Claves.MEDICIONES], ListSerializer(MedicionVoz.serializer()), emptyList()),
         )
+
+        /** Lee un grupo de ajustes en JSON; si está dañado o es de otra versión, usa [defecto]. */
+        fun <T> leerJson(texto: String?, s: KSerializer<T>, defecto: T): T =
+            texto?.let { runCatching { json.decodeFromString(s, it) }.getOrNull() } ?: defecto
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 

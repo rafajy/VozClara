@@ -12,6 +12,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.core.graphics.ColorUtils
+import com.vozclara.app.datos.ajustes.AjustesApariencia
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -119,17 +125,60 @@ fun esquemaColores(oscuro: Boolean, dinamico: Boolean): ColorScheme {
     }
 }
 
+/** Preferencias de Apariencia que leen los componentes (densidad compacta y animaciones reducidas). */
+val LocalApariencia = staticCompositionLocalOf { AjustesApariencia() }
+
 @Composable
 fun TemaVozClara(
     tema: TemaApp = TemaApp.SISTEMA,
     colorDinamico: Boolean = true,
+    apariencia: AjustesApariencia = AjustesApariencia(),
     contenido: @Composable () -> Unit,
 ) {
     val oscuro = esTemaOscuro(tema)
-    MaterialTheme(
-        colorScheme = esquemaColores(oscuro, colorDinamico),
-        typography = Typography(),
-        shapes = FormasVozClara,
-        content = contenido,
-    )
+    var esquema = esquemaColores(oscuro, colorDinamico)
+    val semilla = AjustesApariencia.ACENTOS.getOrNull(apariencia.acento)
+    val dinamicoActivo = colorDinamico && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    if (!dinamicoActivo && semilla != null && apariencia.acento > 0) esquema = conAcento(esquema, semilla.toInt(), oscuro)
+    if (apariencia.altoContraste) esquema = conAltoContraste(esquema)
+    val densidad = LocalDensity.current
+    val escala = apariencia.escalaTexto.coerceIn(0.7f, 2f)
+    CompositionLocalProvider(
+        LocalDensity provides Density(densidad.density, densidad.fontScale * escala),
+        LocalApariencia provides apariencia,
+    ) {
+        MaterialTheme(
+            colorScheme = esquema,
+            typography = Typography(),
+            shapes = FormasVozClara,
+            content = contenido,
+        )
+    }
 }
+
+/** Tono de [semilla] con la luminosidad HSL [l] (0–1). */
+private fun tono(semilla: Int, l: Float): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(semilla, hsl)
+    hsl[2] = l
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+/** Sustituye los colores primarios por tonos del acento elegido (contraste AA con su texto). */
+internal fun conAcento(e: ColorScheme, semilla: Int, oscuro: Boolean): ColorScheme = if (oscuro) e.copy(
+    primary = tono(semilla, 0.80f), onPrimary = tono(semilla, 0.16f),
+    primaryContainer = tono(semilla, 0.30f), onPrimaryContainer = tono(semilla, 0.92f),
+    inversePrimary = tono(semilla, 0.38f), surfaceTint = tono(semilla, 0.80f),
+) else e.copy(
+    primary = tono(semilla, 0.36f), onPrimary = Color.White,
+    primaryContainer = tono(semilla, 0.90f), onPrimaryContainer = tono(semilla, 0.12f),
+    inversePrimary = tono(semilla, 0.80f), surfaceTint = tono(semilla, 0.36f),
+)
+
+/** Alto contraste: textos secundarios y bordes con el color del texto principal. */
+internal fun conAltoContraste(e: ColorScheme): ColorScheme = e.copy(
+    onSurfaceVariant = e.onSurface,
+    outline = e.onSurface,
+    outlineVariant = e.onSurfaceVariant,
+    onBackground = e.onSurface,
+)

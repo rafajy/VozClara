@@ -50,6 +50,7 @@ class ImportadorAudios @Inject constructor(
     private val archivos: ArchivosAudio,
     private val audioDao: AudioDao,
     private val global: EstadoGlobal,
+    private val flujo: dagger.Lazy<com.vozclara.app.trabajos.FlujoAutomatico>,
 ) {
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cerrojo = Mutex()
@@ -71,7 +72,11 @@ class ImportadorAudios @Inject constructor(
                     } catch (e: Exception) {
                         null
                     }
-                    if (id != null) { ultimo = id; _estado.update { it.copy(importados = it.importados + 1) } }
+                    if (id != null) {
+                        ultimo = id; _estado.update { it.copy(importados = it.importados + 1) }
+                        // Ajustes generales › «Acción tras grabar o importar».
+                        runCatching { flujo.get().trasNuevoAudio(id) }
+                    }
                     else _estado.update { it.copy(errores = it.errores + "$nombre.$extension") }
                 }
                 ultimo?.let { global.cambiarAudioActivo(it) }

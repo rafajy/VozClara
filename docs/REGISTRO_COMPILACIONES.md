@@ -2,7 +2,7 @@
 
 Límite: 20 (16 planificadas + 4 de reserva). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=13
+CONTADOR=14
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -19,3 +19,4 @@ CONTADOR=13
 | 11 | 2026-12-16 01:00 | 11 | Tratamiento de audio II (IA, perfiles, pre-escucha, registro) | VozClara_c11_fase11.apk | sí | OK |
 | 12 | 2026-12-16 11:24 | 12 | Resúmenes | VozClara_c12_fase12.apk | sí | OK |
 | 13 | 2026-12-16 12:30 | 13 | Chat con el audio y búsqueda global | VozClara_c13_fase13.apk | sí | OK |
+| 14 | 2026-12-16 16:03 | 14 | Ajustes completos, privacidad y copia de seguridad | VozClara_c14_fase14.apk | sí | OK |

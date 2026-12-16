@@ -119,6 +119,8 @@ class MotorNube @Inject constructor(
             val pausaHora = gestor.contador.esperaPorHora(p.id, p.limites.audioSegHora, trozo.duracionMs)
             if (pausaHora != null) gestor.contador.pausar(p.id, pausaHora)
             val cambio: TipoErrorNube? = when {
+                // «Usar la nube solo con Wi‑Fi» y la red actual es de datos: como sin red (pasa al respaldo local si lo hay).
+                global.ajustes.value?.rendimiento?.nubeSoloWifi == true && com.vozclara.app.comun.Red.esMedida(contexto) -> TipoErrorNube.RED
                 credenciales == null -> TipoErrorNube.CLAVE
                 LogicaCupos.agotado(p, gestor.contador.estado(p.id)) -> TipoErrorNube.CUPO
                 gestor.contador.pausadoHasta(p.id) != null -> TipoErrorNube.LIMITE

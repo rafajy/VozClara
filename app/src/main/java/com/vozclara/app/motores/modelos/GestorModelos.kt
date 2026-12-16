@@ -81,7 +81,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
         val m = modelo(id) ?: return
         val peticion = OneTimeWorkRequestBuilder<DescargaModeloWorker>()
             .setInputData(workDataOf(DescargaModeloWorker.CLAVE_ID to m.id))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(com.vozclara.app.trabajos.Condiciones.redDescargas()).setRequiresStorageNotLow(true).build())
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag(ETIQUETA).addTag(etiquetaDe(m.id))
             .build()

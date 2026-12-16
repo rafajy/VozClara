@@ -19,6 +19,15 @@ import java.util.UUID
 object Notificaciones {
     const val CANAL_TRABAJOS = "trabajos"
     const val CANAL_AVISOS = "avisos_trabajos"
+    /** Avisos al terminar según Ajustes › Información de procesamiento (sonido/vibración se fijan por canal). */
+    private const val CANAL_AVISOS_SIN_VIBRAR = "avisos_sin_vibrar"
+    private const val CANAL_AVISOS_SOLO_VIBRAR = "avisos_solo_vibrar"
+    private const val CANAL_AVISOS_SILENCIO = "avisos_silencio"
+    /** Sonido y vibración: canal propio (el de avisos original se creó sin vibración y Android no deja cambiarlo). */
+    internal const val CANAL_AVISOS_VIBRAR = "avisos_sonido_vibrar"
+
+    /** Ajustes › Información de procesamiento (los actualiza [com.vozclara.app.VozClaraApp]). */
+    @Volatile var proceso: com.vozclara.app.datos.ajustes.AjustesProceso = com.vozclara.app.datos.ajustes.AjustesProceso()
 
     fun crearCanales(contexto: Context) {
         val nm = contexto.getSystemService(NotificationManager::class.java)
@@ -28,6 +37,38 @@ object Notificaciones {
         if (nm.getNotificationChannel(CANAL_AVISOS) == null) {
             nm.createNotificationChannel(NotificationChannel(CANAL_AVISOS, contexto.getString(R.string.notif_canal_avisos), NotificationManager.IMPORTANCE_DEFAULT))
         }
+        if (nm.getNotificationChannel(CANAL_AVISOS_VIBRAR) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CANAL_AVISOS_VIBRAR, contexto.getString(R.string.notif_canal_avisos_vibrar), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { enableVibration(true) },
+            )
+        }
+        if (nm.getNotificationChannel(CANAL_AVISOS_SIN_VIBRAR) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CANAL_AVISOS_SIN_VIBRAR, contexto.getString(R.string.notif_canal_avisos_sin_vibrar), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { enableVibration(false) },
+            )
+        }
+        if (nm.getNotificationChannel(CANAL_AVISOS_SOLO_VIBRAR) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CANAL_AVISOS_SOLO_VIBRAR, contexto.getString(R.string.notif_canal_avisos_solo_vibrar), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { setSound(null, null); enableVibration(true) },
+            )
+        }
+        if (nm.getNotificationChannel(CANAL_AVISOS_SILENCIO) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CANAL_AVISOS_SILENCIO, contexto.getString(R.string.notif_canal_avisos_silencio), NotificationManager.IMPORTANCE_LOW)
+                    .apply { setSound(null, null); enableVibration(false) },
+            )
+        }
+    }
+
+    /** Canal de avisos según «Sonido» y «Vibración» al terminar. */
+    internal fun canalAvisos(sonido: Boolean, vibrar: Boolean): String = when {
+        sonido && vibrar -> CANAL_AVISOS_VIBRAR
+        sonido -> CANAL_AVISOS_SIN_VIBRAR
+        vibrar -> CANAL_AVISOS_SOLO_VIBRAR
+        else -> CANAL_AVISOS_SILENCIO
     }
 
     private fun abrirApp(contexto: Context, accion: String?): PendingIntent {
@@ -45,15 +86,17 @@ object Notificaciones {
     ): ForegroundInfo {
         crearCanales(contexto)
         val cancelar = WorkManager.getInstance(contexto).createCancelPendingIntent(idTrabajo)
+        // Android exige la notificación del trabajo en primer plano; sin «Notificaciones de progreso» queda mínima.
+        val detallada = proceso.notifProgreso
         val n: Notification = NotificationCompat.Builder(contexto, CANAL_TRABAJOS)
             .setSmallIcon(icono)
             .setContentTitle(titulo)
-            .setContentText(texto)
+            .apply { if (detallada) setContentText(texto).setProgress(1000, (progreso.coerceIn(0f, 1f) * 1000).toInt(), progreso < 0f) }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setPriority(if (detallada) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MIN)
             .setContentIntent(abrirApp(contexto, accionAbrir))
-            .setProgress(1000, (progreso.coerceIn(0f, 1f) * 1000).toInt(), progreso < 0f)
             .addAction(0, contexto.getString(R.string.cancelar), cancelar)
             .build()
         val tipo = if (procesoMedia && Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
@@ -66,7 +109,7 @@ object Notificaciones {
         crearCanales(contexto)
         val nm = contexto.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
-        val n = NotificationCompat.Builder(contexto, CANAL_AVISOS)
+        val n = NotificationCompat.Builder(contexto, canalAvisos(proceso.sonidoAlTerminar, proceso.vibrarAlTerminar))
             .setSmallIcon(icono)
             .setContentTitle(titulo)
             .setContentText(texto)

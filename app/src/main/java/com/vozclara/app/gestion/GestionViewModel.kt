@@ -57,7 +57,18 @@ class GestionViewModel @Inject constructor(
     private val repositorio: RepositorioAudios,
     private val global: EstadoGlobal,
     val reproductor: ControlReproductor,
+    private val flujo: com.vozclara.app.trabajos.FlujoAutomatico,
 ) : ViewModel() {
+    val confirmarBorrar: StateFlow<Boolean> = global.ajustes.map { it?.generales?.confirmarBorrar == true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** «Hacerlo todo» ([pasos] = null, los de Ajustes generales) o una acción por lotes sobre cada audio. */
+    fun lanzarFlujo(ids: Set<Long>, pasos: List<com.vozclara.app.trabajos.PasoFlujo>?) {
+        viewModelScope.launch {
+            for (id in ids) runCatching { if (pasos == null) flujo.hacerloTodo(id) else flujo.iniciar(id, pasos) }
+        }
+    }
+
     private val filtros = MutableStateFlow(Filtros())
     private val seleccion = MutableStateFlow<Set<Long>>(emptySet())
 

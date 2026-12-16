@@ -37,6 +37,8 @@ class TratamientoWorker @AssistedInject constructor(
     private val trabajos: TrabajoDao,
     private val tratamiento: TratamientoDao,
     private val motor: MotorTratamiento,
+    private val archivos: com.vozclara.app.datos.archivos.ArchivosAudio,
+    private val flujo: FlujoAutomatico,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
@@ -53,11 +55,29 @@ class TratamientoWorker @AssistedInject constructor(
         if (trabajos.obtener(idTrabajo)?.estado == Trabajo.CANCELADO) return@withContext Result.success()
         nombreAudio = audio.nombre
         runCatching { setForeground(primerPlano(-1f, texto(R.string.etapa_preparando))) }
+        Condiciones.esperarTemperatura(applicationContext)
         trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 0f, texto(R.string.etapa_preparando), null)
-        val ops = tratamiento.activas(audio.id)
         try {
+            // «Hacerlo todo» / acción tras grabar: «Mejorar automáticamente» sobre todo el audio original.
+            if (inputData.getBoolean(CLAVE_AUTO, false) && tratamiento.activas(audio.id).isEmpty()) {
+                trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 0f, texto(R.string.etapa_analizando), null)
+                val a = motor.analizar(archivos.absoluta(audio.rutaOriginal), null, null, { isStopped })
+                    ?: throw IllegalStateException("análisis")
+                val grupo = "auto-" + java.util.UUID.randomUUID().toString().take(8)
+                var orden = tratamiento.ultimoOrden(audio.id) + 1
+                tratamiento.insertar(com.vozclara.app.tratamiento.AutoMejora.cadena(a).map { p ->
+                    com.vozclara.app.datos.bd.OperacionTratamiento(
+                        audioId = audio.id, orden = orden++, tipo = p.herramienta.name,
+                        parametrosJson = com.vozclara.app.tratamiento.Herramienta.valoresAJson(p.valores), grupoId = grupo,
+                        cambiaDuracion = p.herramienta.cambiaDuracion,
+                    )
+                })
+            }
+            val ops = tratamiento.activas(audio.id)
             val v = motor.render(audio, { p, i -> informar(p, i, ops.getOrNull(i)?.tipo) }, { isStopped })
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, v?.id)
+            // «Hacerlo todo»: siguiente paso (transcribir, resumir).
+            inputData.getString(ColaTrabajos.CLAVE_FLUJO)?.let { runCatching { flujo.continuar(audio.id, FlujoAutomatico.decodificar(it)) } }
             Result.success()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
@@ -72,6 +92,7 @@ class TratamientoWorker @AssistedInject constructor(
             }
             throw e
         } catch (e: Throwable) {
+            com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Tratamiento", e)
             val msg = if (e is FormatoNoCompatible) texto(R.string.trabajo_error_audio) else texto(R.string.tratar_error_render)
             trabajos.terminar(idTrabajo, Trabajo.ERROR, msg, null)
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.tratar_error_titulo, nombreAudio), msg,
@@ -102,5 +123,6 @@ class TratamientoWorker @AssistedInject constructor(
 
     companion object {
         const val CLAVE_AUDIO = "audio"
+        const val CLAVE_AUTO = "auto_mejora"
     }
 }

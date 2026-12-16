@@ -71,6 +71,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private val cola: ColaTrabajos,
     private val hablantes: MotorHablantesLocal,
     private val hablanteDao: HablanteDao,
+    private val flujo: FlujoAutomatico,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
@@ -85,7 +86,10 @@ class TranscripcionWorker @AssistedInject constructor(
         nombreAudio = audios.obtener(inputData.getLong(CLAVE_AUDIO, -1))?.nombre.orEmpty()
         runCatching { setForeground(primerPlano(-1f, texto(R.string.etapa_en_cola))) }
         try {
-            cola.turnoAsr.withLock { transcribir() }
+            cola.turnoAsr.withLock {
+                Condiciones.esperarTemperatura(applicationContext)
+                transcribir()
+            }
         } catch (e: CancellationException) {
             // Cancelado mientras esperaba el turno.
             marcarParada(null)
@@ -195,6 +199,7 @@ class TranscripcionWorker @AssistedInject constructor(
             marcarParada(transcripcionId)
             Result.failure()
         } catch (e: Throwable) {
+            com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Transcripción", e)
             val mensaje = when (e) {
                 is ErrorTranscripcion -> when (e.message) {
                     MotorWhisperLocal.MODELO_NO_INSTALADO -> texto(R.string.trabajo_error_sin_modelo)
@@ -227,6 +232,8 @@ class TranscripcionWorker @AssistedInject constructor(
         trabajos.terminar(idTrabajo, Trabajo.HECHO, nota, transcripcionId)
         Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_lista), nota ?: nombreAudio,
             R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
+        // «Hacerlo todo»: siguiente paso (resumir).
+        inputData.getString(ColaTrabajos.CLAVE_FLUJO)?.let { runCatching { flujo.continuar(audioId, FlujoAutomatico.decodificar(it)) } }
     }
 
     private fun mensajeHablantes(e: ErrorTranscripcion): String = when (e.message) {

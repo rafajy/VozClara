@@ -133,7 +133,7 @@ object SelectorMotores {
                 haz = if (avanzado && a.haz > 0) a.haz.coerceIn(1, 8) else hazAuto,
                 temperatura = if (avanzado) a.temperatura.coerceIn(0f, 1f) else 0f,
                 umbralNoVoz = if (avanzado) a.umbralNoVoz.coerceIn(0f, 1f) else 0.6f,
-                hilos = if (avanzado && a.hilos > 0) a.hilos.coerceIn(1, 16) else hilosAuto,
+                hilos = if (a.hilos > 0) a.hilos.coerceIn(1, 16) else hilosAuto, // Ajustes › Rendimiento (todos los modos)
                 maxLongitudSegmento = if (avanzado) a.maxLongitudSegmento.coerceIn(0, 500) else 0,
             ),
         )

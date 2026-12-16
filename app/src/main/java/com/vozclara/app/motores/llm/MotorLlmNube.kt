@@ -38,6 +38,7 @@ class ProveedorLlm internal constructor(
 class MotorLlmNube @Inject constructor(
     private val gestor: GestorNube,
     private val global: EstadoGlobal,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val contexto: android.content.Context,
 ) {
     /**
      * [cadena]: ids de proveedor en orden; [modelos]: modelo de cada uno. Lanza el último [ErrorNube] si no queda
@@ -78,6 +79,7 @@ class MotorLlmNube @Inject constructor(
         var fallos = 0
         while (true) {
             if (global.ajustes.value?.nube?.soloLocal == true) throw ErrorNube(TipoErrorNube.SOLO_LOCAL)
+            if (global.ajustes.value?.rendimiento?.nubeSoloWifi == true && com.vozclara.app.comun.Red.esMedida(contexto)) throw ErrorNube(TipoErrorNube.RED)
             val c = gestor.credenciales(p) ?: throw ErrorNube(TipoErrorNube.CLAVE, detalle = "sin clave")
             gestor.contador.pausadoHasta(k)?.let { throw ErrorNube(TipoErrorNube.LIMITE, esperaS = (it - System.currentTimeMillis()) / 1000) }
             gestor.contador.esperarTurno(k, p.limites.peticionesMin)

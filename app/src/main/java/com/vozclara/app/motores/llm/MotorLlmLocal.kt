@@ -119,7 +119,12 @@ class MotorLlmLocal @Inject constructor(
         if (!modelos.instalado(modeloId)) throw IllegalStateException(FALTA_MODELO)
         alCargar()
         val cache = File(contexto.cacheDir, "litertlm").apply { mkdirs() }.path
-        val intentos = listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+        // Ajustes › Configuración de rendimiento › Aceleración (AUTO: GPU y, si falla, CPU).
+        val intentos = when (com.vozclara.app.trabajos.Condiciones.rendimiento.aceleracion) {
+            com.vozclara.app.datos.ajustes.Aceleracion.CPU -> listOf("CPU" to Backend.CPU())
+            com.vozclara.app.datos.ajustes.Aceleracion.GPU -> listOf("GPU" to Backend.GPU())
+            com.vozclara.app.datos.ajustes.Aceleracion.AUTO -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+        }
         var ultimo: Throwable? = null
         for ((nombre, b) in intentos) {
             val e = Engine(EngineConfig(modelPath = archivo.path, backend = b, maxNumTokens = MAX_TOKENS, cacheDir = cache))

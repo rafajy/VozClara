@@ -47,9 +47,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.log10
@@ -72,6 +69,7 @@ class ServicioGrabacion : Service() {
     @Inject lateinit var modelos: GestorModelos
     @Inject lateinit var nube: GestorNube
     @Inject lateinit var transcripciones: TranscripcionDao
+    @Inject lateinit var flujo: com.vozclara.app.trabajos.FlujoAutomatico
 
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var hilo: Thread? = null
@@ -242,6 +240,8 @@ class ServicioGrabacion : Service() {
                         if (texto.isNotEmpty()) runCatching { guardarVivo(g.audioId, v, texto, duracion) }
                     }
                     control.marcarGuardada(g)
+                    // Ajustes generales › «Acción tras grabar o importar» (después del texto en vivo).
+                    runCatching { flujo.trasNuevoAudio(g.audioId) }
                 }
             } catch (e: Exception) {
                 control.avisar(AvisoGrabacion.ERROR_GUARDAR)
@@ -256,7 +256,9 @@ class ServicioGrabacion : Service() {
     private suspend fun guardar(
         config: ConfigGrabacion, carpeta: File, nombreArchivo: String, inicio: Long, duracion: Long, fr: Int, ch: Int,
     ): GrabacionGuardada {
-        val nombre = getString(R.string.grabacion_nombre_auto, nombreAutomatico(inicio))
+        val plantilla = global.ajustes.value?.generales?.plantillaNombre.orEmpty()
+        val n = audioDao.contarGrabadosDesde(inicioDelDia(inicio), OrigenAudio.GRABADO) + 1
+        val nombre = NombresAuto.aplicar(plantilla.ifBlank { getString(R.string.grabacion_plantilla_defecto) }, inicio, n)
         val tam = File(carpeta, nombreArchivo).length()
         val id = audioDao.insertar(
             Audio(
@@ -357,9 +359,6 @@ class ServicioGrabacion : Service() {
         private const val ESPERA_VIVO_MS = 20_000L
         /** Clave de error del vivo: falta la clave del proveedor. */
         const val ERROR_SIN_CLAVE = "SIN_CLAVE"
-
-        /** Fecha del nombre automático: «2026-12-08 13:35». */
-        fun nombreAutomatico(instante: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(instante))
 
         /** Solo desde la interfaz visible (requisito de Android para servicios de micrófono). */
         fun iniciar(contexto: Context, config: ConfigGrabacion) {
