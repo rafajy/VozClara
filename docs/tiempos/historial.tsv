@@ -190,3 +190,14 @@
 16	fase	5	Instalación y prueba de humo	movil	3	0.3
 16	fase	6	Pruebas funcionales en el móvil	movil	22	2.8
 16	fase	7	Revisión del verificador e informe	revision	10	14.4
+16	correccion1	1	Análisis de las correcciones	dev	5	0.0
+16	correccion1	2.1	VAD de whisper (Silero ggml) en la transcripción	dev	35	4.8
+16	correccion1	2.2	Tratamiento: espacio libre, IA en paralelo y en mono, limpieza de cachés	dev	50	2.3
+16	correccion1	2.3	Resumen: tokens calibrados, contexto 16k, parciales cortos; haz 1 en audios largos	dev	30	1.2
+16	correccion1	2.4	Preparar medición turbo q8_0 frente a q5_0	dev	10	0.1
+16	correccion1	2.5	Documentación (decisiones, progreso, manual)	dev	10	0.3
+16	correccion1	3	Verificación interna (compilar, tests, lint)	dev	10	2.5
+16	correccion1	4	Compilación del APK	dev	5	6.3
+16	correccion1	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion1	6	Comprobación de las correcciones en el móvil	movil	16	13.2
+16	correccion1	7	Revisión e informe	revision	5	8.8
