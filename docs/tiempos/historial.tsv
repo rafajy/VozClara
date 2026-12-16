@@ -156,3 +156,14 @@
 13	fase	5	Instalación y prueba de humo	movil	3	0.4
 13	fase	6	Pruebas funcionales en el móvil	movil	20	9.2
 13	fase	7	Revisión del verificador e informe	revision	10	7.1
+14	fase	1	Planificación de la fase	dev	15	1.8
+14	fase	2.1	Ajustes nuevos: Apariencia, Info de proceso, Generales y Rendimiento (operativos)	dev	10	9.3
+14	fase	2.2	Privacidad: bloqueo biométrico, FLAG_SECURE, solo local, borrar claves/datos	dev	7	1.0
+14	fase	2.3	Copia de seguridad ZIP: exportar, importar (fusionar/reemplazar) y automática	dev	10	2.5
+14	fase	2.5	Prueba de rendimiento, Diagnóstico y registro de errores	dev	8	5.2
+14	fase	2.6	Almacenamiento (uso por categoría, liberar espacio) y tests	dev	6	2.4
+14	fase	3	Verificación interna (compilar, tests, lint)	dev	30	4.8
+14	fase	4	Compilación del APK	dev	5	0.6
+14	fase	5	Instalación y prueba de humo	movil	3	0.4
+14	fase	6	Pruebas funcionales en el móvil	movil	20	10.7
+14	fase	7	Revisión del verificador e informe	revision	10	12.0
