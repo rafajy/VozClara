@@ -119,3 +119,15 @@
 10	fase	5	Instalación y prueba de humo	movil	3	0.4
 10	fase	6	Pruebas funcionales en el móvil	movil	14	4.4
 10	fase	7	Revisión del verificador e informe	revision	10	10.4
+11	fase	1	Planificación de la fase	dev	15	1.6
+11	fase	2.1	Mejora de voz por IA (GTCRN, DPDFNet, Aislar voz en Laboratorio)	dev	10	5.2
+11	fase	2.2	Perfiles predefinidos y propios (guardar, importar, exportar)	dev	8	0.9
+11	fase	2.3	Registro de cambios (deshacer individual y en grupo, resaltar tramo)	dev	8	1.2
+11	fase	2.4	Pre-escucha 30 s (recuadro, A/B, bypass, espectrograma)	dev	14	4.7
+11	fase	2.5	Pendientes fase 10 (tiempos numéricos, aviso previo, cabezal)	dev	5	1.3
+11	fase	2.6	Texto en vivo (tramos cortos, provisional, hilos)	dev	7	1.2
+11	fase	3	Verificación interna (compilar, tests, lint)	dev	30	2.4
+11	fase	4	Compilación del APK	dev	5	0.6
+11	fase	5	Instalación y prueba de humo	movil	3	0.4
+11	fase	6	Pruebas funcionales en el móvil	movil	12	3.3
+11	fase	7	Revisión del verificador e informe	revision	10	6.3
