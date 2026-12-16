@@ -168,11 +168,21 @@ class ResumenWorker @AssistedInject constructor(
         lineas: List<com.vozclara.app.resumen.LineaTranscripcion>, propia: com.vozclara.app.resumen.PlantillaPropia?,
     ): String {
         if (local.ocupado) informarEtapa(texto(R.string.resumen_etapa_esperando))
-        val resumidor = Resumidor(textos, local.maxTokensEntrada) { pet: PeticionLlm, alTexto ->
+        fun resumidor(limite: Int) = Resumidor(textos, limite) { pet: PeticionLlm, alTexto ->
             local.generar(modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }).texto
         }
         val id = inputData.getLong(CLAVE_RESUMEN, -1)
-        return resumidor.resumir(p, lineas, propia, ::informar) { escribir(id, it) }
+        // El tamaño de los trozos depende del contexto con que cargue Gemma, que solo se sabe al cargarlo: si no pudo
+        // usar el grande (16k) y se quedó en 8k, los trozos ya hechos no caben y se repite una vez con el límite real.
+        val limite = local.maxTokensEntrada
+        return try {
+            resumidor(limite).resumir(p, lineas, propia, ::informar) { escribir(id, it) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (local.maxTokensEntrada >= limite) throw e
+            resumidor(local.maxTokensEntrada).resumir(p, lineas, propia, ::informar) { escribir(id, it) }
+        }
     }
 
 

@@ -54,7 +54,7 @@ object SelectorMotores {
         conHablantes: Boolean = false,
     ): Eleccion {
         val numHablantes = if (conHablantes && modo != ModoUso.SIMPLE) a.hablantes.numero.takeIf { it in 1..10 } else null
-        val local = elegirLocal(modo, a, catalogo, instalado, hilosAuto).let {
+        val local = elegirLocal(modo, a, catalogo, instalado, hilosAuto, nube.duracionMs).let {
             if (it is Eleccion.Local) Eleccion.Local(it.opciones.copy(conHablantes = conHablantes, numHablantes = numHablantes)) else it
         }
         val motor = if (modo == ModoUso.SIMPLE) MotorElegido.AUTOMATICO else a.motor
@@ -103,7 +103,12 @@ object SelectorMotores {
             .map { it.value }
     }
 
-    private fun elegirLocal(modo: ModoUso, a: AjustesTranscripcion, catalogo: Catalogo, instalado: (String) -> Boolean, hilosAuto: Int): Eleccion {
+    /** Desde esta duración, «Equilibrado» transcribe con haz 1 (búsqueda codiciosa): más rápido, casi igual de preciso. */
+    const val HAZ_1_DESDE_MS = 30 * 60_000L
+
+    private fun elegirLocal(
+        modo: ModoUso, a: AjustesTranscripcion, catalogo: Catalogo, instalado: (String) -> Boolean, hilosAuto: Int, duracionMs: Long,
+    ): Eleccion {
         val predeterminado = a.modelo ?: CatalogoModelos.predeterminado(catalogo).id
         val modelo: String = when (modo) {
             ModoUso.SIMPLE -> when {
@@ -125,7 +130,11 @@ object SelectorMotores {
         }
         if (!instalado(modelo)) return Eleccion.FaltaModelo(modelo)
         val calidad = catalogo.whisper.firstOrNull { it.id == modelo }?.calidad ?: CalidadAsr.EQUILIBRADO
-        val hazAuto = when (calidad) { CalidadAsr.RAPIDO -> 1; CalidadAsr.EQUILIBRADO -> 3; CalidadAsr.PRECISO -> 5 }
+        val hazAuto = when (calidad) {
+            CalidadAsr.RAPIDO -> 1
+            CalidadAsr.EQUILIBRADO -> if (duracionMs > HAZ_1_DESDE_MS) 1 else 3
+            CalidadAsr.PRECISO -> 5
+        }
         val avanzado = modo == ModoUso.AVANZADO
         return Eleccion.Local(
             opcionesComunes(modo, a).copy(

@@ -1,0 +1,156 @@
+# Análisis: audios largos, aceleración y mejoras (2026-12-16)
+
+Revisión del código tras la fase 16 (sin compilar ni probar en el móvil). Móvil de referencia: Dimensity 8400
+(MT6899: 4 × Cortex-A725 + 4 × A720, Armv9.2 con i8mm/SVE2), 12 GB de RAM, GPU Mali-G720.
+Los porcentajes de mejora son **estimaciones que hay que medir** con «Rendimiento de voz › Medir ahora» o en el PC.
+
+Prioridad: **A** = gran impacto o riesgo real con audios largos · **B** = mejora clara · **C** = a largo plazo.
+
+---
+
+## 1. Audios largos: cómo se comportan hoy
+
+### 1.1 Tratamiento del audio
+- **Funciona por bloques** (memoria constante): decodifica a un archivo `.f32` a la frecuencia y canales del
+  original, y cada paso de la cadena lee un archivo entero y escribe otro (`MotorTratamiento.render`, `tramos.cpp`).
+- **Problema A · espacio en disco:** 2 h en estéreo a 48 kHz = 2,76 GB por archivo `.f32`. El render usa dos
+  (`a.f32`/`b.f32`) y además el WAV tratado de 16 bits (1,38 GB): **≈7 GB libres en el pico**. No se comprueba el
+  espacio antes de empezar: si falta, falla a mitad, tras mucho rato.
+- **Problema A · todo se rehace cada vez:** cualquier cambio en la cadena vuelve a decodificar el original y a
+  aplicar **todas** las operaciones (`desde = 0`). Un perfil de 6 pasos sobre 2 h son 7 lecturas y escrituras
+  completas de 2,76 GB, más la IA. En la fase 11, 39 s con «Reunión en sala» tardaron ≈10 s (≈4× tiempo real):
+  **2 h llevarían del orden de 30 min**, y otros 30 min por cada ajuste.
+- **Una operación sobre una selección de 10 s** reescribe igualmente el archivo entero.
+- La IA (GTCRN/DPDFNet) procesa **cada canal por separado** (en estéreo, el doble de trabajo) y **en un solo hilo
+  de trozos** (10 s con 1 s de contexto a cada lado, un 20 % extra).
+
+### 1.2 Transcripción local
+- Trocea en tramos de 10 min cortando en silencio (memoria acotada: ≈40 MB por tramo). Bien.
+- **Sin VAD previo:** whisper procesa también los silencios y es ahí donde más se inventa texto
+  («Subtítulos realizados por…»). En reuniones suele haber un 20–40 % de silencio.
+- Velocidad: en la fase 05, 39 s tardaron ≈60 s con «Equilibrado» (turbo q5_0, haz 3). Ese dato incluye la
+  carga del modelo y tramos cortos, pero indica que **1 h de audio puede rondar o superar 1 h** en el móvil.
+- **Problema A · si el sistema para el trabajo, se borra lo hecho y empieza de cero** (`marcarParada`). Con audios
+  de varias horas cualquier parada (falta de memoria, calor, actualización) tira horas de cálculo.
+- **Problema A · límite de Android 15+:** los servicios en primer plano de tipo `mediaProcessing` (y `dataSync`)
+  tienen **6 h en total cada 24 h**. Un audio de 3 h en local (tratar + transcribir + hablantes) o un lote
+  nocturno de varios audios puede agotarlo; como se empieza de cero, puede no terminar nunca.
+
+### 1.3 Hablantes
+- Por bloques de 5 min y agrupamiento global (máx. 2.000 huellas, luego promediadas). Bien en memoria.
+- **Trabajo duplicado:** `OfflineSpeakerDiarization.process()` ya calcula huellas y agrupa dentro de cada bloque,
+  pero de su resultado solo se usan los tramos; después se vuelven a calcular las huellas de cada ventana.
+  Casi la mitad del cálculo se tira.
+
+### 1.4 Resumen (Gemma local)
+- Resumen jerárquico (partes → final, con varios niveles si hace falta). Bien.
+- 3 h de audio ≈ 165.000 caracteres ≈ 11 partes de ≈5.200 «tokens» → del orden de **10–15 min por resumen**.
+- **Pedir varios tipos a la vez (Acta + Esquema + Ideas) repite toda la fase de partes en cada tipo**: el triple.
+- Los tokens se estiman con 3 caracteres por token, que es prudente: Gemma suele dar ≈4 en español, así que las
+  partes son más pequeñas (y más numerosas) de lo necesario.
+- Los resúmenes parciales no se guardan: si se para, falla una parte o se regenera, se rehace todo.
+- Chat: con transcripciones largas elige los trozos por **palabras en común** con la pregunta. Falla con
+  sinónimos o preguntas generales («¿qué se decidió?»).
+
+---
+
+## 2. Acelerar
+
+### 2.1 Transcripción
+| # | Mejora | Ganancia estimada | Esfuerzo | Prio |
+|---|---|---|---|---|
+| T1 | **VAD de whisper.cpp** (`params.vad`, modelo Silero ggml ≈1 MB): solo se transcribe la voz | 20–40 % en reuniones, menos texto inventado | Bajo | A |
+| T2 | **Núcleos con i8mm**: compilar ggml con `GGML_CPU_ALL_VARIANTS` + `GGML_BACKEND_DL` (elige en tiempo de ejecución entre armv8.2 / 8.6+i8mm / 9.x+SVE2, sin riesgo de SIGILL) o activar `GGML_CPU_KLEIDIAI` | 1,3–2× en el codificador | Medio | A |
+| T3 | **Formato del modelo**: q5_0/q5_1 **no** tienen núcleos reempaquetados en ggml; Q8_0, Q4_0 y Q4_K sí. Medir turbo **q8_0** (ya está en el catálogo) frente a q5_0; si gana, que pase a predeterminado | Posiblemente 1,2–1,8× (a medir) | Muy bajo | A |
+| T4 | **Dos tramos a la vez**: un contexto y dos `whisper_state`, cada uno en un grupo de núcleos (A725 / A720). Las esperas de ggml entre núcleos de distinta velocidad hoy desperdician CPU | 1,3–1,5× en audios > 20 min | Medio | B |
+| T5 | **Motor Parakeet TDT 0.6B v3** (admite español; hay soporte en esta copia de whisper.cpp, `parakeet.h`, y en sherpa-onnx) como calidad «Rápido» o para audios largos | Varias veces más rápido que turbo, con tiempos por palabra | Medio-alto | B |
+| T6 | Haz 1 (codicioso) en audios largos con «Equilibrado» | Moderada con turbo (decodificador de 4 capas), grande con large-v3 | Muy bajo | B |
+| T7 | GPU (Vulkan) para whisper en Mali | Incierta: en Mali suele ser igual o peor que la CPU | Alto | C |
+
+### 2.2 Tratamiento
+| # | Mejora | Ganancia estimada | Esfuerzo | Prio |
+|---|---|---|---|---|
+| D1 | **Una sola pasada por la cadena**: los efectos en bloque (filtros, EQ, compresor, puerta, limitador…) se encadenan en memoria y no escriben un archivo por paso. Solo se cortan donde haga falta (recortar silencios, normalizar LUFS, que necesitan dos pasadas) | 3–6× menos disco y E/S en cadenas largas | Medio | A |
+| D2 | **Puntos de control en float32**: guardar el resultado `.f32` de cada operación (o el del último prefijo). Así, añadir una operación solo calcula esa. El motivo de partir siempre del original (recuantizar a 16 bits) desaparece si el punto de control es float32 | Cambiar el último paso: de N pasadas a 1 | Medio | A |
+| D3 | **IA en paralelo**: los trozos de 10 s ya son independientes; con 2–3 instancias del modelo (GTCRN ocupa < 1 MB, DPDFNet 10 MB) | 2–3× | Bajo-medio | A |
+| D4 | **IA en mono** cuando los dos canales son casi iguales (lo normal en grabaciones del móvil), aplicando la misma ganancia a ambos | 2× en estéreo | Bajo | B |
+| D5 | **Comprobar el espacio libre** antes de empezar (≈ 2,5 × tamaño del `.f32` + WAV) y avisar con la cifra | Evita fallos tras mucho rato | Muy bajo | A |
+| D6 | Operaciones sobre una selección: procesar solo el tramo ± el fundido y copiar el resto por bloques grandes (o «parches» sobre la versión anterior) | Grande en selecciones cortas de audios largos | Medio | B |
+| D7 | Guardar la versión tratada en **FLAC** en lugar de WAV de 16 bits (ExoPlayer lo reproduce) | ≈40–50 % menos espacio | Bajo | B |
+| D8 | Para transcribir la versión tratada, aplicar la IA directamente a 16 kHz en mono (GTCRN trabaja a 16 kHz) en vez de tratar a 48 kHz y remuestrear | 3–6× en el paso «Mejorar y transcribir» | Bajo | B |
+
+Nota: la mejora por IA **no siempre ayuda a whisper** (sus artefactos pueden empeorar el texto). Conviene medir
+con `conversacion_3voces` y un audio ruidoso si «Transcribir el audio mejorado» debe seguir activado por defecto.
+
+### 2.3 Hablantes
+| # | Mejora | Ganancia | Esfuerzo | Prio |
+|---|---|---|---|---|
+| H1 | No calcular las huellas dos veces: usar segmentación + huellas propias (VAD Silero, ya incluido, + cambios de hablante) o aprovechar las huellas del diarizador | ≈1,5–2× | Medio | B |
+| H2 | Empezar los hablantes **a la vez** que la transcripción en los núcleos A720 (solo necesitan el audio), y alinear al final | Se ahorra casi todo su tiempo en audios largos | Medio | B |
+
+### 2.4 Resumen y chat
+| # | Mejora | Ganancia | Esfuerzo | Prio |
+|---|---|---|---|---|
+| R1 | **Fase de partes común a todos los tipos**: notas parciales genéricas (hechos, decisiones, tareas, nombres, [mm:ss]) una sola vez; cada tipo solo hace su paso final | Hasta 3× al pedir 3 tipos; regenerar = solo el final | Medio | A |
+| R2 | **Guardar los parciales** en Room (clave: versión de la transcripción + hash del trozo + modelo) | Reanudar tras una parada; regenerar mucho más rápido | Bajo-medio | A |
+| R3 | Contar tokens con el tokenizador real (o calibrar a ≈4 car./token) | ≈25 % menos partes | Bajo | B |
+| R4 | Contexto de 16k en móviles con ≥ 12 GB (Gemma 4 admite 32k): la mitad de partes y mejor coherencia | Menos llamadas; prefill más largo (medir) | Muy bajo | B |
+| R5 | Parciales más cortos en resúmenes breves: la generación (decode) es lo lento, no la lectura | 20–40 % | Muy bajo | B |
+| R6 | Chat con búsqueda **semántica** (EmbeddingGemma u otro modelo pequeño de embeddings en el móvil) en lugar de palabras en común | Mejores respuestas en audios largos | Medio | B |
+| R7 | NPU de MediaTek para Gemma (LiteRT-LM la admite en algunos SoC Dimensity) | Incierta en el 8400 | Alto | C |
+
+---
+
+## 3. Robustez con audios largos (tratamiento interno)
+
+1. **Puntos de control y reanudación (A)**: transcripción por tramos de 10 min (guardar los segmentos y el tramo
+   en el que va; al reanudar, seguir desde ahí); tratamiento por operación (D2); resumen por parte (R2). Es lo que
+   más importa para audios de horas y para el límite de 6 h de Android 15+.
+2. **Límite de 6 h de `mediaProcessing` (A)**: atender `onStopped` con el motivo `STOP_REASON_FOREGROUND_SERVICE_TIMEOUT`,
+   guardar el punto de control y avisar de que seguirá al abrir la app (al pasar a primer plano se renueva el
+   tiempo). Repartir lotes largos.
+3. **Tiempo restante estimado (B)**: con la velocidad medida (× tiempo real por modelo, ya guardada en «Medir
+   ahora») mostrar «quedan ≈ 25 min» en la notificación y en Trabajos, y avisar antes de lanzar un audio de 3 h en
+   local («tardará ≈ 3 h; en la nube ≈ 5 min»).
+4. **Espacio (A)**: comprobación previa en tratamiento, importación y copia de seguridad; limpiar `.f32` huérfanos
+   de `cache/tratamiento` al arrancar (si la app se cierra a mitad de un render, quedan GB en caché).
+5. **Memoria (C)**: Gemma (2,5 GB) y whisper turbo (≈1 GB) pueden coincidir (turnos distintos). Con 12 GB no hay
+   problema, pero en móviles de 6–8 GB convendría que no coincidieran.
+
+---
+
+## 4. Funciones que se podrían añadir
+
+**Muy útiles para audios largos**
+- **Capítulos automáticos** con título y [mm:ss] (salen gratis de R1): índice en Texto y saltos en el reproductor.
+- **Saltar silencios al reproducir** (Media3 `setSkipSilenceEnabled`) y velocidad hasta 3×.
+- **Transcripción en dos pasadas**: rápida (Parakeet/Base) para tener texto enseguida y precisa después, en
+  segundo plano, sustituyendo la versión.
+- **Unir y dividir audios** (una reunión grabada en varios archivos; partir un audio de 3 h en capítulos).
+- **Exportar un fragmento** (audio + texto) de una selección o de una cita del resumen.
+
+**Contenido**
+- **Tareas y fechas** del resumen → Calendario / Tareas de Google con un toque (Intent, sin permisos).
+- **Traducción** de la transcripción o del resumen con Gemma (u otros idiomas de whisper; hoy el idioma está
+  fijo en español).
+- **Detección de idioma** automática (audios mixtos español/inglés/catalán…).
+- **Glosario por audio o carpeta** (nombres propios) que alimente el vocabulario de whisper y el resumen.
+- **Preguntas sobre varios audios** (chat sobre una carpeta o etiqueta: «¿qué se decidió este mes?»).
+
+**Comodidad**
+- **Carpeta vigilada**: importar solo las notas de voz nuevas de WhatsApp/Grabadora y aplicar «Hacerlo todo».
+- **Widget** con grabar + últimos audios; atajo de Asistente («Ok Google, graba con VozClara»).
+- Compartir el resumen como **PDF bonito** o enlace.
+
+---
+
+## 5. Orden sugerido (con 4 compilaciones de reserva)
+
+Cada bloque cabe en una compilación. Las de prioridad A dan la mayor parte de la ganancia:
+
+1. **Bloque 1 · rápido y seguro**: T1 (VAD), T3 (medir q8_0 y quizá cambiar el predeterminado), T6, D5, D3, D4,
+   R3, R4, R5, limpieza de cachés huérfanas, correcciones pendientes de la fase 16.
+2. **Bloque 2 · reanudación**: puntos de control en transcripción, tratamiento (D2) y resumen (R2); 6 h de Android;
+   tiempo restante estimado.
+3. **Bloque 3 · motor**: T2 (i8mm por variantes de CPU), D1 (una pasada), R1 (+ capítulos automáticos), H1.
+4. **Reserva** para correcciones (o T5 Parakeet / T4 si el bloque 3 sale bien).

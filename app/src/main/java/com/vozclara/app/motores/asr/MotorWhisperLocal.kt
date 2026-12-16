@@ -46,6 +46,8 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
             coroutineContext.ensureActive()
         }
         try {
+            // VAD de whisper.cpp: los silencios no se transcriben (más rápido y sin texto inventado en ellos).
+            var conVad = opciones.vad && withContext(Dispatchers.IO) { modelos.vadWhisper() }?.also { Whisper.fijarVad(ctx, it.path) } != null
             val trozos = Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b -> masSilencioso(audio.wav16k, a, b) }
             val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
             val segmentos = ArrayList<SegmentoAsr>()
@@ -69,12 +71,25 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
                         progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
                     }
                 }
-                val r = ejecutarCancelable(ctx) {
-                    Whisper.transcribir(ctx, pcm, opciones.hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
-                        // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
-                        prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, 0, false, oyente)
+                val llamar = suspend {
+                    ejecutarCancelable(ctx) {
+                        Whisper.transcribir(ctx, pcm, opciones.hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
+                            // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
+                            prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, 0, false, oyente)
+                    }
                 }
+                val antes = segmentos.size
+                var r = llamar()
                 coroutineContext.ensureActive()
+                if (r < 0 && conVad) {
+                    // El VAD no arrancó (modelo dañado, sin memoria…): se repite el tramo sin él en vez de fallar entera.
+                    android.util.Log.w("VozClaraAsr", "whisper falló con VAD; se repite sin VAD")
+                    while (segmentos.size > antes) segmentos.removeAt(segmentos.size - 1)
+                    Whisper.fijarVad(ctx, null)
+                    conVad = false
+                    r = llamar()
+                    coroutineContext.ensureActive()
+                }
                 if (r == 1) return@withLock ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
                 if (r < 0) throw ErrorTranscripcion(FALLO_MOTOR)
             }

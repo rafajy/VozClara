@@ -18,6 +18,8 @@ namespace {
 struct Sesion {
     whisper_context *ctx = nullptr;
     std::atomic<bool> cancelar{false};
+    // Modelo Silero (ggml) del VAD de whisper.cpp; vacío = sin VAD. Solo se usa fuera del vivo.
+    std::string vad;
 };
 
 struct Llamada {
@@ -129,6 +131,16 @@ Java_com_vozclara_nativo_Whisper_cancelar(JNIEnv *, jobject, jlong h) {
     if (s) s->cancelar = true;
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_vozclara_nativo_Whisper_fijarVad(JNIEnv *env, jobject, jlong h, jstring jRuta) {
+    auto *s = reinterpret_cast<Sesion *>(h);
+    if (!s) return;
+    if (!jRuta) { s->vad.clear(); return; }
+    const char *c = env->GetStringUTFChars(jRuta, nullptr);
+    s->vad = c;
+    env->ReleaseStringUTFChars(jRuta, c);
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_vozclara_nativo_Whisper_infoSistema(JNIEnv *env, jobject) {
     return env->NewStringUTF(whisper_print_system_info());
@@ -168,6 +180,14 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
         // Un solo segmento por tramo: con audio_ctx reducido, whisper avanzaba por el tramo en ventanas pequeñas
         // (un codificador por ventana) y un tramo de 13 s pasaba de 40 s en el móvil (fase 11).
         p.single_segment = true;
+    }
+    if (sinContexto != JNI_TRUE && !s->vad.empty()) {
+        // VAD de whisper.cpp: solo se transcriben los tramos con voz (unidos con 0,1 s de silencio) y los tiempos de
+        // segmentos y fichas se devuelven en la línea del audio original. Más rápido y sin texto inventado en silencios.
+        p.vad = true;
+        p.vad_model_path = s->vad.c_str();
+        p.vad_params.min_silence_duration_ms = 500;
+        p.vad_params.speech_pad_ms = 200;
     }
     if (haz > 1) p.beam_search.beam_size = haz;
     p.temperature = temperatura;

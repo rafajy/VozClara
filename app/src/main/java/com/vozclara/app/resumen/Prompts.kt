@@ -67,8 +67,14 @@ object Prompts {
         }
     }
 
-    /** Estimación conservadora de tokens para español (≈3 caracteres por token). */
-    fun tokens(texto: String): Int = (texto.length + 2) / 3
+    /**
+     * Estimación prudente de tokens para español: ≈3,5 caracteres por token (Gemma y los modelos de nube suelen dar
+     * ≈4; las marcas [mm:ss] y los nombres gastan algo más). Antes 3: trozos un 14 % más pequeños de lo necesario.
+     */
+    fun tokens(texto: String): Int = (texto.length * 2 + 6) / 7
+
+    /** Caracteres que caben en [tokens] según [tokens]. */
+    fun caracteres(tokens: Int): Int = tokens * 7 / 2
 
     /**
      * Parte las líneas en trozos de como mucho [maxTokens] (sin cortar líneas salvo que una sola no quepa, que se
@@ -90,7 +96,7 @@ object Prompts {
 
     private fun partirLinea(l: LineaTranscripcion, limite: Int): List<LineaTranscripcion> {
         if (tokens(l.texto) <= limite) return listOf(l)
-        val maxCar = limite * 3 - 3
+        val maxCar = caracteres(limite) - 3
         val partes = ArrayList<String>()
         var resto = l.texto
         while (resto.length > maxCar) {

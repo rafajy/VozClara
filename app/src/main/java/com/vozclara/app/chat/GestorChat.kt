@@ -133,7 +133,7 @@ class GestorChat @Inject constructor(
 
     private suspend fun conLocal(
         modelo: String, lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, temperatura: Float?, oyente: Escritor,
-    ): String = local.generar(modelo, peticion(lineas, anteriores, pregunta, local.maxTokensEntrada, temperatura), alTexto = oyente::escribir).texto
+    ): String = local.generar(modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat, temperatura), alTexto = oyente::escribir).texto
 
     private fun peticion(lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, maxEntrada: Int, temperatura: Float?) =
         run {

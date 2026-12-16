@@ -46,8 +46,23 @@ class MotorLlmLocal @Inject constructor(
     @Volatile var backend: String = ""
         private set
 
-    /** Tokens de transcripción por petición: el contexto es de [MAX_TOKENS] (entrada + instrucciones + salida). */
-    val maxTokensEntrada: Int get() = MAX_TOKENS - 3_000
+    /**
+     * Contexto (entrada + instrucciones + salida): 16k en móviles con ≥ 11 GB de RAM (la mitad de partes en audios
+     * largos y resúmenes más coherentes; Gemma 4 admite 32k) y 8k en el resto. Si el modelo no carga con 16k, se queda
+     * en 8k para el resto de la sesión.
+     */
+    @Volatile private var tokensContexto: Int = if (ramTotal() >= RAM_CONTEXTO_GRANDE) CONTEXTO_GRANDE else MAX_TOKENS
+
+    /** Tokens de transcripción por petición de resumen. */
+    val maxTokensEntrada: Int get() = tokensContexto - 3_000
+
+    /** Tokens de transcripción por pregunta del chat: 8k como mucho (con más, la primera palabra tarda demasiado). */
+    val maxTokensChat: Int get() = minOf(tokensContexto, MAX_TOKENS) - 3_000
+
+    private fun ramTotal(): Long = runCatching {
+        val am = contexto.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+    }.getOrDefault(0L)
 
     /** true si el turno está ocupado (otro resumen o el chat usan el modelo): la petición esperará «En cola». */
     val ocupado: Boolean get() = turno.isLocked
@@ -126,12 +141,15 @@ class MotorLlmLocal @Inject constructor(
             com.vozclara.app.datos.ajustes.Aceleracion.AUTO -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         }
         var ultimo: Throwable? = null
-        for ((nombre, b) in intentos) {
-            val e = Engine(EngineConfig(modelPath = archivo.path, backend = b, maxNumTokens = MAX_TOKENS, cacheDir = cache))
+        // Con 16k, primero se prueba cada aceleración con 16k y después con 8k (antes de pasar a la CPU, mucho más lenta).
+        val tamanos = listOf(tokensContexto, MAX_TOKENS).distinct()
+        for ((nombre, b) in intentos) for (tam in tamanos) {
+            val e = Engine(EngineConfig(modelPath = archivo.path, backend = b, maxNumTokens = tam, cacheDir = cache))
             try {
                 e.initialize()
                 motor = e; modeloCargado = modeloId; backend = nombre
-                Log.i(TAG, "Gemma cargado con $nombre")
+                tokensContexto = tam
+                Log.i(TAG, "Gemma cargado con $nombre ($tam tokens)")
                 return e
             } catch (t: Throwable) {
                 Log.w(TAG, "No se pudo cargar Gemma con $nombre", t)
@@ -146,6 +164,9 @@ class MotorLlmLocal @Inject constructor(
         private const val TAG = "VozClaraLlm"
         /** Contexto de la conversación: Gemma 4 E2B admite 32k, pero 8k basta con el troceado y gasta menos memoria. */
         const val MAX_TOKENS = 8_192
+        const val CONTEXTO_GRANDE = 16_384
+        /** «12 GB» de RAM se ven como ≈11,2 GB. */
+        private const val RAM_CONTEXTO_GRANDE = 10_500L shl 20
         private const val REPOSO_MS = 90_000L
         const val FALTA_MODELO = "falta_modelo"
         const val NO_CARGA = "no_carga"

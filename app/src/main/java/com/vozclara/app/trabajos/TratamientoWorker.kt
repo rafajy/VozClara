@@ -93,7 +93,15 @@ class TratamientoWorker @AssistedInject constructor(
             throw e
         } catch (e: Throwable) {
             com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Tratamiento", e)
-            val msg = if (e is FormatoNoCompatible) texto(R.string.trabajo_error_audio) else texto(R.string.tratar_error_render)
+            val msg = when (e) {
+                is FormatoNoCompatible -> texto(R.string.trabajo_error_audio)
+                is com.vozclara.app.tratamiento.SinEspacioTratamiento -> texto(
+                    R.string.tratar_error_espacio,
+                    android.text.format.Formatter.formatShortFileSize(applicationContext, e.necesarios),
+                    android.text.format.Formatter.formatShortFileSize(applicationContext, e.libres),
+                )
+                else -> texto(R.string.tratar_error_render)
+            }
             trabajos.terminar(idTrabajo, Trabajo.ERROR, msg, null)
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.tratar_error_titulo, nombreAudio), msg,
                 R.drawable.ic_notif_tratar, MainActivity.ACCION_ABRIR_TRATAR)

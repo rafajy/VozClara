@@ -832,6 +832,7 @@
     <string name="tratar_necesita_sel">Necesita una selección.</string>
     <string name="tratar_en_cola">Tratamiento en cola…</string>
     <string name="tratar_error_render">No se pudo generar el audio tratado.</string>
+    <string name="tratar_error_espacio">No hay espacio para tratar este audio: hacen falta %1$s libres y quedan %2$s. Libera espacio (por ejemplo, Ajustes › Almacenamiento › Limpiar cachés y temporales) y vuelve a intentarlo.</string>
     <string name="tratar_error_titulo">No se pudo tratar «%1$s»</string>
     <string name="tratar_etapa_op">Aplicando: %1$s</string>
     <string name="tratar_etapa_guardando">Guardando el audio tratado</string>

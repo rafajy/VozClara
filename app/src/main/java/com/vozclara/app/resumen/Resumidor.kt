@@ -62,7 +62,7 @@ class Resumidor(
 
     /** Último recurso tras [MAX_NIVELES]: se recorta cada parcial para que quepan todos. */
     private fun recortar(parciales: List<String>, limite: Int): List<String> {
-        val porParte = (limite * 3 / parciales.size.coerceAtLeast(1)).coerceAtLeast(200)
+        val porParte = (Prompts.caracteres(limite) / parciales.size.coerceAtLeast(1)).coerceAtLeast(200)
         return parciales.map { it.take(porParte) }
     }
 

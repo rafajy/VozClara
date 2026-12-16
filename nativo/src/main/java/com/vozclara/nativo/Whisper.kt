@@ -25,6 +25,11 @@ object Whisper {
     /** Pide que pare la transcripción en curso lo antes posible (desde cualquier hilo). */
     external fun cancelar(contexto: Long)
     external fun infoSistema(): String
+    /**
+     * Activa el VAD de whisper.cpp con el modelo Silero ggml de [ruta] (null = desactivado) para las siguientes
+     * llamadas a [transcribir] con `sinContexto = false`. Los tiempos devueltos siguen siendo los del audio entero.
+     */
+    external fun fijarVad(contexto: Long, ruta: String?)
 
     /**
      * PCM mono a 16 kHz en [-1, 1]. Devuelve 0 si termina, 1 si se canceló y < 0 si falla.

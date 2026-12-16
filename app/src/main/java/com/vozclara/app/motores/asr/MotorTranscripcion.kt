@@ -30,6 +30,8 @@ data class OpcionesAsr(
     val numHablantes: Int? = null,
     /** Transcribir la versión tratada vigente si existe (los tiempos se guardan siempre en la línea del original). */
     val usarTratado: Boolean = true,
+    /** Saltar los silencios con el VAD de whisper.cpp (solo en local; el vivo tiene su propio VAD). */
+    val vad: Boolean = true,
 )
 
 @Serializable

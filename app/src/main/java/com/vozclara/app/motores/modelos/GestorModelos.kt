@@ -45,6 +45,24 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val trabajo by lazy { WorkManager.getInstance(contexto) }
 
+    /**
+     * Modelo Silero (ggml, 0,9 MB, en assets) para el VAD de whisper.cpp: se copia una vez fuera del APK porque whisper
+     * lo abre por ruta. null si no se puede copiar (entonces se transcribe sin VAD).
+     */
+    fun vadWhisper(): File? = synchronized(this) {
+        runCatching {
+            val destino = File(contexto.noBackupFilesDir, VAD_WHISPER)
+            // El nombre lleva la versión del modelo y la copia es atómica (tmp + renombrar): si existe, está completo.
+            if (!destino.exists()) {
+                destino.parentFile?.mkdirs()
+                val tmp = File(destino.path + ".tmp")
+                contexto.assets.open(VAD_WHISPER).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                if (!tmp.renameTo(destino)) { tmp.delete(); return@runCatching null }
+            }
+            destino
+        }.getOrNull()
+    }
+
     /** Cambia cada vez que se añade o borra un archivo de modelo. */
     private val versionArchivos = MutableStateFlow(0)
 
@@ -117,6 +135,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
 
     companion object {
         const val ETIQUETA = "descarga_modelo"
+        const val VAD_WHISPER = "vad/ggml-silero-v6.2.0.bin"
         fun etiquetaDe(id: String) = "modelo:$id"
         fun nombreTrabajo(id: String) = "descarga_$id"
     }

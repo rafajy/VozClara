@@ -12,6 +12,7 @@ import com.vozclara.app.motores.audio.FuenteMedia
 import com.vozclara.app.motores.audio.GeneradorOnda
 import com.vozclara.app.motores.mejora.ModeloMejora
 import com.vozclara.app.motores.mejora.MotorMejoraVoz
+import com.vozclara.app.motores.mejora.RedMejora
 import java.io.RandomAccessFile
 import kotlin.math.PI
 import kotlin.math.max
@@ -38,6 +39,9 @@ import javax.inject.Singleton
 
 /** El render no se pudo hacer (archivo ilegible, sin espacio…). */
 class ErrorTratamiento(mensaje: String) : Exception(mensaje)
+
+/** No hay espacio para el render: hacen falta [necesarios] bytes libres y hay [libres]. */
+class SinEspacioTratamiento(val necesarios: Long, val libres: Long) : Exception("sin espacio")
 
 /** Audio decodificado a PCM float32 intercalado sin cabecera (.f32), el formato del DSP. */
 class PcmCrudo(val archivo: File, val frecuencia: Int, val canales: Int) {
@@ -79,6 +83,19 @@ class MotorTratamiento @Inject constructor(
         // del historial (recortes a ±1 y recuantización acumulados).
         val desde = 0
         val trabajo = File(cache, "render_${audio.id}").apply { deleteRecursively(); mkdirs() }
+        // Antes de decodificar: un audio largo necesita varios GB (dos .f32 + el WAV) y fallaría a mitad tras mucho rato.
+        val necesarios = espacioNecesario(audio.duracionMs, audio.frecuencia, audio.canales)
+        // Incluye las cachés que Android puede liberar (de otras apps); si falla, el espacio libre sin más.
+        val libres = runCatching {
+            val sm = contexto.getSystemService(android.os.storage.StorageManager::class.java)
+            val uuid = sm.getUuidForPath(cache)
+            sm.getAllocatableBytes(uuid).also { asignables ->
+                // Android solo vacía esas cachés si se le pide: sin esto el render podría quedarse sin sitio a mitad.
+                @Suppress("UsableSpace")
+                if (asignables >= necesarios && cache.usableSpace < necesarios) sm.allocateBytes(uuid, necesarios)
+            }
+        }.getOrDefault(cache.usableSpace)
+        if (libres < necesarios) { trabajo.deleteRecursively(); throw SinEspacioTratamiento(necesarios, libres) }
         try {
             val pasosTotales = ops.drop(desde).sumOf { op -> Herramienta.de(op.tipo)?.let { h -> h.pasos(Herramienta.completar(h, valores(op))).size } ?: 0 }
             val pesoTotal = 1f + pasosTotales + 0.5f
@@ -156,6 +173,9 @@ class MotorTratamiento @Inject constructor(
      * Mejora de voz por IA por trozos de 10 s con 1 s de contexto a cada lado y fundido de 0,25 s entre trozos (memoria
      * constante en audios largos; el fundido evita chasquidos en las uniones). Mezcla [v][1] del resultado con el original y
      * lo une al tramo con la misma curva de igual ganancia que el DSP en C++. Fuera del tramo (más 1 s) copia tal cual.
+     * Los trozos son independientes: se calculan [PARALELO_IA] a la vez, cada uno con su red, y se escriben en orden.
+     * En estéreo, si los dos canales de un trozo son casi iguales (lo normal en grabaciones del móvil), se mejora una
+     * sola vez la mezcla y se usa en ambos (la mitad de cálculo).
      */
     private fun aplicarIa(pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp): Boolean {
         val fs = pcm.frecuencia; val ch = pcm.canales; val total = pcm.muestras
@@ -166,42 +186,75 @@ class MotorTratamiento @Inject constructor(
         val mezcla = v.getOrElse(1) { 1f }.coerceIn(0f, 1f)
         val nucleo = fs * 10L; val contexto = fs.toLong(); val cf = fs / 4
         val f = if (ini == null) 0L else fundido.coerceAtMost((b - a) / 2)
-        mejora.cargar(ModeloMejora.de(v.getOrElse(0) { 0f }), v.getOrElse(2) { 0f }).use { red ->
+        val inicios = generateSequence(ra) { it + nucleo }.takeWhile { it < rb }.toList()
+        val nRedes = PARALELO_IA.coerceAtMost(inicios.size.coerceAtLeast(1))
+        val modelo = ModeloMejora.de(v.getOrElse(0) { 0f })
+        val redes = ArrayList<RedMejora>()
+        val grupo = java.util.concurrent.Executors.newFixedThreadPool(nRedes)
+        try {
+            repeat(nRedes) { redes += mejora.cargar(modelo, v.getOrElse(2) { 0f }, HILOS_POR_RED) }
             RandomAccessFile(pcm.archivo, "r").use { raf ->
                 BufferedOutputStream(FileOutputStream(salida), 1 shl 17).use { out ->
                     copiarTramas(raf, out, 0, ra, ch)
                     var cola: Array<FloatArray>? = null
-                    var s = ra
-                    while (s < rb) {
-                        val e = min(s + nucleo, rb)
-                        val ca = max(0L, s - contexto); val cb = min(total, e + contexto)
-                        val x = leerTramas(raf, ca, cb, ch)
-                        val n = (cb - ca).toInt()
-                        val proc = Array(ch) { c -> red.procesar(FloatArray(n) { i -> x[i * ch + c] }, fs) }
-                        val m = (e - s).toInt()
-                        val buf = FloatArray(m * ch)
-                        for (i in 0 until m) {
-                            val t = s + i; val k = (t - ca).toInt()
-                            val w = if (ini == null) 1f else pesoTramo(t, a, b, f)
-                            for (c in 0 until ch) {
-                                var y = proc[c][k]
-                                val anterior = cola
-                                if (anterior != null && i < cf) { val u = (i + 0.5f) / cf; y = anterior[c][i] * (1 - u) + y * u }
-                                val orig = x[k * ch + c]
-                                val tratado = orig + (y - orig) * mezcla
-                                buf[i * ch + c] = orig + (tratado - orig) * w
+                    for (lote in inicios.chunked(nRedes)) {
+                        // Lectura en orden (un solo archivo), cálculo en paralelo (una red por hilo), escritura en orden.
+                        val entradas = lote.map { s ->
+                            val ca = max(0L, s - contexto); val cb = min(total, min(s + nucleo, rb) + contexto)
+                            Triple(s, ca, leerTramas(raf, ca, cb, ch))
+                        }
+                        val tareas = entradas.mapIndexed { k, (_, ca, x) ->
+                            val red = redes[k]
+                            grupo.submit<Array<FloatArray>> { mejorarCanales(red, x, ch, fs) }.let { Triple(ca, x, it) }
+                        }
+                        for ((k, t) in tareas.withIndex()) {
+                            val (ca, x, futuro) = t
+                            val proc = futuro.get()
+                            val s = entradas[k].first
+                            val e = min(s + nucleo, rb)
+                            val m = (e - s).toInt()
+                            val buf = FloatArray(m * ch)
+                            for (i in 0 until m) {
+                                val tt = s + i; val kk = (tt - ca).toInt()
+                                val w = if (ini == null) 1f else pesoTramo(tt, a, b, f)
+                                for (c in 0 until ch) {
+                                    var y = proc[c][kk]
+                                    val anterior = cola
+                                    if (anterior != null && i < cf) { val u = (i + 0.5f) / cf; y = anterior[c][i] * (1 - u) + y * u }
+                                    val orig = x[kk * ch + c]
+                                    val tratado = orig + (y - orig) * mezcla
+                                    buf[i * ch + c] = orig + (tratado - orig) * w
+                                }
+                            }
+                            escribirFloats(out, buf)
+                            cola = if (e < rb) Array(ch) { c -> FloatArray(cf) { j -> proc[c].getOrElse((e + j - ca).toInt()) { 0f } } } else null
+                            if (!oyente.progreso(((e - ra).toFloat() / (rb - ra).coerceAtLeast(1)).coerceIn(0f, 1f))) {
+                                tareas.forEach { it.third.cancel(false) }
+                                return false
                             }
                         }
-                        escribirFloats(out, buf)
-                        cola = if (e < rb) Array(ch) { c -> FloatArray(cf) { j -> proc[c].getOrElse((e + j - ca).toInt()) { 0f } } } else null
-                        s = e
-                        if (!oyente.progreso(((s - ra).toFloat() / (rb - ra).coerceAtLeast(1)).coerceIn(0f, 1f))) return false
                     }
                     copiarTramas(raf, out, rb, total, ch)
                 }
             }
+        } finally {
+            grupo.shutdown()
+            // Una red no se libera mientras un hilo la use (tras cancelar, se espera a que acaben los trozos en curso).
+            val parado = runCatching { grupo.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)
+            // Si algún hilo sigue dentro, mejor perder esa memoria que liberarla mientras se usa (cierre de la app).
+            if (parado) redes.forEach { runCatching { it.close() } }
         }
         return true
+    }
+
+    /** Mejora cada canal de [x] (intercalado); si los canales son casi iguales, una sola vez su mezcla. */
+    private fun mejorarCanales(red: RedMejora, x: FloatArray, ch: Int, fs: Int): Array<FloatArray> {
+        val n = x.size / ch
+        if (ch > 1 && canalesCasiIguales(x, ch)) {
+            val y = red.procesar(FloatArray(n) { i -> var m = 0f; for (c in 0 until ch) m += x[i * ch + c]; m / ch }, fs)
+            return Array(ch) { y }
+        }
+        return Array(ch) { c -> red.procesar(FloatArray(n) { i -> x[i * ch + c] }, fs) }
     }
 
     /** Peso del tratado en [t]: 0 fuera de [a, b), rampa seno² de [f] muestras en cada borde (como tramos.cpp). */
@@ -344,6 +397,32 @@ class MotorTratamiento @Inject constructor(
     }
 
     companion object {
+        /** Trozos de IA que se calculan a la vez (cada uno con su red) y hilos de cada red. */
+        const val PARALELO_IA = 3
+
+        /**
+         * Bytes libres para renderizar: dos archivos float32 (origen y destino de cada paso) + el WAV de 16 bits + 64 MB.
+         * Sin frecuencia o canales conocidos se supone 48 kHz estéreo; la duración lleva un 5 % de margen.
+         */
+        fun espacioNecesario(duracionMs: Long, frecuencia: Int, canales: Int): Long {
+            val fs = if (frecuencia > 0) frecuencia else 48_000
+            val ch = if (canales > 0) canales else 2
+            val f32 = duracionMs * 105 / 100 * fs / 1000 * ch * 4
+            return f32 * 2 + f32 / 2 + (64L shl 20)
+        }
+        const val HILOS_POR_RED = 2
+
+        /** true si los canales de [x] (intercalado) difieren menos de −30 dB respecto a su energía (dual mono). */
+        fun canalesCasiIguales(x: FloatArray, ch: Int): Boolean {
+            val n = x.size / ch
+            var energia = 0.0; var dif = 0.0
+            for (i in 0 until n) {
+                val r = x[i * ch]
+                for (c in 0 until ch) { val y = x[i * ch + c]; energia += y.toDouble() * y; val d = y - r; dif += d.toDouble() * d }
+            }
+            return dif <= energia * 1e-3
+        }
+
         fun valores(op: OperacionTratamiento): FloatArray = Herramienta.valoresDeJson(op.parametrosJson)
 
         /** Firma de una cadena (cambia si cambia cualquier operación, sus valores o su tramo). */

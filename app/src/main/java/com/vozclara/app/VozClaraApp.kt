@@ -39,6 +39,12 @@ class VozClaraApp : Application(), Configuration.Provider {
         // Fase 15 (arranque < 1,5 s): disco y acceso directo fuera del hilo principal.
         ambito.launch {
             runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) }
+            // Temporales de tratamiento (.f32, varios GB en audios largos) de un proceso anterior que se cerró a mitad:
+            // los de este proceso se crean después de [arranque].
+            runCatching {
+                // Se vuelve a mirar la fecha justo antes de borrar: un tratamiento reanudado al arrancar rehace su carpeta.
+                java.io.File(cacheDir, "tratamiento").listFiles()?.forEach { if (it.lastModified() < arranque) it.deleteRecursively() }
+            }
             publicarAtajoGrabar()
         }
         purgarPapelera()

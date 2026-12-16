@@ -51,6 +51,7 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - **Onda**: pulsación larga para seleccionar un tramo y aplicar algo solo ahí; la barra roja indica dónde suena.
 - **Registro de cambios**: desmarca una operación para quitarla sin perder las demás; «Deshacer último» o «Restaurar original».
 - La **mejora de voz por IA** (quitar ruido) necesita un modelo pequeño: Ajustes › Modelos de voz › Mejora de voz por IA.
+- **Audios largos**: tratar necesita espacio libre temporal (unos 3,5 GB por hora de audio estéreo a 48 kHz). Si no hay bastante, la app te dice cuánto falta antes de empezar.
 
 ## 6. Transcribir
 
@@ -60,6 +61,7 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - Puedes salir de la app: el trabajo sigue con una notificación que muestra el progreso y un botón Cancelar.
 - **Voces conocidas**: en Texto, sobre el nombre de un hablante › «Guardar como voz conocida»; en otros audios se reconocerá por su nombre.
 - Para transcribir en el móvil hace falta un modelo de voz (Ajustes › Modelos de voz). «Rápido» es muy ágil; «Equilibrado» y «Preciso» dan mejor texto pero tardan más. **Ajustes › Rendimiento de voz › Medir ahora** te dice cuál conviene en tu móvil.
+- En el móvil, los **silencios se saltan** (más rápido y sin frases inventadas en las pausas). En audios de más de 30 min, «Equilibrado» usa una búsqueda más rápida.
 
 ## 7. Ver texto
 
@@ -76,7 +78,7 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - **Avanzado**: modelo exacto, temperatura e indicaciones del sistema.
 - Los **puntos clave [mm:ss]** son enlaces: tócalos y el audio salta a ese momento.
 - Puedes editar, regenerar (el anterior se conserva hasta que el nuevo esté listo), copiar, compartir y exportar.
-- En el móvil se usa **Gemma** (Ajustes › Modelos de resumen › descargar, ≈2,5 GB). Se libera de la memoria tras 90 s sin uso.
+- En el móvil se usa **Gemma** (Ajustes › Modelos de resumen › descargar, ≈2,5 GB). Se libera de la memoria tras 90 s sin uso. En móviles con 12 GB de RAM o más lee el doble de texto por parte, así que los audios largos se resumen antes.
 
 ## 9. Chat con el audio y búsqueda
 
