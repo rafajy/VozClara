@@ -46,6 +46,7 @@ class CapturaViewModel @Inject constructor(
     private val reproductor: ControlReproductor,
     private val modelos: GestorModelos,
     private val nube: GestorNube,
+    private val flujo: com.vozclara.app.trabajos.FlujoAutomatico,
 ) : ViewModel() {
     val estado = control.estado
     val guardada = control.guardada
@@ -110,6 +111,21 @@ class CapturaViewModel @Inject constructor(
         if (limpio.isNotEmpty()) viewModelScope.launch { audioDao.renombrar(id, limpio) }
         control.guardadaMostrada()
     }
+
+    /** «Hacerlo todo» en el diálogo de grabación guardada: guarda el nombre, la hace activa y lanza el flujo automático. */
+    fun hacerloTodoGuardada(id: Long, nombre: String) {
+        val limpio = nombre.trim()
+        control.guardadaMostrada()
+        global.cambiarAudioActivo(id)
+        viewModelScope.launch {
+            if (limpio.isNotEmpty()) audioDao.renombrar(id, limpio)
+            try { flujo.hacerloTodo(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("VozClaraCaptura", "No se pudo lanzar «Hacerlo todo»", e); avisoFlujo.value = true }
+        }
+    }
+
+    /** «Hacerlo todo» no se pudo lanzar (se muestra un aviso y se vuelve a false). */
+    val avisoFlujo = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     /** «Reproducir» en el diálogo de grabación guardada: guarda el nombre y la reproduce con el mini‑reproductor. */
     fun reproducirGuardada(id: Long, nombre: String) {

@@ -158,14 +158,21 @@ fun PantallaCaptura(alIrA: (Destino) -> Unit, vm: CapturaViewModel = hiltViewMod
     if (pidiendoNota) {
         DialogoNota(alCancelar = { pidiendoNota = false }, alAceptar = { vm.marcar(it); pidiendoNota = false })
     }
+    val falloFlujo by vm.avisoFlujo.collectAsStateWithLifecycle()
+    LaunchedEffect(falloFlujo) {
+        if (falloFlujo) { avisos.mostrar(recursos.getString(R.string.hacerlo_todo_error)); vm.avisoFlujo.value = false }
+    }
     guardada?.let { g ->
         DialogoGuardada(
             g = g,
             alCerrar = { vm.cerrarGuardada(g.audioId, it) },
             alReproducir = { vm.reproducirGuardada(g.audioId, it) },
             alAccion = { nombre, destino ->
-                vm.cerrarGuardada(g.audioId, nombre)
-                if (destino != null) alIrA(destino) else avisos.mostrar(recursos.getString(R.string.proximamente))
+                if (destino != null) { vm.cerrarGuardada(g.audioId, nombre); alIrA(destino) }
+                else {
+                    vm.hacerloTodoGuardada(g.audioId, nombre)
+                    avisos.mostrar(recursos.getString(R.string.inicio_hacerlo_todo_en_marcha).format(nombre.trim().ifEmpty { g.nombre }))
+                }
             },
         )
     }

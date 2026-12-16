@@ -110,6 +110,23 @@ class VivoTest {
         assertEquals("Buenos días a todos.", com.vozclara.app.motores.asr.vivo.TextoVivoLocal.limpiar("Buenos días a todos."))
     }
 
+    @Test fun limpiezaDeBuclesDentroDeUnaFrase() {
+        val l = com.vozclara.app.motores.asr.vivo.TextoVivoLocal::limpiar
+        // Bucle visto en el móvil en la fase 16 (tramo cortado al parar la grabación).
+        assertEquals("y confirmar los responsables de que... la nera por último.",
+            l("y confirmar los responsables de que... " + "la nera, ".repeat(23) + "la n por último."))
+        assertEquals("gracias", l("gracias gracias gracias gracias"))
+        assertEquals("vale, sí, de acuerdo", l("vale, sí, vale, sí, vale, sí, de acuerdo"))
+        // Dos repeticiones no son un bucle; tampoco se toca el texto normal.
+        assertEquals("muy muy bien", l("muy muy bien"))
+        // Palabras reales que empiezan como la repetida no son un trozo cortado (revisión de la fase 16).
+        assertEquals("eso, es lo que quiero", l("eso, eso, eso, es lo que quiero"))
+        assertEquals("entonces, en la sala", l("entonces, entonces, entonces, en la sala"))
+        assertEquals("es decir, es de Madrid", l("es decir, es decir, es decir, es de Madrid"))
+        assertEquals("la nera", l("la nera, la nera, la nera, la ne"))
+        assertEquals("En primer lugar, el equipo de diseño.", l("En primer lugar, el equipo de diseño."))
+    }
+
     // ── Acumulador ──
 
     @Test fun parcialSeSustituyeYFinalConfirma() {

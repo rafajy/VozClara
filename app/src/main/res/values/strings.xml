@@ -63,7 +63,7 @@
     <string name="vacio_transcribir">Cuando elijas un audio, aquí podrás convertirlo en texto.</string>
     <string name="vacio_texto">Aquí aparecerá la transcripción del audio para leerla y editarla.</string>
     <string name="vacio_resumir">Aquí obtendrás un resumen con lo esencial del audio.</string>
-    <string name="proximamente">Disponible en una próxima versión.</string>
+    <string name="hacerlo_todo_error">No se pudo empezar «Hacerlo todo». Inténtalo desde Gestión.</string>
     <string name="vacio_gestion_titulo">Aún no tienes audios</string>
     <string name="vacio_gestion_desc">Los audios que grabes o importes aparecerán aquí.</string>
     <string name="vacio_busqueda_titulo">Busca en todos tus audios</string>

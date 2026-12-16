@@ -11,6 +11,9 @@ plugins {
 
 // Nombre e ID de la app: app-config/app.properties (para renombrar basta con cambiar ese archivo).
 val appConfig = Properties().apply { rootProject.file("app-config/app.properties").inputStream().use { load(it) } }
+// Firma de la versión release: la crea scripts/crear_firma.sh en firma/ (fuera de git).
+val firmaProps = rootProject.file("firma/firma.properties")
+val firma = Properties().apply { if (firmaProps.exists()) firmaProps.inputStream().use { load(it) } }
 
 android {
     namespace = "com.vozclara.app"
@@ -22,15 +25,30 @@ android {
         applicationId = appConfig.getProperty("APPLICATION_ID")
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = appConfig.getProperty("VERSION_INICIAL")
+        versionCode = appConfig.getProperty("VERSION_CODIGO").toInt()
+        versionName = appConfig.getProperty("VERSION")
         resValue("string", "app_name", appConfig.getProperty("NOMBRE_APP"))
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (firmaProps.exists()) {
+            create("release") {
+                storeFile = rootProject.file("firma/" + firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (firmaProps.exists()) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

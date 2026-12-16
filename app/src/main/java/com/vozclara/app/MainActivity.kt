@@ -98,7 +98,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // La pantalla de arranque se mantiene hasta leer los ajustes (evita parpadeo de tema o de bienvenida).
-        installSplashScreen().setKeepOnScreenCondition { vm.ajustes.value == null }
+        installSplashScreen().apply {
+            setKeepOnScreenCondition { vm.ajustes.value == null }
+            // Salida suave: el logo crece un poco y todo se desvanece (sin animación si el sistema la tiene quitada).
+            setOnExitAnimationListener { vista ->
+                val escala = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                if (escala == 0f) { vista.remove(); return@setOnExitAnimationListener }
+                runCatching { vista.iconView.animate().scaleX(1.15f).scaleY(1.15f).setDuration(220L).start() }
+                vista.view.animate().alpha(0f).setDuration(220L).withEndAction { vista.remove() }.start()
+            }
+        }
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) procesar(intent)
         enableEdgeToEdge()

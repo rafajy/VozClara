@@ -250,8 +250,46 @@ object TextoVivoLocal {
     /** Quita etiquetas tipo «[Música]» y frases repetidas en bucle. null si no queda nada. */
     fun limpiar(t: String): String? {
         val sinEtiqueta = t.trim().takeUnless { ETIQUETA.matches(it) } ?: return null
-        val r = quitarRepeticiones(sinEtiqueta).trim()
+        val r = quitarBucles(quitarRepeticiones(sinEtiqueta)).trim()
         return r.ifEmpty { null }
+    }
+
+    /**
+     * Bucles dentro de una frase («la nera, la nera, la nera, la n») → «la nera»: un grupo de 1–8 palabras que se repite
+     * seguido 3 veces o más se deja una sola vez, y se quita el trozo incompleto del grupo que suele cerrar el bucle.
+     */
+    fun quitarBucles(t: String): String {
+        val palabras = t.split(Regex("""\s+""")).filter { it.isNotEmpty() }
+        if (palabras.size < 3) return t
+        val clave = palabras.map { w -> w.lowercase().filter { it.isLetterOrDigit() } }
+        val salida = ArrayList<String>()
+        var i = 0
+        while (i < palabras.size) {
+            var saltado = false
+            for (n in 1..8) {
+                if (i + 3 * n > palabras.size) break
+                if ((0 until n).any { clave[i + it].isEmpty() }) continue
+                var veces = 1
+                while (i + (veces + 1) * n <= palabras.size && (0 until n).all { clave[i + veces * n + it] == clave[i + it] }) veces++
+                if (veces < 3) continue
+                for (k in 0 until n) salida += palabras[i + k]
+                var j = i + veces * n
+                // Resto incompleto del grupo al final del bucle: «la n» (repite el principio del grupo y acaba en una
+                // palabra cortada de una letra o al final del texto) o «la» al final del texto. Una palabra real que
+                // empieza igual («eso, eso, eso es…», «es decir… es de Madrid») no se toca.
+                var k = 0
+                while (k < n - 1 && j + k < palabras.size && clave[j + k] == clave[i + k]) k++
+                val trozo = clave.getOrNull(j + k).orEmpty()
+                val cortada = k >= 1 && trozo.isNotEmpty() && trozo != clave[i + k] && clave[i + k].startsWith(trozo) &&
+                    (trozo.length == 1 || j + k == palabras.size - 1)
+                // La puntuación final es la de la última repetición; si el bucle acaba en un trozo cortado, sin coma.
+                salida[salida.size - 1] = palabras[j - 1].let { if (cortada) it.trimEnd(',', ';', ':') else it }
+                if (cortada) j += k + 1 else if (k > 0 && j + k == palabras.size) j += k
+                i = j; saltado = true; break
+            }
+            if (!saltado) { salida += palabras[i]; i++ }
+        }
+        return salida.joinToString(" ")
     }
 
     /** «A. A. A. B» → «A. B»: una frase igual a la anterior (sin contar mayúsculas ni signos) se omite. */

@@ -76,7 +76,10 @@ class InicioViewModel @Inject constructor(
     /** «Hacerlo todo» sobre el último audio (docs/01_ESPECIFICACION.md §0.4). */
     fun hacerloTodo(id: Long) {
         global.cambiarAudioActivo(id)
-        viewModelScope.launch { runCatching { flujo.hacerloTodo(id) } }
+        viewModelScope.launch {
+            try { flujo.hacerloTodo(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("VozClaraInicio", "No se pudo lanzar «Hacerlo todo»", e) }
+        }
     }
     val recientes: StateFlow<List<AudioConEstado>> = gestion.observarRecientesConEstado(3)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
