@@ -201,3 +201,15 @@
 16	correccion1	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion1	6	Comprobación de las correcciones en el móvil	movil	16	13.2
 16	correccion1	7	Revisión e informe	revision	5	8.8
+16	correccion2	2.1	q8_0 como modelo predeterminado	dev	10	0.4
+16	correccion2	2.2	Transcripción reanudable por tramos	dev	30	2.9
+16	correccion2	2.3	Tratamiento con puntos de control f32 (D2)	dev	30	1.6
+16	correccion2	2.4	Resumen con parciales guardados (R2)	dev	20	1.6
+16	correccion2	2.5	Límite de 6 h de Android y aviso	dev	15	0.4
+16	correccion2	2.6	Tiempo restante estimado	dev	20	2.0
+16	correccion2	2.7	Tests y documentación	dev	15	1.5
+16	correccion2	3	Verificación interna (compilar, tests, lint)	dev	10	4.7
+16	correccion2	4	Compilación del APK	dev	5	5.0
+16	correccion2	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion2	6	Comprobación de las correcciones en el móvil	movil	8	2.9
+16	correccion2	7	Revisión e informe	revision	5	11.6
