@@ -235,3 +235,15 @@
 16	correccion4	5	Instalación y prueba de humo	movil	3	0.5
 16	correccion4	6	Comprobación de las correcciones en el móvil	movil	15	10.9
 16	correccion4	7	Revisión e informe	revision	5	10.5
+16	correccion5	1	Análisis de las correcciones	dev	5	1.8
+16	correccion5	2.1	Decodificación del audio a 16 kHz	dev	6	1.1
+16	correccion5	2.2	Parakeet: modelo cargado y tuberia VAD	dev	5	0.5
+16	correccion5	2.3	Whisper y hablantes: parámetros rápidos	dev	4	1.0
+16	correccion5	2.4	Tratamiento IA: proveedor y modelo	dev	5	0.7
+16	correccion5	2.5	Resumen: lectura compartida y precarga	dev	6	2.2
+16	correccion5	2.6	Tests y documentación	dev	3	0.0
+16	correccion5	3	Verificación interna (compilar, tests, lint)	dev	10	5.3
+16	correccion5	4	Compilación del APK	dev	5	1.3
+16	correccion5	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion5	6	Comprobación de las correcciones en el móvil	movil	15	20.9
+16	correccion5	7	Revisión e informe	revision	5	8.8

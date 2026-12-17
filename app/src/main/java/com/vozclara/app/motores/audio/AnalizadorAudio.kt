@@ -54,11 +54,12 @@ object AnalizadorAudio {
         val inicioUs = r.inicioMs * 1000
         if (finalUs != null && finalUs <= inicioUs) throw IllegalArgumentException("Recorte mayor que el audio")
         var escritor: EscritorWav? = null
-        var tramas = 0L
+        var tramas = -1L
         val pistas = DecodificadorAudio.abrir(contexto, FuenteMedia.Archivo(origen))
         try {
-            DecodificadorAudio.decodificar(pistas) { m, n, f, c ->
+            DecodificadorAudio.decodificar(pistas, inicioUs, finalUs ?: Long.MAX_VALUE) { m, n, f, c ->
                 if (escritor == null) escritor = EscritorWav(destino, f, c, 16)
+                if (tramas < 0) tramas = Math.round(inicioUs * f / 1e6)
                 val tramasBloque = n / c
                 // Rango [desde, hasta) del bloque, en tramas, que cae dentro del recorte.
                 val t0 = tramas

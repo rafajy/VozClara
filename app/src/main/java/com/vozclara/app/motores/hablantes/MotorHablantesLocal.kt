@@ -71,6 +71,11 @@ class MotorHablantesLocal @Inject constructor(
             )
         }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }.also { diarizador = it }
         val trabajo = coroutineContext[kotlinx.coroutines.Job]
+        val paralelos = hilos.coerceIn(1, 4)
+        val configUnHilo = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, 1, false, "cpu")
+        val libres = java.util.concurrent.LinkedBlockingQueue<SpeakerEmbeddingExtractor>()
+        val extra = ArrayList<SpeakerEmbeddingExtractor>()
+        var ejecutor: java.util.concurrent.ExecutorService? = null
         try {
             val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
             val ventanas = ArrayList<Pair<Long, Long>>()
@@ -106,19 +111,47 @@ class MotorHablantesLocal @Inject constructor(
                 progreso(base + peso * 0.4f)
                 val tHuellas = System.nanoTime()
                 nsSegmentar += tHuellas - tSeg
+                // Ventanas del bloque (ms dentro del bloque) y el tramo al que pertenecen (para el progreso).
+                val propiasVentanas = ArrayList<Triple<Long, Long, Int>>()
                 for ((n, t) in tramos.withIndex()) {
-                    trabajo?.ensureActive()
                     val ini = t.first
                     val dura = t.second - ini
                     if (dura <= 0) continue
                     val partes = ((dura + opciones.ventanaMaxMs - 1) / opciones.ventanaMaxMs).toInt().coerceAtLeast(1)
-                    for (k in 0 until partes) {
-                        val a = ini + dura * k / partes
-                        val b = ini + dura * (k + 1) / partes
-                        ventanas += (bloque + a) to (bloque + b)
-                        vectores += if (b - a >= VENTANA_MINIMA_MS) huellaDe(extractor, muestras, a, b) else null
+                    for (k in 0 until partes) propiasVentanas += Triple(ini + dura * k / partes, ini + dura * (k + 1) / partes, n)
+                }
+                // Bloque 6: las huellas con varios extractores de 1 hilo a la vez (en el PC, CAM++: 4 × 1 hilo 13,6 ms
+                // por ventana frente a 23,2 con uno de 4 hilos: los modelos pequeños no aprovechan bien los hilos). Se
+                // crean la primera vez que hacen falta; el de `hilos` hilos queda para si no se pudieran crear (juntos
+                // serían más hilos que núcleos).
+                if (ejecutor == null && extra.isEmpty() && propiasVentanas.size > 1 && paralelos > 1) {
+                    for (i in 0 until paralelos) runCatching { SpeakerEmbeddingExtractor(null, configUnHilo) }.getOrNull()?.let { extra += it }
+                    libres.addAll(extra)
+                    if (extra.size >= 2) ejecutor = java.util.concurrent.Executors.newFixedThreadPool(extra.size) { r ->
+                        Thread(r, "VozClaraHuellas").apply { isDaemon = true }
                     }
-                    progreso(base + peso * (0.4f + 0.6f * (n + 1) / tramos.size))
+                }
+                val ej = ejecutor
+                // Sin ejecutor, cada huella se calcula en el bucle de abajo (con cancelación y progreso entre ventanas).
+                val calculos = propiasVentanas.map { (a, b, _) ->
+                    if (b - a < VENTANA_MINIMA_MS || ej == null) null
+                    else ej.submit<FloatArray?> {
+                        if (trabajo?.isActive == false) return@submit null
+                        val e = libres.take()
+                        try { huellaDe(e, muestras, a, b) } finally { libres.put(e) }
+                    }
+                }
+                for ((i, w) in propiasVentanas.withIndex()) {
+                    if (trabajo?.isActive == false) { calculos.forEach { it?.cancel(false) }; trabajo.ensureActive() }
+                    ventanas += (bloque + w.first) to (bloque + w.second)
+                    vectores += when {
+                        w.second - w.first < VENTANA_MINIMA_MS -> null
+                        ej == null -> huellaDe(extractor, muestras, w.first, w.second)
+                        else -> calculos[i]?.get()
+                    }
+                    if (i == propiasVentanas.lastIndex || propiasVentanas[i + 1].third != w.third) {
+                        progreso(base + peso * (0.4f + 0.6f * (w.third + 1) / tramos.size))
+                    }
                 }
                 nsHuellas += System.nanoTime() - tHuellas
                 bloque = fin
@@ -130,6 +163,9 @@ class MotorHablantesLocal @Inject constructor(
             )
             agrupar(ventanas, vectores, opciones, conocidas)
         } finally {
+            // Los extractores se sueltan cuando ningún hilo los usa.
+            ejecutor?.let { it.shutdownNow(); it.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS) }
+            extra.forEach { runCatching { it.release() } }
             extractor.release()
             diarizador?.release()
             if (segmentador != 0L) SegmentadorHablantes.liberar(segmentador)

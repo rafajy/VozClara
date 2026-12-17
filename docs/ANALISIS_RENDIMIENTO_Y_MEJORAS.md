@@ -223,3 +223,32 @@ desde poco antes de su tramo y descartando lo anterior), o tramas grandes de aud
 espera es por vuelta, no por cálculo, así que varios decodificadores a la vez irían casi tantas veces más rápido. Afecta
 a importar, tratar y transcribir: con una grabación de 55 min, unos 5 min menos por paso. Además, la transcripción
 prepara el WAV tratado (PCM escrito por la propia app) con MediaCodec: leerlo directamente ahorraría ≈15 s por 10 min.
+
+---
+
+## 8. Bloque 6 · velocidad (2026-12-17, compilación 22)
+
+| Etapa | Cambio |
+|---|---|
+| Decodificar AAC/FLAC/Opus/Vorbis (importar, tratar, preparar la transcripción) | Trozos de 20 s con 2–4 decodificadores a la vez; cada trozo empieza 0,3 s antes y acaba un poco después, y en cada unión se compara la zona común para corregir desfases de marca de tiempo (hasta 85 ms). Si una unión no casa o un trozo falla, sigue en serie saltando lo ya entregado |
+| WAV propios (versiones tratadas, grabaciones WAV) | Lectura directa del PCM, sin el decodificador «audio/raw» de Android |
+| Pre-escucha, analizar un ámbito, recortar al importar | La decodificación empieza en el ámbito (antes, desde el principio del audio) |
+| Hablantes: segmentación | Lotes de 8 ventanas por llamada al modelo (PC: 17,9 → 9,9 ms por ventana; 99,4 % de los marcos con la misma clase) |
+| Hablantes: huellas | Hasta 4 extractores de 1 hilo a la vez (PC: 23,2 → 13,6 ms por ventana) |
+
+Descartado: Parakeet con varias transcripciones a la vez (PC: 4 hilos en serie RTF 0,049; 4 × 1 hilo a la vez 0,055; lote de 4 0,048).
+
+### Medido en el móvil (c22)
+
+`largo_10min.m4a` con «Hacerlo todo»:
+
+| Etapa | c21 | c22 |
+|---|---|---|
+| Importar (decodificar para analizar) | ≈60 s | **8,1 s** (29 uniones, 0 con desfase) |
+| Tratamiento: decodificar | 65 s | **8,4 s** |
+| Tratamiento: IA (8 redes) | 67 s | 66,5 s |
+| Del WAV tratado al final de Parakeet | ≈45 s | ≈32 s (Parakeet 28,4 s) |
+| Hablantes: segmentación / huellas | 10,8 / 10,8 s | **6,7 / 8,4 s** (las huellas coincidieron con la precarga de Gemma) |
+| Tratar → hablantes terminados | ≈3 min 24 s | **≈2 min 18 s** |
+
+El cuello de botella que queda en el tratamiento es la IA (DPDFNet, RTF 0,11) y en el resumen la generación (≈14 fichas/s).

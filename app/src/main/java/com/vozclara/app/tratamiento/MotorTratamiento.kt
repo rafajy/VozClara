@@ -435,12 +435,15 @@ class MotorTratamiento @Inject constructor(
         val pistas = DecodificadorAudio.abrir(contexto, FuenteMedia.Archivo(origen))
         val durUs = pistas.duracionUs ?: 0L
         var fr = 0; var ch = 0
-        var tramas = 0L
+        var tramas = -1L
         var buf = ByteBuffer.allocate(0).order(ByteOrder.LITTLE_ENDIAN)
         var cancel = false
+        // Bloque 6: con un ámbito, la decodificación empieza en él (antes, desde el principio del audio y descartando).
+        val desdeUs = (desdeMs ?: 0L).coerceAtLeast(0L) * 1000
         BufferedOutputStream(FileOutputStream(destino), 1 shl 17).use { out ->
-            DecodificadorAudio.decodificar(pistas) { m, n, f, c ->
+            DecodificadorAudio.decodificar(pistas, desdeUs, hastaMs?.let { it * 1000 } ?: Long.MAX_VALUE) { m, n, f, c ->
                 if (cancelado()) { cancel = true; return@decodificar false }
+                if (tramas < 0) tramas = Math.round(desdeUs * f / 1e6)
                 fr = f; ch = c
                 val tramasBloque = n / c
                 val ini = desdeMs?.let { it * f / 1000 } ?: 0L
@@ -455,7 +458,8 @@ class MotorTratamiento @Inject constructor(
                     out.write(buf.array(), 0, bytes)
                 }
                 tramas += tramasBloque
-                if (durUs > 0) progreso((tramas * 1_000_000f / f / durUs).coerceIn(0f, 1f))
+                val totalUs = (hastaMs?.let { it * 1000 } ?: durUs) - desdeUs
+                if (totalUs > 0) progreso(((tramas * 1_000_000f / f - desdeUs) / totalUs).coerceIn(0f, 1f))
                 tramas < fin
             }
         }

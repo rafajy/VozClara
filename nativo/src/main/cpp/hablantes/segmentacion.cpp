@@ -99,16 +99,22 @@ bool Segmentador::segmentar(const float *x, int64_t n, std::vector<TramoVoz> &tr
     std::sort(inicios.begin(), inicios.end());
     inicios.erase(std::unique(inicios.begin(), inicios.end()), inicios.end());
     std::vector<std::vector<int8_t>> clases(inicios.size());
-    std::vector<float> buf(kVentana);
-    const int64_t forma[3] = {1, 1, kVentana};
+    // Bloque 6: las ventanas van en lotes de kLote por llamada al modelo (en el PC, con 4 hilos, 11,6 ms por ventana
+    // frente a 24,3 de una en una: las convoluciones aprovechan mejor los hilos con más datos).
+    std::vector<float> buf(size_t(kLote) * kVentana);
     const char *ent = d.entrada.c_str(), *sal = d.salida.c_str();
-    for (size_t v = 0; v < inicios.size(); ++v) {
-        const int64_t s = inicios[v];
-        const int64_t m = std::min<int64_t>(kVentana, n - s);
-        std::copy(x + s, x + s + m, buf.begin());
-        std::fill(buf.begin() + m, buf.end(), 0.0f);
+    for (size_t v0 = 0; v0 < inicios.size(); v0 += kLote) {
+        const size_t lote = std::min<size_t>(kLote, inicios.size() - v0);
+        for (size_t k = 0; k < lote; ++k) {
+            const int64_t s = inicios[v0 + k];
+            const int64_t m = std::min<int64_t>(kVentana, n - s);
+            float *dst = buf.data() + k * kVentana;
+            std::copy(x + s, x + s + m, dst);
+            std::fill(dst + m, dst + kVentana, 0.0f);
+        }
+        const int64_t forma[3] = {int64_t(lote), 1, kVentana};
         OrtValue *tin = nullptr, *tout = nullptr;
-        if (!d.bien(a.CreateTensorWithDataAsOrtValue(d.memoria, buf.data(), buf.size() * sizeof(float), forma, 3,
+        if (!d.bien(a.CreateTensorWithDataAsOrtValue(d.memoria, buf.data(), lote * kVentana * sizeof(float), forma, 3,
                                                      ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &tin), error)) return false;
         const bool ok = d.bien(a.Run(d.sesion, nullptr, &ent, &tin, 1, &sal, 1, &tout), error);
         a.ReleaseValue(tin);
@@ -121,22 +127,26 @@ bool Segmentador::segmentar(const float *x, int64_t n, std::vector<TramoVoz> &tr
                          d.bien(a.GetTensorTypeAndShape(tout, &info), error) && d.bien(a.GetDimensionsCount(info, &dims), error) &&
                          dims == 3 && d.bien(a.GetDimensions(info, forma2, 3), error);
         if (info) a.ReleaseTensorTypeAndShapeInfo(info);
-        if (!bienForma || forma2[2] != 7 || forma2[1] <= 0) {
+        if (!bienForma || forma2[0] != int64_t(lote) || forma2[2] != 7 || forma2[1] <= 0) {
             a.ReleaseValue(tout);
             if (error && error->empty()) *error = "salida inesperada del modelo de segmentación";
             return false;
         }
         const int64_t marcos = forma2[1], c = forma2[2];
-        auto &cl = clases[v];
-        cl.assign(size_t(marcos), -1);
-        for (int64_t f = 0; f < marcos; ++f) {
-            // Marcos que caen en el relleno de ceros del final: fuera de la ventana.
-            if (int64_t(f) * kPasoMarco + kCampoMarco / 2 >= m) break;
-            const float *p = y + f * c;
-            cl[size_t(f)] = int8_t(std::max_element(p, p + c) - p);
+        for (size_t k = 0; k < lote; ++k) {
+            const int64_t m = std::min<int64_t>(kVentana, n - inicios[v0 + k]);
+            const float *yk = y + int64_t(k) * marcos * c;
+            auto &cl = clases[v0 + k];
+            cl.assign(size_t(marcos), -1);
+            for (int64_t f = 0; f < marcos; ++f) {
+                // Marcos que caen en el relleno de ceros del final: fuera de la ventana.
+                if (int64_t(f) * kPasoMarco + kCampoMarco / 2 >= m) break;
+                const float *p = yk + f * c;
+                cl[size_t(f)] = int8_t(std::max_element(p, p + c) - p);
+            }
         }
         a.ReleaseValue(tout);
-        if (progreso && !progreso(double(v + 1) / double(inicios.size()))) return false;
+        if (progreso && !progreso(double(v0 + lote) / double(inicios.size()))) return false;
     }
     tramos = tramosDeClases(clases, inicios, n);
     return true;

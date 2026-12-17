@@ -52,7 +52,7 @@ object PreparadorAsr {
                 escritas += n
             }
             try {
-                DecodificadorAudio.decodificar(pistas) { bloque, n, frec, canales ->
+                DecodificadorAudio.decodificar(pistas, hastaUs = if (hastaMs > 0) hastaMs * 1000 else Long.MAX_VALUE) { bloque, n, frec, canales ->
                     if (cancelado()) { cancelada = true; return@decodificar false }
                     if (remuestreador == null || frec != frecuenciaEntrada) {
                         remuestreador?.let { escribir(it.terminar()); it.close() }

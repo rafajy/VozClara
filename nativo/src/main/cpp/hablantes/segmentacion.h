@@ -33,6 +33,7 @@ public:
     // Parámetros (como en el diarizador de sherpa-onnx: voz mínima 0,3 s, silencio mínimo 0,5 s).
     static constexpr int kVentana = 160000;        // 10 s
     static constexpr int kSalto = kVentana / 4;    // 2,5 s entre ventanas
+    static constexpr int kLote = 8;                // ventanas por llamada al modelo
     static constexpr int kPasoMarco = 270;         // muestras por marco de salida del modelo
     static constexpr int kCampoMarco = 991;        // campo receptivo de cada marco
     static constexpr double kVozMinima = 0.3;
