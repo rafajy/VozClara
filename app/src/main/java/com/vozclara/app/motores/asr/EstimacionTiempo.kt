@@ -18,6 +18,7 @@ object EstimacionTiempo {
     fun velocidad(modelo: ModeloWhisper?, mediciones: List<MedicionVoz>): Float? {
         if (modelo == null) return null
         mediciones.filter { it.modelo == modelo.id && it.velocidad > 0f }.maxByOrNull { it.instante }?.let { return it.velocidad }
+        if (modelo.xTiempoReal > 0f) return modelo.xTiempoReal
         return PRUDENTE.getOrNull(modelo.velocidad - 1)
     }
 

@@ -1,5 +1,6 @@
 package com.vozclara.app.motores.llm
 
+import com.vozclara.app.trabajos.Condiciones
 import android.content.Context
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
@@ -10,6 +11,8 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingMode
 import com.vozclara.app.motores.modelos.GestorModelos
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +47,9 @@ class MotorLlmLocal @Inject constructor(
     private var modeloCargado: String? = null
     /** Backend con el que se cargó («GPU» o «CPU»), para el resumen técnico. */
     @Volatile var backend: String = ""
+        private set
+    /** true si se cargó con decodificación especulativa (MTP). */
+    @Volatile var especulativa: Boolean = false
         private set
 
     /**
@@ -83,6 +89,9 @@ class MotorLlmLocal @Inject constructor(
                 )
                 val conv = m.createConversation(config)
                 val texto = StringBuilder()
+                // Velocidad (bloque 4): tiempo hasta la primera palabra (lectura del texto) y generación, al registro.
+                val t0 = System.nanoTime()
+                var tPrimero = 0L
                 // Con la API de callback se sabe cuándo para de verdad el hilo nativo (onDone/onError): la conversación
                 // no se cierra mientras sigue generando (con el Flow, cancelar cerraba el canal sin esperar).
                 val fin = CompletableDeferred<Throwable?>()
@@ -90,6 +99,7 @@ class MotorLlmLocal @Inject constructor(
                     conv.sendMessageAsync(pet.usuario, object : MessageCallback {
                         override fun onMessage(message: Message) {
                             if (fin.isCompleted) return
+                            if (tPrimero == 0L) tPrimero = System.nanoTime()
                             val t = synchronized(texto) { texto.append(textoDe(message)).toString() }
                             runCatching { alTexto(t) }
                         }
@@ -97,6 +107,7 @@ class MotorLlmLocal @Inject constructor(
                         override fun onError(throwable: Throwable) { fin.complete(throwable) }
                     })
                     fin.await()?.let { throw it }
+                    registrarVelocidad(pet, synchronized(texto) { texto.toString() }, t0, tPrimero, System.nanoTime())
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     withContext(NonCancellable) {
                         runCatching { conv.cancelProcess() }
@@ -110,6 +121,21 @@ class MotorLlmLocal @Inject constructor(
                 RespuestaLlm(ApisLlm.quitarRazonamiento(synchronized(texto) { texto.toString() }).trim())
             }
         }
+
+    private fun registrarVelocidad(pet: PeticionLlm, salida: String, t0: Long, t1: Long, t2: Long) = runCatching {
+        if (t1 == 0L) return@runCatching
+        val entrada = (pet.sistema.length + pet.usuario.length) / CARACTERES_POR_TOKEN
+        val generados = (salida.length / CARACTERES_POR_TOKEN).coerceAtLeast(1)
+        val lectura = (t1 - t0) / 1e9; val generacion = (t2 - t1) / 1e9
+        Log.i(
+            TAG,
+            String.format(
+                java.util.Locale.ROOT, "Velocidad (%s%s): lectura ≈%d fichas en %.1f s (≈%.0f/s) · generación ≈%d fichas en %.1f s (≈%.1f/s)",
+                backend, if (especulativa) " + MTP" else "", entrada, lectura, entrada / lectura.coerceAtLeast(1e-3),
+                generados, generacion, generados / generacion.coerceAtLeast(1e-3),
+            ),
+        )
+    }
 
     /** Sin peticiones durante [REPOSO_MS], el modelo se descarga (no retiene ≈2,5 GB mientras se transcribe). */
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -128,11 +154,16 @@ class MotorLlmLocal @Inject constructor(
 
     private fun cerrar() {
         runCatching { motor?.close() }
-        motor = null; modeloCargado = null; backend = ""
+        motor = null; modeloCargado = null; backend = ""; especulativa = false
     }
 
+    /** MTP falló al cargar en esta sesión: no se reintenta. */
+    @Volatile private var sinMtp = false
+
     private fun cargar(modeloId: String, alCargar: () -> Unit): Engine {
-        motor?.takeIf { modeloCargado == modeloId }?.let { return it }
+        // Si el usuario cambió «Generación acelerada», se recarga para que el cambio valga ya (no solo tras el reposo).
+        val quiereMtp = com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp
+        motor?.takeIf { modeloCargado == modeloId && especulativa == quiereMtp }?.let { return it }
         cerrar()
         val archivo = modelos.archivo(modeloId)
         if (!modelos.instalado(modeloId)) throw IllegalStateException(FALTA_MODELO)
@@ -147,25 +178,44 @@ class MotorLlmLocal @Inject constructor(
         var ultimo: Throwable? = null
         // Con 16k, primero se prueba cada aceleración con 16k y después con 8k (antes de pasar a la CPU, mucho más lenta).
         val tamanos = listOf(tokensContexto, MAX_TOKENS).distinct()
-        for ((nombre, b) in intentos) for (tam in tamanos) {
-            val e = Engine(EngineConfig(modelPath = archivo.path, backend = b, maxNumTokens = tam, cacheDir = cache))
+        // Bloque 4: decodificación especulativa con el drafter MTP del modelo; si no carga con ella, sin ella.
+        val conMtp = if (com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp) listOf(true, false) else listOf(false)
+        for ((nombre, b) in intentos) {
+          // MTP solo se descarta si falla con todos los tamaños de una aceleración (no por un fallo de memoria con 16k).
+          var mtpCargo = false
+          for (tam in tamanos) for (mtp in conMtp) {
+            if (mtp && sinMtp) continue
+            val e = Engine(
+                EngineConfig(
+                    modelPath = archivo.path, backend = b, maxNumTokens = tam, cacheDir = cache,
+                    // Sin MTP, la configuración de siempre (null): exactamente lo que se usaba antes del bloque 4.
+                    speculativeDecodingConfig = if (mtp) SpeculativeDecodingConfig(SpeculativeDecodingMode.ON) else null,
+                ),
+            )
             try {
-                e.initialize()
-                motor = e; modeloCargado = modeloId; backend = nombre
+                // Hilos que cree el motor (CPU) en los núcleos rápidos permitidos.
+                com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(4, "gemma") { e.initialize() }
+                motor = e; modeloCargado = modeloId; backend = nombre; especulativa = mtp
+                if (mtp) mtpCargo = true
                 tokensContexto = tam
-                Log.i(TAG, "Gemma cargado con $nombre ($tam tokens)")
+                Log.i(TAG, "Gemma cargado con $nombre ($tam tokens${if (mtp) ", MTP" else ""})")
                 return e
             } catch (t: Throwable) {
-                Log.w(TAG, "No se pudo cargar Gemma con $nombre", t)
+                Log.w(TAG, "No se pudo cargar Gemma con $nombre${if (mtp) " y MTP" else ""}", t)
                 runCatching { e.close() }
                 ultimo = t
             }
+          }
+          // Falló con MTP en todos los tamaños de esta aceleración: no se reintenta con MTP en la sesión (cada intento tarda).
+          if (Condiciones.rendimiento.mtp && !mtpCargo) sinMtp = true
         }
         throw IllegalStateException(NO_CARGA, ultimo)
     }
 
     companion object {
         private const val TAG = "VozClaraLlm"
+        /** Solo para el registro de velocidad (Gemma da ≈4 caracteres por ficha en español). */
+        private const val CARACTERES_POR_TOKEN = 4
         /** Contexto de la conversación: Gemma 4 E2B admite 32k, pero 8k basta con el troceado y gasta menos memoria. */
         const val MAX_TOKENS = 8_192
         const val CONTEXTO_GRANDE = 16_384

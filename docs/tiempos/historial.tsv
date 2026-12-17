@@ -213,3 +213,14 @@
 16	correccion2	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion2	6	Comprobación de las correcciones en el móvil	movil	8	2.9
 16	correccion2	7	Revisión e informe	revision	5	11.6
+16	correccion3	1	Análisis de las correcciones	dev	5	0.9
+16	correccion3	2.1	D1: tratamiento en una sola pasada	dev	45	3.2
+16	correccion3	2.2	R1: notas comunes a todos los resúmenes + capítulos automáticos	dev	45	2.3
+16	correccion3	2.3	H1: hablantes sin calcular huellas dos veces	dev	30	7.0
+16	correccion3	2.4	Pendientes (VAD fallido, icono del límite, chat en cola)	dev	15	1.5
+16	correccion3	2.5	Tests y documentación	dev	15	1.5
+16	correccion3	3	Verificación interna (compilar, tests, lint)	dev	10	4.4
+16	correccion3	4	Compilación del APK	dev	5	1.1
+16	correccion3	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion3	6	Comprobación de las correcciones en el móvil	movil	12	9.7
+16	correccion3	7	Revisión e informe	revision	5	9.8

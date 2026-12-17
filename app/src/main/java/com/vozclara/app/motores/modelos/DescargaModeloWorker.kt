@@ -42,6 +42,9 @@ class DescargaModeloWorker @AssistedInject constructor(
         val modelo = gestor.modelo(id) ?: return@withContext Result.failure()
         if (gestor.instalado(id)) return@withContext Result.success()
         runCatching { setForeground(info(modelo, 0L)) }
+        if (modelo.multiarchivo) return@withContext try { descargarVarios(modelo) } catch (e: IOException) {
+            if (runAttemptCount < 5) Result.retry() else fallo(modelo, applicationContext.getString(R.string.modelo_error_red))
+        }
         val parcial = gestor.parcial(id)
         try {
             descargar(modelo, parcial)
@@ -75,11 +78,43 @@ class DescargaModeloWorker @AssistedInject constructor(
         return Result.failure(workDataOf(CLAVE_ERROR to mensaje))
     }
 
-    private suspend fun descargar(m: ModeloWhisper, parcial: File) {
+    /**
+     * Modelo de varios archivos (Parakeet, bloque 4): cada archivo se descarga con reanudación a `<id>/<nombre>.parcial`,
+     * se verifica su SHA-256 y se renombra. Los ya completos se saltan. El progreso es el del total.
+     */
+    private suspend fun descargarVarios(m: ModeloWhisper): Result {
+        val dir = gestor.archivo(m.id).apply { mkdirs() }
+        var previos = 0L
+        for (a in m.archivos) {
+            val destino = File(dir, a.nombre)
+            if (destino.isFile && destino.length() == a.bytes) { previos += a.bytes; continue }
+            val parcial = gestor.parcialDe(m.id, a.nombre)
+            descargar(m, parcial, a.url, a.bytes, previos)
+            setProgress(workDataOf(CLAVE_VERIFICANDO to true, CLAVE_LEIDOS to previos + a.bytes))
+            runCatching { setForeground(info(m, -1L)) }
+            val hash = sha256(parcial)
+            coroutineContext.ensureActive()
+            if (!hash.equals(a.sha256, ignoreCase = true)) {
+                parcial.delete()
+                return fallo(m, applicationContext.getString(R.string.modelo_error_verificacion))
+            }
+            destino.delete()
+            if (!parcial.renameTo(destino)) return fallo(m, applicationContext.getString(R.string.modelo_error_guardar))
+            previos += a.bytes
+        }
+        gestor.refrescar()
+        if (!gestor.instalado(m.id)) return fallo(m, applicationContext.getString(R.string.modelo_error_guardar))
+        Notificaciones.avisar(applicationContext, idAviso, applicationContext.getString(R.string.modelo_descargado_titulo),
+            m.nombre, R.drawable.ic_notif_descargar)
+        return Result.success()
+    }
+
+    /** Descarga [url] ([bytes]) a [parcial] con reanudación; [previos]: bytes de archivos anteriores (para el progreso). */
+    private suspend fun descargar(m: ModeloWhisper, parcial: File, url: String = m.url, bytes: Long = m.bytes, previos: Long = 0L) {
         var desde = if (parcial.exists()) parcial.length() else 0L
-        if (desde > m.bytes) { parcial.delete(); desde = 0L }
-        if (desde == m.bytes) return
-        val peticion = Request.Builder().url(m.url).apply { if (desde > 0) header("Range", "bytes=$desde-") }.build()
+        if (desde > bytes) { parcial.delete(); desde = 0L }
+        if (desde == bytes) return
+        val peticion = Request.Builder().url(url).apply { if (desde > 0) header("Range", "bytes=$desde-") }.build()
         cliente.newCall(peticion).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val anadir = r.code == 206 && desde > 0
@@ -99,11 +134,11 @@ class DescargaModeloWorker @AssistedInject constructor(
                     val ahora = System.currentTimeMillis()
                     if (ahora - ultimo > 500) {
                         ultimo = ahora
-                        setProgress(workDataOf(CLAVE_LEIDOS to leidos))
-                        runCatching { setForeground(info(m, leidos)) }
+                        setProgress(workDataOf(CLAVE_LEIDOS to previos + leidos))
+                        runCatching { setForeground(info(m, previos + leidos)) }
                     }
                 }
-                if (leidos < m.bytes) throw IOException("Descarga incompleta")
+                if (leidos < bytes) throw IOException("Descarga incompleta")
             }
         }
     }

@@ -46,19 +46,25 @@ class MotorHablantesLocal @Inject constructor(
         audio: AudioPcm, opciones: OpcionesHablantes, conocidas: List<HuellaConocida>, progreso: (Float) -> Unit,
     ): ResultadoHablantes = withContext(Dispatchers.Default) {
         val huella = modelos.huella?.takeIf { modelos.instalado(it.id) } ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
-        val configHuella = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, opciones.hilos, false, "cpu")
-        // La huella primero: carga sherpa-onnx y con ella libonnxruntime.so, que usa también la segmentación en C++.
-        val extractor = runCatching { SpeakerEmbeddingExtractor(null, configHuella) }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
-        // Bloque 3 (H1): solo el modelo de segmentación, en C++. El diarizador de sherpa-onnx calculaba además una huella
-        // por ventana de 10 s y hablante local cada segundo (en el PC, el 85 % del tiempo de hablantes) que aquí no se usa.
-        var segmentador = runCatching { SegmentadorHablantes.crear(segmentacion().path, opciones.hilos) }.getOrDefault(0L)
+        // Bloque 4: las sesiones de ONNX Runtime se crean en núcleos rápidos y con tantos hilos como núcleos permitidos
+        // (sus hilos heredan la afinidad del que las crea).
+        val (hilos, extractor, segInicial) = com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(opciones.hilos, "hablantes") { h ->
+            val config = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, h, false, "cpu")
+            // La huella primero: carga sherpa-onnx y con ella libonnxruntime.so, que usa también la segmentación en C++.
+            val ex = runCatching { SpeakerEmbeddingExtractor(null, config) }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
+            // Bloque 3 (H1): solo el modelo de segmentación, en C++. El diarizador de sherpa-onnx calculaba además una
+            // huella por ventana de 10 s y hablante local cada segundo (en el PC, el 85 % del tiempo) que aquí no se usa.
+            Triple(h, ex, runCatching { SegmentadorHablantes.crear(segmentacion().path, h) }.getOrDefault(0L))
+        }
+        val configHuella = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, hilos, false, "cpu")
+        var segmentador = segInicial
         var diarizador: OfflineSpeakerDiarization? = null
         fun diarizador(): OfflineSpeakerDiarization = diarizador ?: runCatching {
             OfflineSpeakerDiarization(
                 null,
                 OfflineSpeakerDiarizationConfig(
                     OfflineSpeakerSegmentationModelConfig(
-                        OfflineSpeakerSegmentationPyannoteModelConfig(segmentacion().path, 0.1f), opciones.hilos, false, "cpu",
+                        OfflineSpeakerSegmentationPyannoteModelConfig(segmentacion().path, 0.1f), hilos, false, "cpu",
                     ),
                     configHuella, FastClusteringConfig(-1, UMBRAL_SEGMENTACION, false), 0.3f, 0.5f,
                 ),

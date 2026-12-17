@@ -35,6 +35,7 @@ class PruebaRendimiento @Inject constructor(
     private val audios: AudioDao,
     private val global: EstadoGlobal,
     private val cola: ColaTrabajos,
+    private val parakeet: MotorParakeetLocal,
 ) {
     /** Audio de muestra: el activo o, si no hay, el más reciente. */
     private suspend fun muestra(): Audio? {
@@ -70,11 +71,19 @@ class PruebaRendimiento @Inject constructor(
             coroutineContext.ensureActive()
             alProgreso(m, i.toFloat() / lista.size)
             cola.turnoAsr.withLock {
+                if (!m.esWhisper) {
+                    parakeet.medir(m.id, pcm, hilos)?.let { v ->
+                        val med = MedicionVoz(m.id, System.currentTimeMillis(), v, hilos)
+                        resultado += med
+                        global.anadirMedicion(med)
+                    }
+                    return@withLock
+                }
                 val ctx = Whisper.cargar(modelos.archivo(m.id).path)
                 if (ctx != 0L) try {
                     val t = System.nanoTime()
                     // Haz 3: lo mismo que «Equilibrado», para que la medida se parezca a una transcripción normal.
-                    val r = Whisper.transcribir(ctx, pcm, hilos, 3, 0f, 0.6f, "", 0, 0, true, oyente)
+                    val r = Cpu.enNucleosRapidos(hilos, "medir ${m.id}") { h -> Whisper.transcribir(ctx, pcm, h, 3, 0f, 0.6f, "", 0, 0, true, oyente) }
                     val seg = (System.nanoTime() - t) / 1e9f
                     if (r == 0 && seg > 0f) {
                         val med = MedicionVoz(m.id, System.currentTimeMillis(), segundosAudio / seg, hilos)

@@ -68,7 +68,7 @@ class CapturaViewModel @Inject constructor(
 
     /** Proveedores con streaming (Avanzado) y modelos descargados (para elegir el del vivo). */
     val proveedoresVivo: List<Proveedor> get() = nube.catalogo.transcripcion.filter { it.vivo && it.vivoModelos.isNotEmpty() }
-    val modelosInstalados: StateFlow<List<ModeloWhisper>> = modelos.estados.map { modelos.instalados() }
+    val modelosInstalados: StateFlow<List<ModeloWhisper>> = modelos.estados.map { modelos.instaladosWhisper() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private fun contextoNube(n: com.vozclara.app.motores.nube.AjustesNube, guardadas: Set<String>, usos: Map<String, com.vozclara.app.motores.nube.EstadoUso>) =

@@ -37,6 +37,11 @@ data class AjustesProceso(
 data class AjustesRendimiento(
     /** Aceleración del modelo de resumen local: AUTO (GPU y, si falla, CPU), GPU o CPU. */
     val aceleracion: Aceleracion = Aceleracion.AUTO,
+    /**
+     * Generación acelerada (bloque 4): decodificación especulativa con el «drafter» MTP que trae Gemma 4 E2B. Mismo
+     * texto en calidad, varias palabras por paso. Si el modelo no la admite, se carga sin ella.
+     */
+    val mtp: Boolean = true,
     /** Procesar (tratar, transcribir, resumir) solo con el móvil cargando. */
     val soloCargando: Boolean = false,
     val nubeSoloWifi: Boolean = false,

@@ -21,7 +21,27 @@ data class ModeloWhisper(
     val ramMb: Int,
     val predeterminado: Boolean = false,
     val soloAvanzado: Boolean = false,
-)
+    /** Motor que lo usa: `whisper` (whisper.cpp) o `parakeet` (sherpa-onnx, bloque 4). */
+    val motor: String = MOTOR_WHISPER,
+    /** Modelos de varios archivos (Parakeet): se descargan a la carpeta `<id>/`; [url] y [sha256] van vacíos. */
+    val archivos: List<ArchivoModelo> = emptyList(),
+    /** Si está descargado, el modo Simple lo usa salvo que se haya elegido otro predeterminado en Ajustes. */
+    val preferido: Boolean = false,
+    /** ×tiempo real prudente sin medición propia (0 = según [velocidad]); Parakeet va mucho más allá de la escala 1–5. */
+    val xTiempoReal: Float = 0f,
+) {
+    val esWhisper: Boolean get() = motor == MOTOR_WHISPER
+    val multiarchivo: Boolean get() = archivos.isNotEmpty()
+
+    companion object {
+        const val MOTOR_WHISPER = "whisper"
+        const val MOTOR_PARAKEET = "parakeet"
+    }
+}
+
+/** Un archivo de un modelo de varios archivos. */
+@Serializable
+data class ArchivoModelo(val nombre: String, val url: String, val bytes: Long, val sha256: String)
 
 @Serializable
 data class Catalogo(

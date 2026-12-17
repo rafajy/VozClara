@@ -124,11 +124,19 @@ class MotorTratamiento @Inject constructor(
             val pesoTotal = (if (punto == null) 1f else 0f) + pasos.size + 0.5f
             var hecho = 0f
             val quitadosOp = HashMap<Int, MutableList<LongArray>>()
+            // Bloque 4: tiempo de cada etapa en el registro (VozClaraTratar), para ver dónde se va el tiempo en el móvil.
+            var marca = System.nanoTime()
+            fun tiempo(que: String) {
+                val ahora = System.nanoTime()
+                android.util.Log.i("VozClaraTratar", "$que: ${(ahora - marca) / 1_000_000} ms")
+                marca = ahora
+            }
             var pcm = punto?.pcm ?: run {
                 val origen = archivos.absoluta(audio.rutaOriginal)
                 decodificar(origen, File(trabajo, "a.f32"), null, null, { p -> progreso(p / pesoTotal, -1) }, cancelado).also {
                     hecho += 1f
                     PuntoTratamiento.guardar(trabajo, PuntoTratamiento.ORIGINAL, it)
+                    tiempo("Decodificar (${it.duracionMs / 1000} s, ${it.frecuencia} Hz, ${it.canales} canales)")
                 }
             }
             var otro = File(trabajo, if (pcm.archivo.name == "a.f32") "b.f32" else "a.f32")
@@ -161,6 +169,7 @@ class MotorTratamiento @Inject constructor(
                     r[0] < 0 -> throw ErrorTratamiento("DSP ${ultimoPaso.paso.tipo}: ${r[0]}")
                 }
                 if (grupo.isEmpty() && pasos[k].h.cambiaDuracion) quitadosOp.getOrPut(pasos[k].indice) { mutableListOf() } += MapaTiempos.deMuestras(r, pcm.frecuencia).quitados
+                tiempo(if (grupo.size >= 2) "Cadena de ${grupo.size} efectos (tipos ${grupo.joinToString { it.paso.tipo.toString() }})" else "Paso tipo ${pasos[k].paso.tipo}")
                 val sig = PcmCrudo(otro, pcm.frecuencia, pcm.canales)
                 otro = pcm.archivo
                 pcm = sig
@@ -176,6 +185,7 @@ class MotorTratamiento @Inject constructor(
             val wav = File(archivos.carpeta(audio.id), "tratado_$final.wav")
             val onda = ondaVersion(audio.id, final)
             escribirWav(pcm, wav, onda, cancelado) { p -> progreso((hecho + 0.5f * p) / pesoTotal, -1) }
+            tiempo("Guardar WAV y onda")
             val v = VersionTratada(
                 audioId = audio.id, ruta = archivos.relativa(wav), firmaCadena = final,
                 duracionMs = pcm.duracionMs, frecuencia = pcm.frecuencia, canales = pcm.canales,
@@ -233,7 +243,10 @@ class MotorTratamiento @Inject constructor(
             return Dsp.aplicar(pcm.archivo.path, destino.path, pcm.frecuencia, pcm.canales, paso.tipo, paso.parametros, inicio, fin, fundido.toInt(), oyente)
         }
         return try {
-            if (aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente)) longArrayOf(Dsp.OK)
+            // Bloque 4: los hilos de las redes heredan la afinidad (todos los núcleos permitidos: trozos independientes).
+            if (com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(MAX_REDES_IA, "ia", soloGrandes = false) { n ->
+                    aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente, n)
+                }) longArrayOf(Dsp.OK)
             else longArrayOf(Dsp.CANCELADO)
         } catch (e: CancellationException) {
             throw e
@@ -247,11 +260,11 @@ class MotorTratamiento @Inject constructor(
      * Mejora de voz por IA por trozos de 10 s con 1 s de contexto a cada lado y fundido de 0,25 s entre trozos (memoria
      * constante en audios largos; el fundido evita chasquidos en las uniones). Mezcla [v][1] del resultado con el original y
      * lo une al tramo con la misma curva de igual ganancia que el DSP en C++. Fuera del tramo (más 1 s) copia tal cual.
-     * Los trozos son independientes: se calculan [PARALELO_IA] a la vez, cada uno con su red, y se escriben en orden.
+     * Los trozos son independientes: se calculan [paralelo] a la vez (uno por núcleo permitido, como mucho [MAX_REDES_IA]), cada uno con su red de 1 hilo, y se escriben en orden.
      * En estéreo, si los dos canales de un trozo son casi iguales (lo normal en grabaciones del móvil), se mejora una
      * sola vez la mezcla y se usa en ambos (la mitad de cálculo).
      */
-    private fun aplicarIa(pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp): Boolean {
+    private fun aplicarIa(pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp, paralelo: Int): Boolean {
         val fs = pcm.frecuencia; val ch = pcm.canales; val total = pcm.muestras
         val a = ini?.coerceIn(0, total) ?: 0L
         val b = fin?.coerceIn(a, total) ?: total
@@ -261,7 +274,7 @@ class MotorTratamiento @Inject constructor(
         val nucleo = fs * 10L; val contexto = fs.toLong(); val cf = fs / 4
         val f = if (ini == null) 0L else fundido.coerceAtMost((b - a) / 2)
         val inicios = generateSequence(ra) { it + nucleo }.takeWhile { it < rb }.toList()
-        val nRedes = PARALELO_IA.coerceAtMost(inicios.size.coerceAtLeast(1))
+        val nRedes = paralelo.coerceIn(1, inicios.size.coerceAtLeast(1))
         val modelo = ModeloMejora.de(v.getOrElse(0) { 0f })
         val redes = ArrayList<RedMejora>()
         val grupo = java.util.concurrent.Executors.newFixedThreadPool(nRedes)
@@ -509,8 +522,12 @@ class MotorTratamiento @Inject constructor(
             }
         }
 
-        /** Trozos de IA que se calculan a la vez (cada uno con su red) y hilos de cada red. */
-        const val PARALELO_IA = 3
+        /**
+         * Trozos de IA a la vez como mucho (una red de 1 hilo por núcleo permitido). Medido en el PC (bloque 4): GTCRN y
+         * DPDFNet no van más rápido con más hilos por red (DPDFNet: 1 hilo 0,22 × tiempo real, 2 hilos 0,21, 4 hilos
+         * 0,28), así que rinde más repartir trozos entre redes de 1 hilo que dar hilos a cada red.
+         */
+        const val MAX_REDES_IA = 6
 
         /**
          * Bytes libres para renderizar: dos archivos float32 (origen y destino de cada paso) + el WAV de 16 bits + 64 MB.
@@ -522,7 +539,7 @@ class MotorTratamiento @Inject constructor(
             val f32 = duracionMs * 105 / 100 * fs / 1000 * ch * 4
             return f32 * 2 + f32 / 2 + (64L shl 20)
         }
-        const val HILOS_POR_RED = 2
+        const val HILOS_POR_RED = 1
 
         /** true si el paso es un efecto por muestras del DSP en C++ (ni IA, ni fundidos, ni cambia la duración). */
         fun encadenable(p: PasoRender): Boolean = !p.h.cambiaDuracion && p.paso.tipo in TipoDsp.GANANCIA..TipoDsp.MONO

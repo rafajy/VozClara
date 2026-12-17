@@ -112,14 +112,24 @@ object SelectorMotores {
         val predeterminado = a.modelo ?: CatalogoModelos.predeterminado(catalogo).id
         val modelo: String = when (modo) {
             ModoUso.SIMPLE -> when {
+                // Bloque 4: Parakeet (≈10–18× más rápido que turbo, precisión parecida en español) si está descargado y
+                // no se eligió otro modelo en Ajustes ni hay vocabulario propio (Parakeet no usa el prompt de whisper).
+                a.modelo == null && a.vocabulario.isBlank() && catalogo.whisper.any { it.preferido && instalado(it.id) } ->
+                    catalogo.whisper.first { it.preferido && instalado(it.id) }.id
                 instalado(predeterminado) -> predeterminado
-                else -> catalogo.whisper.filter { instalado(it.id) }.maxByOrNull { it.precision }?.id ?: predeterminado
+                else -> catalogo.whisper.filter { instalado(it.id) && (it.esWhisper || a.vocabulario.isBlank()) }
+                    .maxByOrNull { it.precision }?.id
+                    ?: catalogo.whisper.filter { instalado(it.id) }.maxByOrNull { it.precision }?.id ?: predeterminado
             }
             // Medio: el predeterminado de Ajustes si es de la calidad elegida y está descargado; si no, cualquier
             // modelo descargado de esa calidad; si no hay ninguno, el recomendado para esa calidad (se pedirá descargarlo).
             ModoUso.MEDIO -> {
-                val deCalidad = catalogo.whisper.filter { it.calidad == a.calidad }
-                val recomendado = CatalogoModelos.paraCalidad(catalogo, a.calidad)?.id
+                // Con vocabulario propio se prefiere Whisper (Parakeet no lo usa) si hay alguno de esa calidad descargado.
+                val todosDeCalidad = catalogo.whisper.filter { it.calidad == a.calidad }
+                val deCalidad = if (a.vocabulario.isNotBlank() && todosDeCalidad.any { it.esWhisper && instalado(it.id) })
+                    todosDeCalidad.filter { it.esWhisper } else todosDeCalidad
+                val recomendado = CatalogoModelos.paraCalidad(catalogo, a.calidad)?.id?.takeIf { id -> deCalidad.any { it.id == id } }
+                    ?: deCalidad.firstOrNull { it.predeterminado }?.id ?: deCalidad.firstOrNull()?.id
                 when {
                     a.modelo != null && deCalidad.any { it.id == a.modelo } && instalado(a.modelo) -> a.modelo
                     recomendado != null && instalado(recomendado) -> recomendado

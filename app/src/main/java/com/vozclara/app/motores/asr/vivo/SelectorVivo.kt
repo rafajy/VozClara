@@ -33,7 +33,8 @@ sealed interface EleccionVivo {
  */
 object SelectorVivo {
     fun elegir(modo: ModoUso, g: AjustesGrabacion, catalogo: Catalogo, instalado: (String) -> Boolean, nube: ContextoNube): EleccionVivo {
-        val instalados = catalogo.whisper.filter { instalado(it.id) }
+        // El vivo usa whisper.cpp: Parakeet (otro motor) no entra.
+        val instalados = catalogo.whisper.filter { it.esWhisper && instalado(it.id) }
         val elegido = g.vivoModelo?.let { id -> instalados.firstOrNull { it.id == id } }
         val local = elegido ?: instalados.maxWithOrNull(compareBy({ it.velocidad }, { it.precision }))
         val proveedores = proveedores(modo, g, nube)

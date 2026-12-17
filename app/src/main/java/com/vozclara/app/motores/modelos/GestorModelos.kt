@@ -74,8 +74,19 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     fun carpeta(): File = File(contexto.filesDir, "modelos/whisper").apply { mkdirs() }
     /** Los modelos de lenguaje llevan la extensión `.litertlm` (LiteRT-LM la usa para reconocer el formato). */
     private fun extension(id: String) = if (catalogo.llm.any { it.id == id }) "litertlm" else "bin"
-    fun archivo(id: String): File = File(carpeta(), "$id.${extension(id)}")
+    /** Archivo del modelo; en los de varios archivos (Parakeet), su carpeta. */
+    fun archivo(id: String): File = if (modelo(id)?.multiarchivo == true) File(carpeta(), id) else File(carpeta(), "$id.${extension(id)}")
     fun parcial(id: String): File = File(carpeta(), "$id.${extension(id)}.parcial")
+    /** Un archivo de un modelo de varios archivos y su descarga parcial. */
+    fun archivoDe(id: String, nombre: String): File = File(archivo(id), nombre)
+    fun parcialDe(id: String, nombre: String): File = File(archivo(id), "$nombre.parcial")
+
+    /** Bytes ya descargados (también los parciales), para reanudar y mostrar el progreso. */
+    fun bytesDescargados(id: String): Long {
+        val m = modelo(id) ?: return 0L
+        if (!m.multiarchivo) return parcial(id).length()
+        return m.archivos.sumOf { a -> archivoDe(id, a.nombre).takeIf { it.isFile && it.length() == a.bytes }?.length() ?: parcialDe(id, a.nombre).length() }
+    }
     fun modelo(id: String): ModeloWhisper? = catalogo.todos.firstOrNull { it.id == id }
 
     /** Huella de voz para hablantes (null si el catálogo no trae ninguna). */
@@ -84,14 +95,18 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     /** Un modelo está instalado si su archivo existe y mide lo que dice el catálogo. */
     fun instalado(id: String): Boolean {
         val m = modelo(id) ?: return false
+        if (m.multiarchivo) return m.archivos.all { a -> archivoDe(id, a.nombre).let { it.isFile && it.length() == a.bytes } }
         val f = archivo(id)
         return f.isFile && f.length() == m.bytes
     }
 
     fun instalados(): List<ModeloWhisper> = catalogo.whisper.filter { instalado(it.id) }
 
+    /** Modelos Whisper instalados (el texto en vivo y la medición del vivo solo usan whisper.cpp). */
+    fun instaladosWhisper(): List<ModeloWhisper> = instalados().filter { it.esWhisper }
+
     /** Ocupación en disco de los modelos instalados y parciales. */
-    fun bytesOcupados(): Long = carpeta().listFiles()?.sumOf { it.length() } ?: 0L
+    fun bytesOcupados(): Long = carpeta().walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     fun refrescar() { versionArchivos.value++ }
 
@@ -111,7 +126,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
 
     suspend fun borrar(id: String) = withContext(Dispatchers.IO) {
         cancelar(id)
-        archivo(id).delete(); parcial(id).delete()
+        archivo(id).deleteRecursively(); parcial(id).delete()
         refrescar()
     }
 
@@ -121,10 +136,10 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
             info != null && info.state == WorkInfo.State.RUNNING -> {
                 val p = info.progress
                 if (p.getBoolean(DescargaModeloWorker.CLAVE_VERIFICANDO, false)) EstadoModelo.Verificando
-                else EstadoModelo.Descargando(p.getLong(DescargaModeloWorker.CLAVE_LEIDOS, parcial(m.id).length()), m.bytes)
+                else EstadoModelo.Descargando(p.getLong(DescargaModeloWorker.CLAVE_LEIDOS, bytesDescargados(m.id)), m.bytes)
             }
             info != null && (info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED) ->
-                EstadoModelo.EnCola(parcial(m.id).length())
+                EstadoModelo.EnCola(bytesDescargados(m.id))
             instalado(m.id) -> EstadoModelo.Descargado
             info != null && info.state == WorkInfo.State.FAILED ->
                 EstadoModelo.Error(info.outputData.getString(DescargaModeloWorker.CLAVE_ERROR).orEmpty())

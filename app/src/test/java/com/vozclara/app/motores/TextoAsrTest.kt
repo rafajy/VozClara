@@ -89,7 +89,11 @@ class TextoAsrTest {
         assertEquals("ggml-large-v3-turbo-q8_0", CatalogoModelos.paraCalidad(c, CalidadAsr.EQUILIBRADO)!!.id)
         assertEquals("ggml-large-v3-q5_0", CatalogoModelos.paraCalidad(c, CalidadAsr.PRECISO)!!.id)
         assertTrue(CalidadAsr.entries.all { CatalogoModelos.paraCalidad(c, it) != null })
-        assertTrue(c.whisper.all { it.sha256.length == 64 && it.url.startsWith("https://") && it.bytes > 0 })
+        // Los de varios archivos (Parakeet) llevan URL y SHA-256 por archivo.
+        assertTrue(c.whisper.all { m ->
+            m.bytes > 0 && if (m.multiarchivo) m.archivos.all { it.sha256.length == 64 && it.url.startsWith("https://") && it.bytes > 0 }
+            else m.sha256.length == 64 && m.url.startsWith("https://")
+        })
         assertEquals(c.whisper.size, c.whisper.map { it.id }.distinct().size)
     }
 }

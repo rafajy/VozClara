@@ -1,5 +1,7 @@
 # 04 · Plan de compilaciones (16 fases + 4 de reserva = máximo 20)
 
+> 2026-12-17: el usuario levantó el límite de 20 para el bloque 4 de velocidad; los scripts admiten ahora hasta 30 (ver `DECISIONES.md`).
+
 Cada fase genera **una** compilación con `scripts/compilar.sh NN "título"`; después hay una pausa para conectar el móvil y `scripts/instalar_y_probar.sh NN` la instala y prueba (ver CLAUDE.md §3).
 Antes, verifica internamente sin límite (compilar, tests, lint). Las reservas R1–R4 solo se usan para fallos graves detectados en el móvil.
 

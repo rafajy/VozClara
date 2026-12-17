@@ -32,6 +32,7 @@ add_library(vozclara_nativo SHARED
         jni_audio.cpp
         jni_dsp.cpp
         jni_hablantes.cpp
+        jni_cpu.cpp
         hablantes/segmentacion.cpp
         dsp/remuestreador.cpp
         dsp/fft.cpp

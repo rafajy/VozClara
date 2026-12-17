@@ -63,6 +63,7 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - Para transcribir en el móvil hace falta un modelo de voz (Ajustes › Modelos de voz). «Rápido» es muy ágil; «Equilibrado» y «Preciso» dan mejor texto pero tardan más. **Ajustes › Rendimiento de voz › Medir ahora** te dice cuál conviene en tu móvil.
 - En el móvil, los **silencios se saltan** (más rápido y sin frases inventadas en las pausas). En audios de más de 30 min, «Equilibrado» usa una búsqueda más rápida.
 - El modelo recomendado es **Whisper Large v3 Turbo (q8_0)** (874 MB): en el móvil va más del doble de rápido que la versión q5_0. Si ya tenías la q5_0, se sigue usando hasta que descargues la q8_0 en Ajustes › Modelos de voz.
+- **Parakeet TDT 0.6B v3 (muy rápido)** (672 MB, Ajustes › Modelos de voz): otro motor de transcripción, muchas veces más rápido que Whisper con un texto de calidad parecida en español (con puntuación). Si lo descargas, el modo Simple y la calidad «Rápido» lo usan solos. No usa el vocabulario propio: si has escrito vocabulario, los modos Simple y Medio usan un modelo Whisper descargado. El texto en vivo en el móvil siempre usa Whisper.
 - **Audios largos:** antes de transcribir en el móvil un audio de más de una hora, la app te dice cuánto tardará. Si Android para el trabajo (memoria, calor o su límite de 6 horas al día de proceso en segundo plano), **lo hecho se guarda** y sigue donde se quedó; lo mismo al tratar (desde la última operación terminada) y al resumir (las partes ya resumidas). La notificación muestra cuánto queda.
 
 ## 7. Ver texto
@@ -119,7 +120,8 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 | Problema | Qué hacer |
 |---|---|
 | «Nube» aparece deshabilitado | No hay ninguna clave. Usa «Conectar servicios gratuitos» o trabaja en el móvil. |
-| Transcribir en el móvil va lento | Usa calidad «Rápido» o mide el rendimiento en Ajustes › Rendimiento de voz. Cierra otras apps pesadas. |
+| Transcribir en el móvil va lento | Descarga Parakeet (Ajustes › Modelos de voz) o usa calidad «Rápido»; mide el rendimiento en Ajustes › Rendimiento de voz. Cierra otras apps pesadas. |
+| Los resúmenes salen raros o fallan | Ajustes › Configuración de rendimiento › desactiva «Generación acelerada» (Gemma escribe entonces palabra a palabra, algo más lento). |
 | Salen hablantes de más o de menos | En Medio, fija el número de hablantes o usa «Reducir voces detectadas» / «Separar voces parecidas» y «Volver a reconocer hablantes». |
 | Un servicio dice que la clave no vale | Comprueba la clave en Ajustes › Modelos de voz › «Probar conexión». Si el servicio cambió de modelo, cámbialo en modo Avanzado. |
 | El trabajo no empieza | Mira ⏳: puede estar esperando a que el móvil se cargue o haya Wi‑Fi (Ajustes › Configuración de rendimiento). |

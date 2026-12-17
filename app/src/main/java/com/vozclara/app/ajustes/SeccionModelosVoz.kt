@@ -144,7 +144,8 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
             )
         }
         if (!soloHablantes) item {
-            val instalados = modelos.filter { estados[it.id] is EstadoModelo.Descargado }
+            // El vivo usa whisper.cpp: Parakeet no se ofrece aquí.
+            val instalados = modelos.filter { it.esWhisper && estados[it.id] is EstadoModelo.Descargado }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 FilaChips(
                     stringResource(R.string.ajustes_modelo_vivo),

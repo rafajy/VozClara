@@ -26,7 +26,10 @@ import kotlin.coroutines.coroutineContext
  * Un solo trabajo a la vez (el modelo ocupa 0,5–2 GB de RAM).
  */
 @Singleton
-class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) : MotorTranscripcion {
+class MotorWhisperLocal @Inject constructor(
+    private val modelos: GestorModelos,
+    private val parakeet: MotorParakeetLocal,
+) : MotorTranscripcion {
     override val id = ID
     override val esLocal = true
     override val soportaHablantes = false
@@ -47,6 +50,10 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
         alRepetirTramo: () -> Unit = {},
         alTramo: (Long) -> Unit,
     ): ResultadoAsr = exclusivo.withLock {
+        // Bloque 4: los modelos Parakeet van por su motor (sherpa-onnx), con el mismo turno y puntos de control.
+        if (modelos.modelo(opciones.modelo)?.motor == com.vozclara.app.motores.modelos.ModeloWhisper.MOTOR_PARAKEET) {
+            return@withLock parakeet.transcribir(audio, opciones, progreso, alSegmento, alTramo)
+        }
         val archivo = modelos.archivo(opciones.modelo)
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
         // La carga no se interrumpe: si se cancela mientras tanto, se libera el contexto en cuanto existe.
@@ -84,9 +91,11 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
                 }
                 val llamar = suspend {
                     ejecutarCancelable(ctx) {
-                        Whisper.transcribir(ctx, pcm, opciones.hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
+                        Cpu.enNucleosRapidos(opciones.hilos, "whisper") { hilos ->
+                        Whisper.transcribir(ctx, pcm, hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
                             // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
                             prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, 0, false, oyente)
+                        }
                     }
                 }
                 val antes = segmentos.size

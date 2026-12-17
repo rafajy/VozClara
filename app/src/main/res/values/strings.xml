@@ -491,13 +491,13 @@
     <string name="opcion_hilos">Hilos de CPU</string>
     <string name="opcion_max_segmento">Longitud máxima de segmento (caracteres)</string>
     <string name="sin_limite">Sin límite</string>
-    <string name="vad_pronto">La detección de voz (VAD) para saltar silencios llegará en una próxima versión.</string>
+    <string name="vad_pronto">Los silencios se saltan con detección de voz (VAD). Con Parakeet, el haz, la temperatura, el umbral de no voz y la longitud máxima no se usan.</string>
     <string name="texto_sin_transcripcion">Aún no hay transcripción</string>
     <string name="texto_sin_transcripcion_desc">Transcribe este audio para ver aquí su texto.</string>
     <string name="texto_origen">Modelo %1$s · %2$s</string>
     <string name="texto_copiado">Texto copiado</string>
     <string name="texto_vacio_resultado">No se ha detectado voz en este audio.</string>
-    <string name="modelos_local_titulo">Modelos en el móvil (Whisper)</string>
+    <string name="modelos_local_titulo">Modelos en el móvil</string>
     <string name="modelos_local_desc">Funcionan sin internet. Ocupan ahora %1$s.</string>
     <string name="modelos_nube_titulo">Servicios de nube</string>
     <string name="modelo_detalle">%1$s · %2$s · precisión %3$d/5 · velocidad %4$d/5</string>
@@ -1292,6 +1292,8 @@
     <string name="rend_acel_auto">Automática (GPU y, si falla, CPU)</string>
     <string name="rend_acel_gpu">Solo GPU</string>
     <string name="rend_acel_cpu">Solo CPU (más lenta, menos memoria gráfica)</string>
+    <string name="rend_mtp">Generación acelerada</string>
+    <string name="rend_mtp_desc">Gemma escribe varias palabras por paso (decodificación especulativa). Desactívalo si los resúmenes fallan o salen raros.</string>
     <string name="rend_cuando">Cuándo procesar</string>
     <string name="rend_solo_cargando">Procesar solo cargando</string>
     <string name="rend_solo_cargando_desc">Tratar, transcribir y resumir esperan a que el móvil esté enchufado.</string>
@@ -1522,7 +1524,7 @@
     <string name="diag_guia_desc">Cómo funciona cada pantalla y cada modo.</string>
     <string name="diag_acerca">Acerca de y licencias</string>
     <string name="diag_acerca_desc">Versión y software de código abierto.</string>
-    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Modelos Whisper (OpenAI) — MIT\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
+    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Modelos Whisper (OpenAI) — MIT\n• Parakeet TDT 0.6B v3 (NVIDIA) — CC BY 4.0\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
 
     <plurals name="aviso_flujo_en_marcha">
         <item quantity="one">%1$d audio en la cola. Sigue el avance en Trabajos.</item>

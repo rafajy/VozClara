@@ -167,6 +167,7 @@ internal fun SeccionRendimientoConfig(a: Ajustes, vm: AjustesViewModel) {
             listOf(Aceleracion.AUTO to stringResource(R.string.rend_acel_auto), Aceleracion.GPU to stringResource(R.string.rend_acel_gpu), Aceleracion.CPU to stringResource(R.string.rend_acel_cpu)),
             r.aceleracion,
         ) { v -> vm.cambiarRendimiento { it.copy(aceleracion = v) } }
+        FilaInterruptor(stringResource(R.string.rend_mtp), stringResource(R.string.rend_mtp_desc), r.mtp) { v -> vm.cambiarRendimiento { it.copy(mtp = v) } }
         Cabecera(stringResource(R.string.rend_cuando))
         FilaInterruptor(stringResource(R.string.rend_solo_cargando), stringResource(R.string.rend_solo_cargando_desc), r.soloCargando) { v -> vm.cambiarRendimiento { it.copy(soloCargando = v) } }
         FilaInterruptor(stringResource(R.string.rend_ahorro), stringResource(R.string.rend_ahorro_desc), r.ahorroBateria) { v -> vm.cambiarRendimiento { it.copy(ahorroBateria = v) } }

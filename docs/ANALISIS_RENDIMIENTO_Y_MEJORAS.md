@@ -155,3 +155,33 @@ Cada bloque cabe en una compilación. Las de prioridad A dan la mayor parte de l
 3. **Bloque 3 · motor**: T2 (i8mm por variantes de CPU), D1 (una pasada), R1 (+ capítulos automáticos), H1.
    *Hecho el 2026-12-17 (compilación 19) salvo T2, descartado por la medición (+6 %). Ver DECISIONES.*
 4. **Reserva** para correcciones (o T5 Parakeet / T4 si el bloque 3 sale bien).
+
+---
+
+## 6. Bloque 4 · velocidad (2026-12-17, compilación 20)
+
+Medido en el PC (i7-8559U, 4 hilos) con los audios de prueba:
+
+| Qué | Antes | Después |
+|---|---|---|
+| Transcripción (43 s de audio) | whisper turbo q8_0: 41,4 s (RTF 0,96) | **Parakeet TDT 0.6B v3 int8: 2,3 s (RTF 0,053)**, texto de calidad parecida |
+| Parakeet según hilos | — | 1 hilo RTF 0,17 · 2 hilos 0,097 · 4 hilos 0,064 |
+| IA del tratamiento por red | DPDFNet 2 hilos RTF 0,21 | 1 hilo 0,22 (igual): más redes de 1 hilo (hasta 6) en vez de 3 de 2 |
+| Resumen | Gemma sin MTP | Gemma con decodificación especulativa (drafter MTP del propio modelo) |
+
+Además: hilos según los núcleos que Android deja usar de verdad (en el móvil se vio «3 CPU» con 4 hilos pedidos) y
+tiempos por etapa en el registro (`VozClaraTratar`, `VozClaraLlm`, `VozClaraCpu`) para medir en el móvil.
+LiteRT-LM no tiene versión más nueva en Maven (0.20.1). Quedan para más adelante: T4 (dos tramos a la vez), H2
+(hablantes a la vez que la transcripción) y D6 (tratar solo la selección).
+
+### Medido en el móvil (c20, Dimensity 8400)
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Transcribir conversacion_3voces (43 s) | Whisper Small 22 s · turbo q8_0 ≈30 s (1,4×) | **Parakeet 6 s** incluida la carga del modelo (≈4 s); texto mejor que Small |
+| Núcleos | — | En primer plano Android deja los 8; se usan los 4 grandes (4–7). El «3 CPU» de sherpa no se repitió |
+| Resumen con Gemma 4 E2B (GPU) | 10,5–11,7 fichas/s | **18,3–19,7 fichas/s con MTP** (≈1,7×); 2.º tipo 17 s frente a 24 s |
+| Perfil «Podcast» (43 s) | ≈20 s | Paso IA 5,2 s, total ≈5,5 s |
+
+Observación: «Medir ahora» convierte entero a 16 kHz el audio activo si aún no lo estaba (con uno de 55 min tardó más de
+90 s en «Preparando el audio de muestra…»). El WAV queda guardado y sirve luego para transcribir, así que no se pierde.

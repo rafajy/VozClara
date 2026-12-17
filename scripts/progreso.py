@@ -29,7 +29,7 @@ DIR = os.path.join(RAIZ, "docs", "tiempos")
 ACTUAL = os.path.join(DIR, "actual.json")
 HIST = os.path.join(DIR, "historial.tsv")
 REG = os.path.join(RAIZ, "docs", "REGISTRO_COMPILACIONES.md")
-LIMITE = 20
+LIMITE = 30  # el usuario levantó el límite de 20 el 2026-12-17
 LATIDOS = os.path.join(DIR, "latidos.log")
 UMBRAL_ESPERA = 15 * 60
 

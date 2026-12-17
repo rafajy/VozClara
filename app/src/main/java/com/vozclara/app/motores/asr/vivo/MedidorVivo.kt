@@ -29,7 +29,7 @@ class MedidorVivo @Inject constructor(
 ) {
     /** Devuelve un informe de una línea por medida, o null si no hay modelo pequeño instalado. */
     suspend fun medir(audio: Audio): String? = withContext(Dispatchers.Default) {
-        val modelo = modelos.catalogo.whisper.sortedBy { it.bytes }.firstOrNull { modelos.instalado(it.id) } ?: return@withContext null
+        val modelo = modelos.catalogo.whisper.filter { it.esWhisper }.sortedBy { it.bytes }.firstOrNull { modelos.instalado(it.id) } ?: return@withContext null
         val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
         if (!wav.isFile) PreparadorAsr.preparar(contexto, archivos.absoluta(audio.rutaOriginal), wav, {}, { false })
         val lineas = ArrayList<String>()
