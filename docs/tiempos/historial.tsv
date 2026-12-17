@@ -247,3 +247,14 @@
 16	correccion5	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion5	6	Comprobación de las correcciones en el móvil	movil	15	20.9
 16	correccion5	7	Revisión e informe	revision	5	8.8
+16	correccion6	1	Análisis de las correcciones	dev	5	5.0
+16	correccion6	2.1	Decodificación paralela por tramos	dev	25	2.4
+16	correccion6	2.2	Lectura directa de WAV propios	dev	10	0.3
+16	correccion6	2.3	Integrar en importar, tratar y transcribir	dev	10	0.3
+16	correccion6	2.4	Otras mejoras de velocidad	dev	20	1.5
+16	correccion6	2.5	Tests, pendientes y documentación	dev	10	2.3
+16	correccion6	3	Verificación interna (compilar, tests, lint)	dev	10	2.2
+16	correccion6	4	Compilación del APK	dev	5	4.0
+16	correccion6	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion6	6	Comprobación de las correcciones en el móvil	movil	15	5.7
+16	correccion6	7	Revisión e informe	revision	5	11.6
