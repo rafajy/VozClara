@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "sistema": "Eres un asistente que resume transcripciones de audio en español. Sé fiel al contenido: no inventes datos. Si algo no está claro en la transcripción, dilo. Devuelve Markdown limpio.",
   "plantillas": [
     {
@@ -44,7 +44,8 @@
     "ENTREVISTA": "Escribe pares de pregunta y respuesta resumidos: «**P:** …» seguido de «**R:** …».",
     "CRONOLOGICO": "Escribe una lista en orden cronológico; cada elemento empieza por la marca de tiempo [mm:ss] de la transcripción.",
     "EJECUTIVO": "Empieza con «**En resumen:**» y un TL;DR de 2 líneas; después las secciones «## Puntos clave», «## Riesgos» y «## Decisiones necesarias».",
-    "TEMATICO": "Organiza el resumen en secciones «## » por tema, con lo que se dijo de cada uno."
+    "TEMATICO": "Organiza el resumen en secciones «## » por tema, con lo que se dijo de cada uno.",
+    "CAPITULOS": "Divide la grabación en capítulos, uno por tema, en orden. Escribe solo una lista: cada línea «- [mm:ss] Título breve» con la marca de tiempo donde empieza ese tema (la primera, la del principio). Entre 3 y 12 capítulos según la duración. Nada más."
   },
   "elementos": {
     "TAREAS": "Añade una sección «## Tareas y responsables» (quién hace qué y para cuándo, si se dice).",
@@ -54,7 +55,7 @@
     "PUNTOS_CLAVE": "Añade una sección «## Puntos clave» con viñetas que empiecen por la marca de tiempo [mm:ss] del momento de la transcripción en que se dice.",
     "PALABRAS_CLAVE": "Termina con una línea «**Palabras clave:**» y 5 a 8 términos separados por comas."
   },
-  "parcial": "Esta es la parte {PARTE} de {TOTAL} de una transcripción larga. Resume solo esta parte con detalle (unas {PALABRAS} palabras), en viñetas, conservando las marcas de tiempo [mm:ss], los nombres, las cifras, los acuerdos, las tareas y las preguntas. No añadas introducción ni conclusión.",
+  "parcial": "Esta es la parte {PARTE} de {TOTAL} de una transcripción larga. Toma notas detalladas solo de esta parte (unas {PALABRAS} palabras), en viñetas, conservando las marcas de tiempo [mm:ss], los nombres, las cifras, los hechos, los acuerdos, las tareas y las preguntas. Cuando empiece un tema nuevo, indícalo con una viñeta «Tema [mm:ss]: …». No añadas introducción ni conclusión.",
   "final": "A continuación no está la transcripción completa, sino resúmenes parciales y consecutivos de ella (con sus marcas de tiempo). Escribe el resumen final de toda la grabación a partir de ellos.",
   "marcas": "Cuando te refieras a un momento concreto usa su marca de tiempo tal como aparece en la transcripción, entre corchetes: [mm:ss] o [h:mm:ss]."
 }

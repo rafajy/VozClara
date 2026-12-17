@@ -51,10 +51,10 @@ object PuntoTratamiento {
         if (archivo == destino.name) f.delete()
     }
 
-    /** Nombres que hay que conservar en la carpeta (el punto y su .f32), o ninguno si no hay punto válido. */
     /** Momento en que se guardó el punto (0 si no hay). */
     fun guardadoEn(dir: File): Long = File(dir, NOMBRE).lastModified()
 
+    /** Nombres que hay que conservar en la carpeta (el punto y su .f32), o ninguno si no hay punto válido. */
     fun archivosConservados(dir: File): Set<String> = datos(dir)?.let { setOf(NOMBRE, it.archivo) } ?: emptySet()
 
     /** Deja en la carpeta solo el punto de control (si es válido); si no hay, la vacía. */

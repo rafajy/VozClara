@@ -67,8 +67,12 @@ class MotorLlmLocal @Inject constructor(
     /** true si el turno está ocupado (otro resumen o el chat usan el modelo): la petición esperará «En cola». */
     val ocupado: Boolean get() = turno.isLocked
 
-    suspend fun generar(modeloId: String, pet: PeticionLlm, alTexto: (String) -> Unit = {}, alCargar: () -> Unit = {}): RespuestaLlm =
+    /** [alEmpezar]: ya tiene el turno (deja de esperar en cola). */
+    suspend fun generar(
+        modeloId: String, pet: PeticionLlm, alTexto: (String) -> Unit = {}, alCargar: () -> Unit = {}, alEmpezar: () -> Unit = {},
+    ): RespuestaLlm =
         turno.withLock {
+            runCatching { alEmpezar() }
             liberacion?.cancel()
             withContext(Dispatchers.IO) {
                 val m = cargar(modeloId, alCargar)

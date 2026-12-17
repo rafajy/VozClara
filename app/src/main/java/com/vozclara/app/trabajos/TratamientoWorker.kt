@@ -94,7 +94,7 @@ class TratamientoWorker @AssistedInject constructor(
                 } else {
                     // Lo hecho queda en el punto de control del render: al reanudarse sigue desde la última operación.
                     trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
-                    Notificaciones.avisarSiLimite(applicationContext, this@TratamientoWorker, idNotificacion + 10_001, nombreAudio)
+                    Notificaciones.avisarSiLimite(applicationContext, this@TratamientoWorker, idNotificacion + 10_001, nombreAudio, R.drawable.ic_notif_tratar)
                 }
             }
             throw e

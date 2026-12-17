@@ -25,6 +25,19 @@ object Dsp {
     ): LongArray
 
     /**
+     * Aplica varios efectos por muestras (los que no cambian la duración) en una sola lectura y escritura del archivo;
+     * el resultado es idéntico al de aplicarlos uno a uno con [aplicar]. Solo el primero puede necesitar análisis previo
+     * ([necesitaAnalisis]). Devuelve el estado (0 = bien, 1 = cancelado, < 0 = error; −3 = tipo no admitido en cadena).
+     */
+    external fun aplicarCadena(
+        entrada: String, salida: String, frecuencia: Int, canales: Int, tipos: IntArray, parametros: Array<FloatArray>,
+        inicios: LongArray, fines: LongArray, fundidos: IntArray, oyente: OyenteDsp?,
+    ): Long
+
+    /** true si el efecto necesita una pasada previa de análisis (normalizar, ruido, zumbido automático). */
+    external fun necesitaAnalisis(tipo: Int, parametros: FloatArray, frecuencia: Int, canales: Int): Boolean
+
+    /**
      * Análisis del tramo: [LUFS, pico dBFS, ruido dBFS, voz dBFS, SNR dB, zumbido Hz (0 = no), prominencia del zumbido dB,
      * saturación %, clics por minuto], o null si falla o se cancela.
      */

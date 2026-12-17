@@ -93,6 +93,10 @@ interface TranscripcionDao {
     @Query("SELECT id FROM transcripcion WHERE audioId = :audioId AND enCurso = 0 AND id != :sin ORDER BY creadaEn DESC LIMIT 1")
     suspend fun ultimaSalvo(audioId: Long, sin: Long): Long?
 
+    /** Ids de las transcripciones de unos audios (para borrar sus notas parciales de resumen). */
+    @Query("SELECT id FROM transcripcion WHERE audioId IN (:audioIds)")
+    suspend fun idsDeAudios(audioIds: List<Long>): List<Long>
+
     /** Borra una versión; si era la activa, pasa a serlo la más reciente de las demás. */
     @Transaction
     suspend fun borrarVersion(t: Transcripcion) {

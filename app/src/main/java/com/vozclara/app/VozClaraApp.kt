@@ -39,6 +39,8 @@ class VozClaraApp : Application(), Configuration.Provider {
         // Fase 15 (arranque < 1,5 s): disco y acceso directo fuera del hilo principal.
         ambito.launch {
             runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) }
+            // Notas parciales de resumen sin usar en una semana: también al abrir, no solo al lanzar otro resumen.
+            runCatching { com.vozclara.app.resumen.ParcialesGuardados.limpiarViejos(filesDir) }
             // Temporales de tratamiento (.f32, varios GB en audios largos) de un proceso anterior que se cerró a mitad:
             // los de este proceso se crean después de [arranque]. Se conservan los puntos de control (bloque 2).
             runCatching {

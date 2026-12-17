@@ -135,7 +135,7 @@ class ReanudacionTest {
     private val textos = Prompts.desdeTexto(File("src/main/assets/plantillas_resumen.json").readText())
 
     @Test fun parcialesGuardadosNoSeVuelvenAGenerar() = runBlocking {
-        val guardados = ParcialesGuardados.de(tmp.root, 9)
+        val guardados = ParcialesGuardados.deTranscripcion(tmp.root, 9)
         val lineas = (0 until 300).map { LineaTranscripcion(it * 1000L, "${Prompts.marca(it * 1000L)} " + "texto ".repeat(15)) }
         // Primer intento: el «sistema» lo para en la tercera parte.
         var llamadas = 0
@@ -159,7 +159,7 @@ class ReanudacionTest {
         Resumidor(textos, 2_000, guardados, "otro") { p, _ -> otro += p; "x" }.resumir(PeticionResumen(), lineas)
         assertEquals(pedidas.size + 2, otro.size)
         guardados.borrar()
-        assertFalse(File(tmp.root, ParcialesGuardados.CARPETA + "/9").exists())
+        assertFalse(File(tmp.root, ParcialesGuardados.CARPETA + "/t9").exists())
     }
 
     @Test fun parcialesViejosSeBorran() {

@@ -51,7 +51,10 @@ class RepositorioAudios @Inject constructor(
     /** Borra para siempre: filas (y por cascada marcadores, etiquetas…) y la carpeta del audio. */
     suspend fun borrarDefinitivo(ids: Collection<Long>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
+        val transcripciones = runCatching { bd.transcripcionDao().idsDeAudios(ids.toList()) }.getOrDefault(emptyList())
         gestion.borrarDefinitivo(ids.toList())
+        // Las notas parciales de sus resúmenes (contenido del audio: no se dejan hasta que caduquen).
+        transcripciones.forEach { com.vozclara.app.resumen.ParcialesGuardados.deTranscripcion(contexto.filesDir, it).borrar() }
         val cacheTratamiento = File(contexto.cacheDir, "tratamiento")
         ids.forEach {
             archivos.carpeta(it).deleteRecursively()

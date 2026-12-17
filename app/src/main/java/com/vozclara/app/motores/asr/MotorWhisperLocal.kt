@@ -37,9 +37,14 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
         audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
     ): ResultadoAsr = transcribir(audio, opciones, progreso, alSegmento) {}
 
-    /** Como [transcribir]; [alTramo] recibe el fin (ms) de cada tramo terminado, tras todos sus segmentos (punto de control). */
+    /**
+     * Como [transcribir]; [alTramo] recibe el fin (ms) de cada tramo terminado, tras todos sus segmentos (punto de control).
+     * [alRepetirTramo]: el tramo en curso se repite sin VAD, así que los segmentos que ya dio desde el último tramo
+     * terminado no valen (quien los guardó debe borrarlos).
+     */
     suspend fun transcribir(
         audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
+        alRepetirTramo: () -> Unit = {},
         alTramo: (Long) -> Unit,
     ): ResultadoAsr = exclusivo.withLock {
         val archivo = modelos.archivo(opciones.modelo)
@@ -91,6 +96,7 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
                     // El VAD no arrancó (modelo dañado, sin memoria…): se repite el tramo sin él en vez de fallar entera.
                     android.util.Log.w("VozClaraAsr", "whisper falló con VAD; se repite sin VAD")
                     while (segmentos.size > antes) segmentos.removeAt(segmentos.size - 1)
+                    alRepetirTramo()
                     Whisper.fijarVad(ctx, null)
                     conVad = false
                     r = llamar()

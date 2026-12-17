@@ -24,7 +24,7 @@ class Resumidor(
 ) {
     /** Una parte: la guardada si existe; si no, se genera y se guarda. */
     private suspend fun parte(pet: PeticionLlm): String =
-        guardados?.leer(modelo, pet) ?: generar(pet) {}.also { guardados?.guardar(modelo, pet, it) }
+        guardados?.obtener(modelo, pet) { generar(pet) {} } ?: generar(pet) {}
 
     suspend fun resumir(
         p: PeticionResumen,

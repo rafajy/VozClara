@@ -113,8 +113,11 @@ object Prompts {
     fun instrucciones(t: TextosPrompt, p: PeticionResumen, propia: PlantillaPropia? = null): String = buildString {
         appendLine("Contexto: ${t.contexto(if (propia != null) AjustesResumen.PLANTILLA_AUTO else p.plantilla)}")
         appendLine("Estructura: ${t.tipos[p.tipo] ?: t.tipos.getValue(TipoResumen.IDEAS.name)}")
-        appendLine("Extensión: unas ${ExtensionResumen.de(p.extension).palabras} palabras como máximo (orientativo).")
-        p.elementos.mapNotNull { t.elementos[it] }.forEach { appendLine(it) }
+        // Los capítulos son solo una lista: ni extensión ni secciones añadidas.
+        if (p.tipo != TipoResumen.CAPITULOS.name) {
+            appendLine("Extensión: unas ${ExtensionResumen.de(p.extension).palabras} palabras como máximo (orientativo).")
+            p.elementos.mapNotNull { t.elementos[it] }.forEach { appendLine(it) }
+        }
         appendLine(t.marcas)
         propia?.instrucciones?.takeIf { it.isNotBlank() && it.trim() != p.instrucciones.trim() }?.let { appendLine("Instrucciones de la plantilla: ${it.trim()}") }
         p.instrucciones.takeIf { it.isNotBlank() }?.let { appendLine("Instrucciones del usuario (síguelas): ${it.trim()}") }
@@ -129,7 +132,11 @@ object Prompts {
         temperatura = p.temperatura,
     )
 
-    /** Petición del resumen parcial de un trozo. */
+    /**
+     * Petición de las notas parciales de un trozo. Bloque 3 (R1): no depende del tipo de resumen, de la plantilla ni de
+     * los elementos (solo del trozo, del prompt de sistema, de la temperatura y de si es «Detallado»), así que todos los
+     * resúmenes de la misma transcripción comparten las notas guardadas y cada uno solo hace su paso final.
+     */
     fun parcial(t: TextosPrompt, p: PeticionResumen, trozo: List<LineaTranscripcion>, parte: Int, total: Int, maxSalida: Int) = PeticionLlm(
         sistema = sistema(t, p),
         usuario = t.parcial.replace("{PARTE}", "$parte").replace("{TOTAL}", "$total").replace("{PALABRAS}", "${palabrasParcial(p)}") +
@@ -147,9 +154,13 @@ object Prompts {
         temperatura = p.temperatura,
     )
 
-    /** Palabras de cada resumen parcial: suficientes para no perder detalle, sin pasarse. */
-    fun palabrasParcial(p: PeticionResumen): Int = (ExtensionResumen.de(p.extension).palabras * 2 / 3).coerceIn(120, 400)
+    /**
+     * Palabras de las notas de cada parte: dos niveles para que casi todos los resúmenes compartan las notas (R1):
+     * 250 hasta «Medio» y 400 en «Detallado».
+     */
+    fun palabrasParcial(p: PeticionResumen): Int = if (ExtensionResumen.de(p.extension) == ExtensionResumen.DETALLADO) 400 else 250
 
     /** Tokens de salida para una extensión (con margen: el español gasta ≈1,6 tokens por palabra). */
-    fun maxSalida(p: PeticionResumen): Int = (ExtensionResumen.de(p.extension).palabras * 3 + 600).coerceAtMost(4096)
+    fun maxSalida(p: PeticionResumen): Int =
+        if (p.tipo == TipoResumen.CAPITULOS.name) 900 else (ExtensionResumen.de(p.extension).palabras * 3 + 600).coerceAtMost(4096)
 }

@@ -67,7 +67,7 @@ class ResumenWorker @AssistedInject constructor(
     private var inicioRitmo = 0L
     private var progresoBase = 0f
     private var ultimoInforme = 0L
-    /** Partes ya resumidas de este resumen: se conservan si el sistema para el trabajo y se borran al acabar. */
+    /** Notas parciales de la transcripción, compartidas con sus otros resúmenes (R1); caducan a la semana sin uso. */
     private var guardados: ParcialesGuardados? = null
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -83,7 +83,7 @@ class ResumenWorker @AssistedInject constructor(
             return@withContext Result.success()
         }
         nombreAudio = audio.nombre
-        guardados = ParcialesGuardados.de(applicationContext.filesDir, r.id)
+        guardados = r.transcripcionId?.let { ParcialesGuardados.deTranscripcion(applicationContext.filesDir, it) }?.also { it.usado() }
         runCatching { ParcialesGuardados.limpiarViejos(applicationContext.filesDir) }
         Condiciones.esperarTemperatura(applicationContext)
         val inicio = System.currentTimeMillis()
@@ -122,7 +122,6 @@ class ResumenWorker @AssistedInject constructor(
             // Regenerar: el anterior se quita solo ahora que el nuevo está listo.
             p.sustituye?.takeIf { it != r.id }?.let { resumenes.borrar(it) }
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, r.id)
-            guardados?.borrar()
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.resumen_listo_titulo), nombreAudio,
                 R.drawable.ic_notif_resumir, MainActivity.ACCION_ABRIR_RESUMIR)
             Result.success()
@@ -147,7 +146,6 @@ class ResumenWorker @AssistedInject constructor(
                 resumenes.fallar(r.id, Resumen.ERROR, msg)
                 trabajos.terminar(idTrabajo, Trabajo.ERROR, msg, null)
             }
-            guardados?.borrar()
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.resumen_error_titulo, nombreAudio), msg,
                 R.drawable.ic_notif_resumir, MainActivity.ACCION_ABRIR_RESUMIR)
             Result.failure()
@@ -167,12 +165,11 @@ class ResumenWorker @AssistedInject constructor(
         if (porUsuario) {
             trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
             resumenes.fallar(resumenId, Resumen.CANCELADO, null)
-            guardados?.borrar()
         } else {
             // Las partes ya resumidas se conservan: al reanudarse no se vuelven a generar.
             trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
             resumenes.avance(resumenId, "")
-            Notificaciones.avisarSiLimite(applicationContext, this@ResumenWorker, idNotificacion + 10_001, nombreAudio)
+            Notificaciones.avisarSiLimite(applicationContext, this@ResumenWorker, idNotificacion + 10_001, nombreAudio, R.drawable.ic_notif_resumir)
         }
     }
 

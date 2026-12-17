@@ -15,6 +15,8 @@ enum class TipoResumen(@StringRes val titulo: Int) {
     CRONOLOGICO(R.string.resumen_tipo_cronologico),
     EJECUTIVO(R.string.resumen_tipo_ejecutivo),
     TEMATICO(R.string.resumen_tipo_tematico),
+    /** Bloque 3: índice de capítulos «- [mm:ss] Título» (se muestra también en Texto). */
+    CAPITULOS(R.string.resumen_tipo_capitulos),
     ;
 
     companion object { fun de(n: String): TipoResumen = entries.firstOrNull { it.name == n } ?: IDEAS }

@@ -12,6 +12,7 @@ import com.vozclara.app.motores.asr.AudioPcm
 import com.vozclara.app.motores.asr.ErrorTranscripcion
 import com.vozclara.app.motores.audio.PreparadorAsr
 import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.nativo.SegmentadorHablantes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -23,8 +24,9 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * Hablantes en el móvil con sherpa-onnx (05_MODELOS_IA.md §2):
- * 1. Segmentación pyannote 3.0 (dentro del APK) por bloques de 5 min: tramos de voz con cambios de hablante
- *    (su agrupamiento interno se deja muy fino para no unir voces distintas en un mismo tramo).
+ * 1. Segmentación pyannote 3.0 (dentro del APK) por bloques de 5 min: tramos de voz con cambios de hablante. Desde el
+ *    bloque 3 solo el modelo de segmentación, en C++ ([SegmentadorHablantes]); si no carga, el diarizador de
+ *    sherpa-onnx (su agrupamiento interno muy fino para no unir voces distintas en un mismo tramo).
  * 2. Huella de voz (CAM++, descargable) de cada tramo, en ventanas de como mucho [OpcionesHablantes.ventanaMaxMs].
  * 3. Agrupamiento propio de todas las ventanas del audio ([Agrupador]) y reconocimiento de voces conocidas.
  */
@@ -45,7 +47,13 @@ class MotorHablantesLocal @Inject constructor(
     ): ResultadoHablantes = withContext(Dispatchers.Default) {
         val huella = modelos.huella?.takeIf { modelos.instalado(it.id) } ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
         val configHuella = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, opciones.hilos, false, "cpu")
-        val diarizador = runCatching {
+        // La huella primero: carga sherpa-onnx y con ella libonnxruntime.so, que usa también la segmentación en C++.
+        val extractor = runCatching { SpeakerEmbeddingExtractor(null, configHuella) }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
+        // Bloque 3 (H1): solo el modelo de segmentación, en C++. El diarizador de sherpa-onnx calculaba además una huella
+        // por ventana de 10 s y hablante local cada segundo (en el PC, el 85 % del tiempo de hablantes) que aquí no se usa.
+        var segmentador = runCatching { SegmentadorHablantes.crear(segmentacion().path, opciones.hilos) }.getOrDefault(0L)
+        var diarizador: OfflineSpeakerDiarization? = null
+        fun diarizador(): OfflineSpeakerDiarization = diarizador ?: runCatching {
             OfflineSpeakerDiarization(
                 null,
                 OfflineSpeakerDiarizationConfig(
@@ -55,9 +63,8 @@ class MotorHablantesLocal @Inject constructor(
                     configHuella, FastClusteringConfig(-1, UMBRAL_SEGMENTACION, false), 0.3f, 0.5f,
                 ),
             )
-        }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
-        val extractor = runCatching { SpeakerEmbeddingExtractor(null, configHuella) }
-            .getOrElse { diarizador.release(); throw ErrorTranscripcion(MODELO_NO_CARGA) }
+        }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }.also { diarizador = it }
+        val trabajo = coroutineContext[kotlinx.coroutines.Job]
         try {
             val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
             val ventanas = ArrayList<Pair<Long, Long>>()
@@ -69,12 +76,28 @@ class MotorHablantesLocal @Inject constructor(
                 val muestras = PreparadorAsr.leer(audio.wav16k, bloque, fin)
                 val base = (bloque - audio.desdeMs).toFloat() / total
                 val peso = (fin - bloque).toFloat() / total
-                val tramos = diarizador.process(muestras).sortedBy { it.start }
-                progreso(base + peso * 0.6f)
+                // Tramos [inicio, fin) en ms dentro del bloque.
+                val propios = if (segmentador != 0L) {
+                    // Un fallo del oyente no debe parecer un fallo de la segmentación (el JNI lo borraría y se usaría el respaldo).
+                    SegmentadorHablantes.segmentar(segmentador, muestras) { f ->
+                        runCatching { progreso(base + peso * 0.4f * f) }; trabajo?.isActive != false
+                    }
+                        ?.let { p -> (0 until p.size / 2).map { p[2 * it] * 1000 / PreparadorAsr.FRECUENCIA to p[2 * it + 1] * 1000 / PreparadorAsr.FRECUENCIA } }
+                } else null
+                coroutineContext.ensureActive()
+                if (segmentador != 0L && propios == null) {
+                    // Un solo método por audio: tras un fallo, el diarizador también en los bloques siguientes.
+                    android.util.Log.w("VozClaraHablantes", "Segmentación en C++ fallida: se usa el diarizador")
+                    SegmentadorHablantes.liberar(segmentador)
+                    segmentador = 0L
+                }
+                val tramos = propios ?: diarizador().process(muestras).sortedBy { it.start }
+                    .map { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
+                progreso(base + peso * 0.4f)
                 for ((n, t) in tramos.withIndex()) {
                     coroutineContext.ensureActive()
-                    val ini = (t.start * 1000).toLong()
-                    val dura = (t.end * 1000).toLong() - ini
+                    val ini = t.first
+                    val dura = t.second - ini
                     if (dura <= 0) continue
                     val partes = ((dura + opciones.ventanaMaxMs - 1) / opciones.ventanaMaxMs).toInt().coerceAtLeast(1)
                     for (k in 0 until partes) {
@@ -83,14 +106,15 @@ class MotorHablantesLocal @Inject constructor(
                         ventanas += (bloque + a) to (bloque + b)
                         vectores += if (b - a >= VENTANA_MINIMA_MS) huellaDe(extractor, muestras, a, b) else null
                     }
-                    progreso(base + peso * (0.6f + 0.4f * (n + 1) / tramos.size))
+                    progreso(base + peso * (0.4f + 0.6f * (n + 1) / tramos.size))
                 }
                 bloque = fin
             }
             agrupar(ventanas, vectores, opciones, conocidas)
         } finally {
             extractor.release()
-            diarizador.release()
+            diarizador?.release()
+            if (segmentador != 0L) SegmentadorHablantes.liberar(segmentador)
         }
     }
 

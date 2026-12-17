@@ -282,6 +282,34 @@ internal fun DialogoMarcadores(marcadores: List<Marcador>, alAñadir: () -> Unit
     )
 }
 
+/** Índice de capítulos automáticos (resumen «Capítulos»): tocar uno reproduce desde su inicio. */
+@Composable
+internal fun DialogoCapitulos(
+    capitulos: List<com.vozclara.app.resumen.Capitulo>, actual: Int,
+    alElegir: (com.vozclara.app.resumen.Capitulo) -> Unit, alCerrar: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(R.string.texto_capitulos)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.texto_capitulos_ayuda), style = MaterialTheme.typography.bodyMedium)
+                capitulos.forEachIndexed { i, c ->
+                    val linea = stringResource(R.string.texto_capitulo_linea, Formato.duracion(c.inicioMs), c.titulo)
+                    val escuchar = stringResource(R.string.texto_capitulo_escuchar)
+                    Text(
+                        if (i == actual) stringResource(R.string.texto_capitulo_actual, linea) else linea,
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = if (i == actual) FontWeight.Bold else null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(onClickLabel = escuchar, role = Role.Button) { alElegir(c) }.padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cerrar)) } },
+    )
+}
+
 @Composable
 internal fun DialogoVersiones(
     versiones: List<Transcripcion>, activa: Long, nombre: (Transcripcion) -> String,

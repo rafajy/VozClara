@@ -72,6 +72,7 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - **Medio**: buscar y reemplazar, **Editar** (toca una frase para corregirla, con Deshacer/Rehacer), marcas de tiempo, marcadores y notas (pulsación larga), **Exportar** en TXT, Markdown, DOCX, PDF, SRT o VTT.
 - **Avanzado** (menú ⋮): palabras dudosas, versiones (usar, comparar, borrar), estadísticas; en un hablante: renombrar, color, unir con otro; en una frase: cambiar de hablante o dividir el turno.
 - **Copiar** y **Compartir** en cualquier modo.
+- **Capítulos** (menú ⋮, cuando el audio tiene un resumen de tipo «Capítulos»): índice por temas; toca uno para escuchar desde ahí.
 
 ## 8. Resumir
 
@@ -79,12 +80,14 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - **Medio**: plantilla (reunión, clase, entrevista, llamada, podcast, nota de voz, lluvia de ideas o tuyas), extensión, uno o **varios tipos a la vez** (acta, esquema, ideas y conclusiones…; cada uno en su pestaña), instrucciones extra y motor. «Guardar como plantilla» para reutilizar la configuración.
 - **Avanzado**: modelo exacto, temperatura e indicaciones del sistema.
 - Los **puntos clave [mm:ss]** son enlaces: tócalos y el audio salta a ese momento.
+- Tipo **Capítulos**: divide la grabación en temas con su momento [mm:ss]; también aparece como índice en Texto.
+- En audios largos, el resumen se hace por partes y **las notas de cada parte se reutilizan**: pedir varios tipos a la vez, añadir otro después o regenerar solo rehace el paso final (mientras no cambie el texto ni el modelo; las notas se borran tras una semana sin usarse o al borrar el audio).
 - Puedes editar, regenerar (el anterior se conserva hasta que el nuevo esté listo), copiar, compartir y exportar.
 - En el móvil se usa **Gemma** (Ajustes › Modelos de resumen › descargar, ≈2,5 GB). Se libera de la memoria tras 90 s sin uso. En móviles con 12 GB de RAM o más lee el doble de texto por parte, así que los audios largos se resumen antes.
 
 ## 9. Chat con el audio y búsqueda
 
-- **Preguntar sobre el audio** (desde Texto o Resumir): escribe tu pregunta o toca una sugerida. Las respuestas citan el momento **[mm:ss]**; tócalo para escucharlo. «Borrar conversación» en el menú.
+- **Preguntar sobre el audio** (desde Texto o Resumir): escribe tu pregunta o toca una sugerida. Las respuestas citan el momento **[mm:ss]**; tócalo para escucharlo. «Borrar conversación» en el menú. Si Gemma está haciendo un resumen, la pregunta muestra «En cola» hasta que termine.
 - **Lupa** (barra superior): busca en nombres, transcripciones, resúmenes, notas y marcadores, sin importar acentos ni mayúsculas. Toca un resultado para abrir el texto en ese punto.
 
 ## 10. Gestión de audios

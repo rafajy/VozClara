@@ -53,7 +53,8 @@ class PcmCrudo(val archivo: File, val frecuencia: Int, val canales: Int) {
 
 /**
  * Tratamiento local (docs/02_ARQUITECTURA.md › Editor de onda y tratamiento por tramos): decodifica, aplica las
- * operaciones activas en orden con el DSP en C++ (cada una sobre su tramo, con fundidos de unión) y guarda la
+ * operaciones activas en orden con el DSP en C++ (cada una sobre su tramo, con fundidos de unión; los efectos por
+ * muestras seguidos, en una sola pasada por el archivo) y guarda la
  * versión tratada (`tratado_<firma>.wav` + `onda_<firma>.bin`). Si la versión vigente es un prefijo de la cadena,
  * parte de ella y solo aplica las operaciones nuevas.
  */
@@ -119,9 +120,10 @@ class MotorTratamiento @Inject constructor(
         try {
             val desde = punto?.hechas ?: 0
             if (punto != null) android.util.Log.i("VozClaraTratar", "Render desde el punto de control: $desde de ${ops.size} operaciones")
-            val pasosTotales = ops.drop(desde).sumOf { op -> Herramienta.de(op.tipo)?.let { h -> h.pasos(Herramienta.completar(h, valores(op))).size } ?: 0 }
-            val pesoTotal = (if (punto == null) 1f else 0f) + pasosTotales + 0.5f
+            val pasos = pasosRender(ops, desde)
+            val pesoTotal = (if (punto == null) 1f else 0f) + pasos.size + 0.5f
             var hecho = 0f
+            val quitadosOp = HashMap<Int, MutableList<LongArray>>()
             var pcm = punto?.pcm ?: run {
                 val origen = archivos.absoluta(audio.rutaOriginal)
                 decodificar(origen, File(trabajo, "a.f32"), null, null, { p -> progreso(p / pesoTotal, -1) }, cancelado).also {
@@ -130,33 +132,45 @@ class MotorTratamiento @Inject constructor(
                 }
             }
             var otro = File(trabajo, if (pcm.archivo.name == "a.f32") "b.f32" else "a.f32")
-            for (i in desde until ops.size) {
-                val op = ops[i]
-                val h = Herramienta.de(op.tipo) ?: continue
-                if (h.necesitaSeleccion && op.tramoInicioMs == null) continue
-                val quitados = mutableListOf<LongArray>()
-                for (paso in h.pasos(Herramienta.completar(h, valores(op)))) {
-                    val base = hecho
-                    // Una operación de varios pasos puede escribir sobre el archivo del punto de control: deja de valer.
-                    PuntoTratamiento.invalidarSiUsa(trabajo, otro)
-                    val r = aplicarPaso(
-                        pcm, otro, paso,
-                        op.tramoInicioMs?.let { it * pcm.frecuencia / 1000 } ?: -1L,
-                        op.tramoFinMs?.let { it * pcm.frecuencia / 1000 } ?: -1L,
-                        (op.fundidoMs.coerceIn(0, 1000).toLong() * pcm.frecuencia / 1000),
-                    ) { f -> progreso((base + f) / pesoTotal, i); !cancelado() }
-                    when {
-                        r[0] == Dsp.CANCELADO -> throw CancellationException()
-                        r[0] < 0 -> throw ErrorTratamiento("DSP ${paso.tipo}: ${r[0]}")
+            var k = 0
+            while (k < pasos.size) {
+                // Bloque 3 (D1): los efectos por muestras seguidos van en una sola lectura y escritura del archivo.
+                val grupo = grupoEncadenable(pasos, k, pcm.frecuencia, pcm.canales)
+                val base = hecho
+                // Un grupo puede escribir sobre el archivo del punto de control: deja de valer.
+                PuntoTratamiento.invalidarSiUsa(trabajo, otro)
+                val r = if (grupo.size >= 2) {
+                    longArrayOf(Dsp.aplicarCadena(
+                        pcm.archivo.path, otro.path, pcm.frecuencia, pcm.canales,
+                        IntArray(grupo.size) { grupo[it].paso.tipo }, Array(grupo.size) { grupo[it].paso.parametros },
+                        LongArray(grupo.size) { grupo[it].inicio(pcm.frecuencia) }, LongArray(grupo.size) { grupo[it].fin(pcm.frecuencia) },
+                        IntArray(grupo.size) { grupo[it].fundido(pcm.frecuencia).toInt() },
+                    ) { f ->
+                        val opEnCurso = grupo[(f * grupo.size).toInt().coerceIn(0, grupo.size - 1)].indice
+                        progreso((base + f * grupo.size) / pesoTotal, opEnCurso); !cancelado()
+                    })
+                } else {
+                    val p = pasos[k]
+                    aplicarPaso(pcm, otro, p.paso, p.inicio(pcm.frecuencia), p.fin(pcm.frecuencia), p.fundido(pcm.frecuencia)) { f ->
+                        progreso((base + f) / pesoTotal, p.indice); !cancelado()
                     }
-                    if (h.cambiaDuracion) quitados += MapaTiempos.deMuestras(r, pcm.frecuencia).quitados
-                    val sig = PcmCrudo(otro, pcm.frecuencia, pcm.canales)
-                    otro = pcm.archivo
-                    pcm = sig
-                    hecho += 1f
                 }
-                if (h.cambiaDuracion) dao.guardarQuitados(op.id, MapaTiempos(quitados).aJson())
-                PuntoTratamiento.guardar(trabajo, firmas[i], pcm)
+                val ultimoPaso = pasos[k + grupo.size.coerceAtLeast(1) - 1]
+                when {
+                    r[0] == Dsp.CANCELADO -> throw CancellationException()
+                    r[0] < 0 -> throw ErrorTratamiento("DSP ${ultimoPaso.paso.tipo}: ${r[0]}")
+                }
+                if (grupo.isEmpty() && pasos[k].h.cambiaDuracion) quitadosOp.getOrPut(pasos[k].indice) { mutableListOf() } += MapaTiempos.deMuestras(r, pcm.frecuencia).quitados
+                val sig = PcmCrudo(otro, pcm.frecuencia, pcm.canales)
+                otro = pcm.archivo
+                pcm = sig
+                hecho += grupo.size.coerceAtLeast(1)
+                k += grupo.size.coerceAtLeast(1)
+                if (ultimoPaso.ultimoDeSuOperacion) {
+                    val i = ultimoPaso.indice
+                    if (ultimoPaso.h.cambiaDuracion) dao.guardarQuitados(ops[i].id, MapaTiempos(quitadosOp.remove(i).orEmpty()).aJson())
+                    PuntoTratamiento.guardar(trabajo, firmas[i], pcm)
+                }
             }
             if (cancelado()) throw CancellationException()
             val wav = File(archivos.carpeta(audio.id), "tratado_$final.wav")
@@ -179,6 +193,35 @@ class MotorTratamiento @Inject constructor(
             PuntoTratamiento.soloPunto(trabajo)
             synchronized(enCurso) { enCurso -= audio.id }
         }
+    }
+
+    /** Un paso del DSP de la operación [indice] de la cadena, con su tramo. */
+    class PasoRender(val indice: Int, val op: OperacionTratamiento, val h: Herramienta, val paso: PasoDsp, val ultimoDeSuOperacion: Boolean) {
+        fun inicio(fs: Int): Long = op.tramoInicioMs?.let { it * fs / 1000 } ?: -1L
+        fun fin(fs: Int): Long = op.tramoFinMs?.let { it * fs / 1000 } ?: -1L
+        fun fundido(fs: Int): Long = op.fundidoMs.coerceIn(0, 1000).toLong() * fs / 1000
+    }
+
+    /** Los pasos del DSP de las operaciones [desde]… en orden (sin las que no se pueden aplicar). */
+    private fun pasosRender(ops: List<OperacionTratamiento>, desde: Int): List<PasoRender> = buildList {
+        for (i in desde until ops.size) {
+            val op = ops[i]
+            val h = Herramienta.de(op.tipo) ?: continue
+            if (h.necesitaSeleccion && op.tramoInicioMs == null) continue
+            val ps = h.pasos(Herramienta.completar(h, valores(op)))
+            ps.forEachIndexed { j, p -> add(PasoRender(i, op, h, p, j == ps.lastIndex)) }
+        }
+    }
+
+    /**
+     * Pasos seguidos desde [k] que pueden ir en una sola pasada (D1): efectos por muestras del DSP en C++ que no cambian
+     * la duración; solo el primero puede necesitar análisis previo. Vacío si el paso [k] no es encadenable.
+     */
+    private fun grupoEncadenable(pasos: List<PasoRender>, k: Int, fs: Int, ch: Int): List<PasoRender> {
+        if (!encadenable(pasos[k])) return emptyList()
+        var fin = k + 1
+        while (fin < pasos.size && encadenable(pasos[fin]) && !Dsp.necesitaAnalisis(pasos[fin].paso.tipo, pasos[fin].paso.parametros, fs, ch)) fin++
+        return pasos.subList(k, fin)
     }
 
     /**
@@ -480,6 +523,9 @@ class MotorTratamiento @Inject constructor(
             return f32 * 2 + f32 / 2 + (64L shl 20)
         }
         const val HILOS_POR_RED = 2
+
+        /** true si el paso es un efecto por muestras del DSP en C++ (ni IA, ni fundidos, ni cambia la duración). */
+        fun encadenable(p: PasoRender): Boolean = !p.h.cambiaDuracion && p.paso.tipo in TipoDsp.GANANCIA..TipoDsp.MONO
 
         /** true si los canales de [x] (intercalado) difieren menos de −30 dB respecto a su energía (dual mono). */
         fun canalesCasiIguales(x: FloatArray, ch: Int): Boolean {

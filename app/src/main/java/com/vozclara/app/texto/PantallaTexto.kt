@@ -122,6 +122,7 @@ private sealed interface Dialogo {
     data class EditarHablante(val h: Hablante) : Dialogo
     data class Nota(val tiempoMs: Long, val marcador: Marcador? = null) : Dialogo
     data object Marcadores : Dialogo
+    data object Capitulos : Dialogo
     data object Versiones : Dialogo
     data object Estadisticas : Dialogo
     data object Exportar : Dialogo
@@ -174,6 +175,7 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
     val (puedeDeshacer, puedeRehacer) = vm.deshacerRehacer.collectAsStateWithLifecycle().value
     val posicion by vm.posicion.collectAsStateWithLifecycle()
     val reproduciendo by vm.reproduciendo.collectAsStateWithLifecycle()
+    val capitulos by vm.capitulos.collectAsStateWithLifecycle()
 
     val conHablantes = doc.conHablantes
     val mostrarTurnos = conHablantes && verHablantes
@@ -266,6 +268,7 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
                     if (medio) casilla(R.string.texto_tiempos_ver, verTiempos) { verTiemposElegido = it }
                     casilla(R.string.texto_seguir, seguir) { seguir = it }
                     if (avanzado) casilla(R.string.texto_confianza, verConfianza) { verConfianza = it }
+                    if (capitulos.isNotEmpty()) opcion(R.string.texto_capitulos) { dialogo = Dialogo.Capitulos }
                     if (medio) opcion(R.string.texto_marcadores) { dialogo = Dialogo.Marcadores }
                     if (avanzado) opcion(R.string.texto_versiones) { dialogo = Dialogo.Versiones }
                     if (avanzado) opcion(R.string.texto_estadisticas) { dialogo = Dialogo.Estadisticas }
@@ -373,6 +376,11 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
             marcadores = e.marcadores,
             alAñadir = { dialogo = Dialogo.Nota(posicion ?: 0L) },
             alAbrir = { m -> dialogo = Dialogo.Nota(m.tiempoMs, m) },
+            alCerrar = { dialogo = null },
+        )
+        Dialogo.Capitulos -> DialogoCapitulos(
+            capitulos = capitulos, actual = com.vozclara.app.resumen.Capitulos.actual(capitulos, posicion ?: -1L),
+            alElegir = { c -> vm.reproducirDesde(c.inicioMs); dialogo = null },
             alCerrar = { dialogo = null },
         )
         Dialogo.Versiones -> DialogoVersiones(

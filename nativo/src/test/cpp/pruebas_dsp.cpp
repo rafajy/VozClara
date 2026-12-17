@@ -13,6 +13,7 @@
 #include "dsp/fft.h"
 #include "dsp/sonoridad.h"
 #include "dsp/tramos.h"
+#include "hablantes/segmentacion.h"
 
 using namespace vozclara;
 
@@ -285,6 +286,83 @@ static void pruebaReparaciones() {
     COMPROBAR(linealADb(rms(pu, size_t(3.6 * FS), size_t(3.95 * FS)) / rms(x, size_t(3.6 * FS), size_t(3.95 * FS))) < -20, "puerta cierra los huecos: %.1f dB", linealADb(rms(pu, size_t(3.6 * FS), size_t(3.95 * FS)) / rms(x, size_t(3.6 * FS), size_t(3.95 * FS))));
 }
 
+/** D1: la cadena en una sola pasada da exactamente lo mismo que aplicar los pasos uno a uno. */
+static void pruebaCadena() {
+    const int ch = 2;
+    const size_t n = size_t(5.3 * FS);
+    std::vector<float> x(n * ch);
+    std::mt19937 g(7); std::normal_distribution<float> d(0, 0.02f);
+    for (size_t i = 0; i < n; ++i) {
+        const double t = double(i) / FS;
+        const float voz = float((t > 0.5 && t < 4.2 ? 0.4 : 0.02) * std::sin(2 * kPi * 220 * t) + 0.05 * std::sin(2 * kPi * 50 * t));
+        x[i * ch] = voz + d(g);
+        x[i * ch + 1] = 0.7f * voz + d(g) + (i % 9000 == 0 ? 0.9f : 0.0f);
+    }
+    const std::string e = dir + "/c_e.f32";
+    escribir(e, x);
+    const int64_t S = int64_t(FS);
+    std::vector<std::vector<PasoCadena>> casos = {
+        {{PASO_ALTO, {80, 4}, -1, -1, 0}, {COMPRESOR, {-20, 3, 5, 100, 6, 2}, -1, -1, 0}, {LIMITADOR, {-3, 80}, -1, -1, 0}},
+        {{NORMALIZAR, {0, -16, -1}, -1, -1, 0}, {EQ_GRAFICO, {-6, -4, -2, -1, 0, 1, 3, 3, 1, 0}, S, 2 * S, 960},
+         {PUERTA, {-30, 30, 2, 50, 100}, S / 2, 9 * S / 2, 4800}, {DEESSER, {6000, -30, 8}, -1, -1, 0}},
+        {{RUIDO, {12, 1.5f, 0.5f}, -1, -1, 0}, {DECLICK, {11, 1}, 2 * S, 3 * S, 480}, {REVERB, {0.5f, 50, 0.6f, 8}, -1, -1, 0},
+         {REALCE, {0.6f}, -1, -1, 0}, {MONO, {0}, -1, -1, 0}, {DECLIP, {-1}, -1, -1, 0}},
+        {{DEHUM, {0, 4, 30}, S, 4 * S, 960}, {GANANCIA, {3}, 0, int64_t(n), 0}, {PASO_BAJO, {8000, 2}, 5 * S, 6 * S, 960}},
+    };
+    for (size_t k = 0; k < casos.size(); ++k) {
+        std::string actual = e;
+        for (size_t j = 0; j < casos[k].size(); ++j) {
+            const auto &p = casos[k][j];
+            const std::string sal = dir + "/c_s" + std::to_string(j % 2) + ".f32";
+            std::vector<int64_t> q;
+            const int r = aplicarOperacion(actual.c_str(), sal.c_str(), FS, ch, p.tipo, p.parametros, p.inicio, p.fin, p.fundido, q, nullptr);
+            COMPROBAR(r == TRAMO_OK, "cadena %zu paso %zu: %d", k, j, r);
+            actual = sal;
+        }
+        const auto uno = leer(actual);
+        const int r = aplicarCadena(e.c_str(), (dir + "/c_cad.f32").c_str(), FS, ch, casos[k], nullptr);
+        COMPROBAR(r == TRAMO_OK, "aplicarCadena %zu: %d", k, r);
+        const auto cad = leer(dir + "/c_cad.f32");
+        double dif = 0;
+        for (size_t i = 0; i < std::min(uno.size(), cad.size()); ++i) dif = std::max(dif, double(std::fabs(uno[i] - cad[i])));
+        COMPROBAR(uno.size() == cad.size() && dif == 0, "cadena %zu idéntica a paso a paso: %zu/%zu muestras, dif. máx. %g", k, cad.size(), uno.size(), dif);
+    }
+    // Un efecto con análisis previo solo puede ir el primero.
+    const int r = aplicarCadena(e.c_str(), (dir + "/c_cad.f32").c_str(), FS, ch,
+                                {{GANANCIA, {1}, -1, -1, 0}, {NORMALIZAR, {0, -16, -1}, -1, -1, 0}}, nullptr);
+    COMPROBAR(r == TRAMO_ERROR_TIPO, "análisis en el segundo paso rechazado: %d", r);
+    COMPROBAR(necesitaAnalisis(RUIDO, {12, 1.5f, 0.5f}, FS, 1) && !necesitaAnalisis(DEHUM, {50, 4, 30}, FS, 1) && necesitaAnalisis(DEHUM, {0, 4, 30}, FS, 1),
+              "necesitaAnalisis");
+}
+
+/** H1: de las clases del modelo por ventana a tramos (voz por mayoría, cambios de hablante, pausas). */
+static void pruebaSegmentacion() {
+    const int64_t n = 20 * 16000;
+    std::vector<int64_t> inicios;
+    for (int64_t s = 0;; s += Segmentador::kSalto) { if (s + Segmentador::kVentana >= n) { inicios.push_back(n - Segmentador::kVentana); break; } inicios.push_back(s); }
+    // A 0–8 s, pausa 8–9 s, B 9–14 s, A 14–20 s (sin pausa entre B y A). Una ventana «se equivoca» y ve voz en la pausa.
+    std::vector<std::vector<int8_t>> clases;
+    for (size_t v = 0; v < inicios.size(); ++v) {
+        std::vector<int8_t> cl(589, -1);
+        for (int f = 0; f < 589; ++f) {
+            const double t = (double(inicios[v]) + Segmentador::kCampoMarco / 2 + f * Segmentador::kPasoMarco) / 16000.0;
+            cl[size_t(f)] = int8_t(t < 8 ? 1 : t < 9 ? (v == 1 ? 1 : 0) : t < 14 ? 2 : (v == 2 ? 6 : 1));
+        }
+        clases.push_back(cl);
+    }
+    const auto t = Segmentador::tramosDeClases(clases, inicios, n);
+    COMPROBAR(t.size() == 3, "segmentación: %zu tramos", t.size());
+    if (t.size() == 3) {
+        auto cerca = [](int64_t m, double s) { return std::fabs(m / 16000.0 - s) < 0.15; };
+        COMPROBAR(cerca(t[0].inicio, 0) && cerca(t[0].fin, 8) && cerca(t[1].inicio, 9) && cerca(t[1].fin, 14) && cerca(t[2].inicio, 14) && cerca(t[2].fin, 20),
+                  "segmentación: %.2f–%.2f, %.2f–%.2f, %.2f–%.2f", t[0].inicio / 16000.0, t[0].fin / 16000.0, t[1].inicio / 16000.0,
+                  t[1].fin / 16000.0, t[2].inicio / 16000.0, t[2].fin / 16000.0);
+    }
+    // Sin voz: ningún tramo.
+    std::vector<std::vector<int8_t>> mudo(inicios.size(), std::vector<int8_t>(589, 0));
+    COMPROBAR(Segmentador::tramosDeClases(mudo, inicios, n).empty(), "segmentación sin voz");
+}
+
 int main(int argc, char **argv) {
     dir = argc > 1 ? argv[1] : "/tmp";
     pruebaFft();
@@ -294,6 +372,8 @@ int main(int argc, char **argv) {
     pruebaTramos();
     pruebaDuracion();
     pruebaReparaciones();
+    pruebaCadena();
+    pruebaSegmentacion();
     std::printf("Pruebas DSP: %d comprobaciones, %d fallos\n", pruebas, fallos);
     return fallos == 0 ? 0 : 1;
 }

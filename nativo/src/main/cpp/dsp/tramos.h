@@ -30,6 +30,26 @@ int aplicarOperacion(const char *entrada, const char *salida, double fs, int can
                      const std::vector<float> &p, int64_t inicio, int64_t fin, int fundido,
                      std::vector<int64_t> &quitados, OyenteProgreso *oyente);
 
+/** Un paso de una cadena de una sola pasada: efecto por muestras sobre el tramo [inicio, fin) (inicio < 0 = todo). */
+struct PasoCadena {
+    int tipo;
+    std::vector<float> parametros;
+    int64_t inicio, fin;
+    int fundido;
+};
+
+/** true si el efecto [tipo] necesita una pasada previa de análisis (en una cadena solo puede ir el primero). */
+bool necesitaAnalisis(int tipo, const std::vector<float> &p, double fs, int canales);
+
+/**
+ * Aplica varios efectos por muestras (que no cambian la duración) en una sola lectura y escritura del archivo
+ * (análisis D1): cada bloque pasa por todos en memoria. El resultado es idéntico, muestra a muestra, al de aplicar
+ * cada paso con [aplicarOperacion] (misma latencia compensada, margen de 1 s y fundidos de unión). Solo el primer
+ * paso puede necesitar análisis previo; si otro lo necesita o un tipo no es un efecto por muestras → TRAMO_ERROR_TIPO.
+ */
+int aplicarCadena(const char *entrada, const char *salida, double fs, int canales, const std::vector<PasoCadena> &pasos,
+                  OyenteProgreso *oyente);
+
 /** Análisis automático del tramo [inicio, fin) (inicio < 0 = todo). */
 int analizarArchivo(const char *entrada, double fs, int canales, int64_t inicio, int64_t fin, Analisis &resultado, OyenteProgreso *oyente);
 

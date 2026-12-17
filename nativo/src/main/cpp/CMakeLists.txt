@@ -31,6 +31,8 @@ add_library(vozclara_nativo SHARED
         jni_whisper.cpp
         jni_audio.cpp
         jni_dsp.cpp
+        jni_hablantes.cpp
+        hablantes/segmentacion.cpp
         dsp/remuestreador.cpp
         dsp/fft.cpp
         dsp/sonoridad.cpp
@@ -39,5 +41,5 @@ add_library(vozclara_nativo SHARED
 target_include_directories(vozclara_nativo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(vozclara_nativo PRIVATE -Wall -Wextra)
 find_library(log-lib log)
-target_link_libraries(vozclara_nativo whisper ${log-lib} android)
+target_link_libraries(vozclara_nativo whisper ${log-lib} android dl)
 target_link_options(vozclara_nativo PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)

@@ -1189,6 +1189,12 @@
     <string name="resumen_tipo_cronologico">Cronológico</string>
     <string name="resumen_tipo_ejecutivo">Ejecutivo</string>
     <string name="resumen_tipo_tematico">Temático</string>
+    <string name="resumen_tipo_capitulos">Capítulos</string>
+    <string name="texto_capitulos">Capítulos</string>
+    <string name="texto_capitulos_ayuda">Índice hecho con el resumen «Capítulos». Toca uno para escucharlo desde ahí.</string>
+    <string name="texto_capitulo_actual">%1$s (ahora)</string>
+    <string name="texto_capitulo_linea">%1$s · %2$s</string>
+    <string name="texto_capitulo_escuchar">escuchar desde este capítulo</string>
     <string name="resumen_el_tareas">Tareas y responsables</string>
     <string name="resumen_el_decisiones">Decisiones</string>
     <string name="resumen_el_preguntas">Preguntas abiertas</string>
@@ -1226,6 +1232,7 @@
     <string name="chat_enviar">Enviar pregunta</string>
     <string name="chat_parar">Parar la respuesta</string>
     <string name="chat_pensando">Pensando…</string>
+    <string name="chat_en_cola">En cola: Gemma termina antes otro trabajo…</string>
     <string name="chat_vaciar">Borrar conversación</string>
     <string name="chat_vaciar_titulo">¿Borrar la conversación?</string>
     <string name="chat_vaciar_desc">Se borran todas las preguntas y respuestas de este audio.</string>

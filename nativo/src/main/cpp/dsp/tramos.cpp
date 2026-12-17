@@ -336,6 +336,186 @@ int aplicarOperacion(const char *entrada, const char *salida, double fs, int can
     return w.copiar(l, rb, N) ? TRAMO_OK : TRAMO_ERROR_ESCRITURA;
 }
 
+namespace {
+
+/** Recibe bloques de audio planar en orden. */
+class Sumidero {
+public:
+    virtual ~Sumidero() = default;
+    virtual bool recibir(const float *const *x, int n) = 0;
+};
+
+class SumideroArchivo : public Sumidero {
+public:
+    SumideroArchivo(FILE *f, int canales) : w_(f, canales) {}
+    bool recibir(const float *const *x, int n) override { escritas += n; return w_.escribir(x, n); }
+    int64_t escritas = 0;
+
+private:
+    Escritor w_;
+};
+
+/**
+ * Un efecto de la cadena como transformación de flujo con la misma semántica que [aplicarOperacion]: fuera de
+ * [ra, rb) deja pasar el audio; dentro lo procesa (empezando en ra con el estado inicial), compensa la latencia
+ * vaciando el procesador con ceros al llegar a rb y mezcla con el original según el peso del tramo.
+ */
+class Etapa : public Sumidero {
+public:
+    Etapa(std::unique_ptr<Procesador> proc, int64_t N, const PasoCadena &paso, double /*fs*/, int canales, double margenFs)
+        : proc_(std::move(proc)), canales_(canales) {
+        todo_ = paso.inicio < 0 || paso.fin < 0 || (paso.inicio <= 0 && paso.fin >= N);
+        a_ = todo_ ? 0 : std::clamp<int64_t>(paso.inicio, 0, N);
+        b_ = todo_ ? N : std::clamp<int64_t>(paso.fin, 0, N);
+        activo_ = b_ > a_;
+        const int64_t margen = todo_ ? 0 : int64_t(margenFs);
+        ra_ = std::max<int64_t>(0, a_ - margen);
+        rb_ = std::min<int64_t>(N, b_ + margen);
+        f_ = todo_ ? 0 : std::min<int64_t>(std::max(0, paso.fundido), (b_ - a_) / 2);
+        descartar_ = pendientes_ = proc_->latencia();
+        trabajo_.assign(canales, std::vector<float>(kBloque));
+        mez_.assign(canales, std::vector<float>(kBloque));
+        seco_.resize(canales);
+        for (int c = 0; c < canales; ++c) { pt_.push_back(trabajo_[c].data()); pm_.push_back(mez_[c].data()); }
+        desplazado_.resize(canales);
+    }
+    void conectar(Sumidero *sig) { sig_ = sig; }
+    Procesador &procesador() { return *proc_; }
+    int64_t a() const { return a_; }
+    int64_t b() const { return b_; }
+    bool activo() const { return activo_; }
+    /** Todas las muestras de entrada han salido (incluida la cola del procesador). */
+    bool completa(int64_t N) const { return tIn_ == N && tOut_ == N; }
+
+    bool recibir(const float *const *x, int n) override {
+        int i = 0;
+        while (i < n) {
+            if (!activo_ || tIn_ < ra_ || tIn_ >= rb_) {
+                const int64_t lim = (activo_ && tIn_ < ra_) ? ra_ : INT64_MAX;
+                const int m = int(std::min<int64_t>(n - i, lim - tIn_));
+                if (!sig_->recibir(desde(x, i), m)) return false;
+                tIn_ += m; tOut_ += m; i += m;
+                continue;
+            }
+            const int m = int(std::min<int64_t>(n - i, rb_ - tIn_));
+            for (int c = 0; c < canales_; ++c) {
+                std::copy(x[c] + i, x[c] + i + m, trabajo_[c].begin());
+                seco_[c].insert(seco_[c].end(), x[c] + i, x[c] + i + m);
+            }
+            proc_->procesar(pt_.data(), m);
+            if (!emitir(m)) return false;
+            tIn_ += m; i += m;
+            if (tIn_ == rb_ && !vaciar()) return false;
+        }
+        return true;
+    }
+
+private:
+    const float *const *desde(const float *const *x, int i) {
+        for (int c = 0; c < canales_; ++c) desplazado_[c] = x[c] + i;
+        return desplazado_.data();
+    }
+
+    /** Vacía el procesador con ceros (latencia) al llegar al final de su región. */
+    bool vaciar() {
+        while (pendientes_ > 0) {
+            const int n = int(std::min<int64_t>(kBloque, pendientes_));
+            for (auto &v : trabajo_) std::fill(v.begin(), v.begin() + n, 0.0f);
+            proc_->procesar(pt_.data(), n);
+            pendientes_ -= n;
+            if (!emitir(n)) return false;
+        }
+        return true;
+    }
+
+    /** Saca la parte útil de los n valores de trabajo_ (tras descartar la latencia), mezclada con el original. */
+    bool emitir(int n) {
+        int inicioUtil = 0;
+        if (descartar_ > 0) { inicioUtil = int(std::min<int64_t>(descartar_, n)); descartar_ -= inicioUtil; }
+        const int util = n - inicioUtil;
+        if (util <= 0) return true;
+        for (int i = 0; i < util; ++i) {
+            const double wgt = todo_ ? 1.0 : pesoTratado(tOut_ + i, a_, b_, f_);
+            for (int c = 0; c < canales_; ++c) {
+                const float s = seco_[c][leidoSeco_ + i];
+                const float h = trabajo_[c][inicioUtil + i];
+                mez_[c][i] = wgt >= 1.0 ? h : (wgt <= 0.0 ? s : float(s * (1 - wgt) + h * wgt));
+            }
+        }
+        leidoSeco_ += size_t(util);
+        tOut_ += util;
+        if (leidoSeco_ > size_t(4 * kBloque)) {
+            for (auto &v : seco_) v.erase(v.begin(), v.begin() + long(leidoSeco_));
+            leidoSeco_ = 0;
+        }
+        return sig_->recibir(pm_.data(), util);
+    }
+
+    std::unique_ptr<Procesador> proc_;
+    int canales_;
+    bool todo_ = true, activo_ = true;
+    int64_t a_ = 0, b_ = 0, ra_ = 0, rb_ = 0, f_ = 0;
+    int64_t descartar_ = 0, pendientes_ = 0;
+    int64_t tIn_ = 0, tOut_ = 0;
+    Sumidero *sig_ = nullptr;
+    std::vector<std::vector<float>> trabajo_, mez_, seco_;
+    size_t leidoSeco_ = 0;
+    std::vector<float *> pt_, pm_;
+    std::vector<const float *> desplazado_;
+};
+
+}  // namespace
+
+bool necesitaAnalisis(int tipo, const std::vector<float> &p, double fs, int canales) {
+    auto proc = crearEfecto(tipo, p, fs, canales);
+    return proc && proc->necesitaAnalisis();
+}
+
+int aplicarCadena(const char *entrada, const char *salida, double fs, int canales, const std::vector<PasoCadena> &pasos,
+                  OyenteProgreso *oyente) {
+    if (pasos.empty()) return TRAMO_ERROR_TIPO;
+    const int64_t N = muestrasArchivo(entrada, canales);
+    if (N < 0) return TRAMO_ERROR_LECTURA;
+    std::vector<std::unique_ptr<Etapa>> etapas;
+    for (size_t k = 0; k < pasos.size(); ++k) {
+        auto proc = crearEfecto(pasos[k].tipo, pasos[k].parametros, fs, canales);
+        if (!proc) return TRAMO_ERROR_TIPO;
+        if (k > 0 && proc->necesitaAnalisis()) return TRAMO_ERROR_TIPO;
+        etapas.push_back(std::make_unique<Etapa>(std::move(proc), N, pasos[k], fs, canales, fs));
+    }
+    Archivo ain(entrada, "rb"), aout(salida, "wb");
+    if (!ain.f) return TRAMO_ERROR_LECTURA;
+    if (!aout.f) return TRAMO_ERROR_ESCRITURA;
+    SumideroArchivo fin(aout.f, canales);
+    for (size_t k = 0; k < etapas.size(); ++k) etapas[k]->conectar(k + 1 < etapas.size() ? static_cast<Sumidero *>(etapas[k + 1].get()) : &fin);
+    Lector l(ain.f, canales);
+    Etapa &primera = *etapas[0];
+    const bool analiza = primera.activo() && primera.procesador().necesitaAnalisis();
+    Avance av{oyente, double(N) + (analiza ? double(primera.b() - primera.a()) : 0.0)};
+    if (analiza) {
+        if (!l.ir(primera.a())) return TRAMO_ERROR_LECTURA;
+        for (int64_t pos = primera.a(); pos < primera.b();) {
+            const int n = l.leer(int(std::min<int64_t>(kBloque, primera.b() - pos)));
+            if (n <= 0) return TRAMO_ERROR_LECTURA;
+            primera.procesador().analizar(l.datos(), n);
+            pos += n;
+            if (!av.seguir(n)) return TRAMO_CANCELADO;
+        }
+        primera.procesador().finAnalisis();
+    }
+    if (!l.ir(0)) return TRAMO_ERROR_LECTURA;
+    for (int64_t pos = 0; pos < N;) {
+        const int n = l.leer(int(std::min<int64_t>(kBloque, N - pos)));
+        if (n <= 0) return TRAMO_ERROR_LECTURA;
+        if (!primera.recibir(l.datos(), n)) return TRAMO_ERROR_ESCRITURA;
+        pos += n;
+        if (!av.seguir(n)) return TRAMO_CANCELADO;
+    }
+    for (auto &e : etapas) if (!e->completa(N)) return TRAMO_ERROR_LECTURA;
+    if (fin.escritas != N) return TRAMO_ERROR_ESCRITURA;
+    return TRAMO_OK;
+}
+
 int analizarArchivo(const char *entrada, double fs, int canales, int64_t inicio, int64_t fin, Analisis &resultado, OyenteProgreso *oyente) {
     const int64_t N = muestrasArchivo(entrada, canales);
     if (N < 0) return TRAMO_ERROR_LECTURA;

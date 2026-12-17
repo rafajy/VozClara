@@ -191,9 +191,15 @@ class TranscripcionWorker @AssistedInject constructor(
                 // tramo: se guarda el punto de control cuando ya están escritos todos sus segmentos.
                 val canal = Channel<Any>(Channel.UNLIMITED)
                 val guardador = launch {
+                    // Último segmento del último tramo terminado: si un tramo se repite sin VAD, lo posterior se borra.
+                    var ultimoTramo = transcripciones.ultimoSegmentoId(idT) ?: 0L
                     for (x in canal) when (x) {
                         is SegmentoAsr -> transcripciones.insertarSegmentos(listOf(aEntidad(idT, aOriginal(x, mapa))))
-                        is Long -> runCatching { PuntoAsr.guardar(punto, PuntoAsr(x, transcripciones.ultimoSegmentoId(idT) ?: 0L, wav.name)) }
+                        is Long -> {
+                            ultimoTramo = transcripciones.ultimoSegmentoId(idT) ?: 0L
+                            runCatching { PuntoAsr.guardar(punto, PuntoAsr(x, ultimoTramo, wav.name)) }
+                        }
+                        REPETIR_TRAMO -> transcripciones.borrarSegmentosTras(idT, ultimoTramo)
                     }
                 }
                 fun avance(p: Float, etapa: String) {
@@ -213,9 +219,8 @@ class TranscripcionWorker @AssistedInject constructor(
                             avance(p, prov?.let { ETAPA_NUBE + it.id } ?: ETAPA_TRANSCRIBIENDO)
                         }, { s -> canal.trySend(s) }, ::avisarCambio)
                     } else {
-                        motor.transcribir(pcm, opciones, { p, _ -> avance(p, ETAPA_TRANSCRIBIENDO) }, { s -> canal.trySend(s) }) { fin ->
-                            canal.trySend(fin)
-                        }
+                        motor.transcribir(pcm, opciones, { p, _ -> avance(p, ETAPA_TRANSCRIBIENDO) }, { s -> canal.trySend(s) },
+                            alRepetirTramo = { canal.trySend(REPETIR_TRAMO) }) { fin -> canal.trySend(fin) }
                     }
                 } finally {
                     canal.close()
@@ -409,7 +414,7 @@ class TranscripcionWorker @AssistedInject constructor(
         if (porUsuario) trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
         else {
             trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
-            Notificaciones.avisarSiLimite(applicationContext, this@TranscripcionWorker, idAviso + 2, nombreAudio)
+            Notificaciones.avisarSiLimite(applicationContext, this@TranscripcionWorker, idAviso + 2, nombreAudio, R.drawable.ic_notif_transcribir)
         }
     }
 
@@ -471,6 +476,8 @@ class TranscripcionWorker @AssistedInject constructor(
     )
 
     companion object {
+        /** Marca en el canal de segmentos: el tramo en curso se repite sin VAD (se borra lo que dio). */
+        private val REPETIR_TRAMO = Any()
         const val CLAVE_AUDIO = "audio"
         const val CLAVE_OPCIONES = "opciones"
         const val CLAVE_DESDE = "desde"

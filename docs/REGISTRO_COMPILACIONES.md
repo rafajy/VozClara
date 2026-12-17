@@ -2,7 +2,7 @@
 
 Límite: 20 (16 planificadas + 4 de reserva). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=18
+CONTADOR=19
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -24,3 +24,4 @@ CONTADOR=18
 | 16 | 2026-12-16 17:59 | 16 | Versión final | VozClara_c16_fase16.apk | sí | OK |
 | 17 | 2026-12-16 21:04 | 16 | Correcciones fase 16 + bloque 1 de rendimiento — RESERVA: Correcciones de la fase 16 y bloque 1 del análisis de rendimiento (VAD, IA en paralelo, espacio, contexto 16k) | VozClara_c17_fase16.apk | sí | OK |
 | 18 | 2026-12-17 00:29 | 16 | Bloque 2: reanudación y q8_0 predeterminado — RESERVA: Bloque 2 de rendimiento (reanudación, tiempo estimado) y turbo q8_0 predeterminado, pedido por el usuario | VozClara_c18_fase16.apk | sí | OK |
+| 19 | 2026-12-17 09:28 | 16 | Bloque 3: motor (una pasada, notas comunes, capítulos, hablantes) — RESERVA: Bloque 3 de rendimiento y correcciones pendientes, pedido por el usuario | VozClara_c19_fase16.apk | sí | OK |

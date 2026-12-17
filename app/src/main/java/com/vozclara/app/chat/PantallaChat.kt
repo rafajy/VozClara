@@ -139,7 +139,7 @@ private fun ColumnScope.ContenidoChat(vm: ChatViewModel, alTranscribir: () -> Un
                 }
             }
         }
-        items(e.mensajes, key = { it.id }) { m -> Burbuja(vm, m, modo) }
+        items(e.mensajes, key = { it.id }) { m -> Burbuja(vm, m, modo, e.enCola) }
     }
 
     // ── Entrada ──
@@ -229,7 +229,7 @@ private fun LineaMotor(vm: ChatViewModel, el: EleccionResumen, alAjustes: () -> 
 }
 
 @Composable
-private fun Burbuja(vm: ChatViewModel, m: MensajeChat, modo: ModoUso) {
+private fun Burbuja(vm: ChatViewModel, m: MensajeChat, modo: ModoUso, enCola: Boolean = false) {
     val usuario = m.esUsuario
     // La respuesta se anuncia con TalkBack cuando llega o termina.
     val anuncio = if (!usuario) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
@@ -249,7 +249,7 @@ private fun Burbuja(vm: ChatViewModel, m: MensajeChat, modo: ModoUso) {
                     m.estado == MensajeChat.EN_CURSO && m.texto.isBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.chat_pensando), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(if (enCola) R.string.chat_en_cola else R.string.chat_pensando), style = MaterialTheme.typography.bodyMedium)
                     }
                     m.estado == MensajeChat.ERROR -> {
                         if (m.texto.isNotBlank()) Markdown(m.texto, vm::saltar)

@@ -60,6 +60,9 @@ class GestorChat @Inject constructor(
     private val _enCurso = MutableStateFlow<Set<Long>>(emptySet())
     /** Audios con una respuesta en curso. */
     val enCurso: StateFlow<Set<Long>> = _enCurso.asStateFlow()
+    private val _enCola = MutableStateFlow<Set<Long>>(emptySet())
+    /** Audios cuya respuesta espera a que Gemma termine otro trabajo (un resumen): «En cola…» en vez de «Pensando…». */
+    val enCola: StateFlow<Set<Long>> = _enCola.asStateFlow()
     private val _avisos = MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Avisos de cambio de proveedor (para la pantalla). */
     val avisos: SharedFlow<String> = _avisos.asSharedFlow()
@@ -82,7 +85,7 @@ class GestorChat @Inject constructor(
                 val t = transcripciones.obtener(transcripcionId) ?: throw ErrorChat(contexto.getString(R.string.chat_error_sin_texto))
                 val lineas = Prompts.lineas(Documento(transcripciones.segmentos(t.id), hablantes.deTranscripcion(t.id)))
                 if (lineas.isEmpty()) throw ErrorChat(contexto.getString(R.string.chat_error_sin_texto))
-                val (texto, motor, modelo) = responder(id, e, lineas, anteriores, pregunta, temperatura)
+                val (texto, motor, modelo) = responder(id, audioId, e, lineas, anteriores, pregunta, temperatura)
                 if (texto.isBlank()) throw ErrorChat(contexto.getString(R.string.chat_error_vacio))
                 dao.terminar(id, texto.trim(), motor, modelo)
             } catch (c: CancellationException) {
@@ -94,6 +97,7 @@ class GestorChat @Inject constructor(
             } finally {
                 withContext(NonCancellable) {
                     synchronized(trabajos) { trabajos.remove(audioId) }
+                    _enCola.update { it - audioId }
                     _enCurso.update { it - audioId }
                 }
             }
@@ -112,11 +116,12 @@ class GestorChat @Inject constructor(
     fun borrar(m: MensajeChat) { ambito.launch { dao.borrar(m.id) } }
 
     private suspend fun responder(
-        id: Long, e: EleccionResumen, lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, temperatura: Float?,
+        id: Long, audioId: Long, e: EleccionResumen, lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String,
+        temperatura: Float?,
     ): Triple<String, String, String> {
         val oyente = Escritor(id)
         return when (e) {
-            is EleccionResumen.Local -> Triple(conLocal(e.modelo, lineas, anteriores, pregunta, temperatura, oyente), Resumen.MOTOR_LOCAL, e.modelo)
+            is EleccionResumen.Local -> Triple(conLocal(e.modelo, lineas, anteriores, pregunta, temperatura, oyente, audioId), Resumen.MOTOR_LOCAL, e.modelo)
             is EleccionResumen.Nube -> try {
                 val (texto, pv) = nube.conCadena(e.cadena, e.modelos, ::avisarCambio) { pv ->
                     pv.generar(peticion(lineas, anteriores, pregunta, pv.maxEntrada, temperatura)).texto
@@ -125,7 +130,7 @@ class GestorChat @Inject constructor(
             } catch (x: ErrorNube) {
                 val pasajero = x.tipo in listOf(TipoErrorNube.CUPO, TipoErrorNube.CREDITO, TipoErrorNube.LIMITE, TipoErrorNube.RED, TipoErrorNube.SERVIDOR)
                 val respaldo = e.respaldoLocal?.takeIf { pasajero && modelos.instalado(it) } ?: throw x
-                Triple(conLocal(respaldo, lineas, anteriores, pregunta, temperatura, oyente), Resumen.MOTOR_LOCAL, respaldo)
+                Triple(conLocal(respaldo, lineas, anteriores, pregunta, temperatura, oyente, audioId), Resumen.MOTOR_LOCAL, respaldo)
             }
             else -> throw IllegalStateException()
         }
@@ -133,7 +138,14 @@ class GestorChat @Inject constructor(
 
     private suspend fun conLocal(
         modelo: String, lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, temperatura: Float?, oyente: Escritor,
-    ): String = local.generar(modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat, temperatura), alTexto = oyente::escribir).texto
+        audioId: Long,
+    ): String {
+        if (local.ocupado) _enCola.update { it + audioId }
+        return local.generar(
+            modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat, temperatura), alTexto = oyente::escribir,
+            alEmpezar = { _enCola.update { it - audioId } },
+        ).texto
+    }
 
     private fun peticion(lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, maxEntrada: Int, temperatura: Float?) =
         run {

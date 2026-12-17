@@ -42,6 +42,8 @@ data class EstadoChat(
     val transcripcion: Transcripcion?,
     val mensajes: List<MensajeChat>,
     val enCurso: Boolean,
+    /** La respuesta espera a que Gemma termine otro trabajo. */
+    val enCola: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,8 +71,8 @@ class ChatViewModel @Inject constructor(
 
     val estado: StateFlow<EstadoChat?> = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) flowOf(null)
-        else combine(audios.observar(id), transcripciones.observarActiva(id), chat.observar(id), gestor.enCurso) { a, t, ms, enCurso ->
-            a?.let { EstadoChat(it, t, ms, it.id in enCurso) }
+        else combine(audios.observar(id), transcripciones.observarActiva(id), chat.observar(id), gestor.enCurso, gestor.enCola) { a, t, ms, enCurso, enCola ->
+            a?.let { EstadoChat(it, t, ms, it.id in enCurso, it.id in enCola) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

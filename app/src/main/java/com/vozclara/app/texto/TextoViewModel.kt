@@ -68,6 +68,7 @@ class TextoViewModel @Inject constructor(
     private val nube: com.vozclara.app.motores.nube.GestorNube,
     private val control: ControlReproductor,
     private val exportador: ExportadorTexto,
+    private val resumenes: com.vozclara.app.datos.bd.ResumenDao,
     @ApplicationContext private val contexto: Context,
 ) : ViewModel() {
     val modo: StateFlow<ModoUso> = global.modoUso
@@ -90,6 +91,20 @@ class TextoViewModel @Inject constructor(
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Capítulos automáticos (bloque 3): los del resumen «Capítulos» terminado más reciente de la transcripción activa; si
+     * no hay, los de otra versión del mismo audio (las marcas son del audio, no de la versión).
+     */
+    val capitulos: StateFlow<List<com.vozclara.app.resumen.Capitulo>> = audioId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList())
+        else combine(resumenes.observarDe(id), audios.observar(id), dao.observarActiva(id)) { rs, a, t ->
+            val hechos = rs.filter { it.tipo == com.vozclara.app.resumen.TipoResumen.CAPITULOS.name && it.estado == com.vozclara.app.datos.bd.Resumen.HECHO }
+            (hechos.filter { t != null && it.transcripcionId == t.id }.takeIf { it.isNotEmpty() } ?: hechos)
+                .maxByOrNull { it.creadoEn }
+                ?.let { com.vozclara.app.resumen.Capitulos.leer(it.contenidoMd, a?.duracionMs) }.orEmpty()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private data class Quad(val a: Audio, val t: Transcripcion, val vs: List<Transcripcion>, val ms: List<Marcador>)
 
@@ -261,7 +276,11 @@ class TextoViewModel @Inject constructor(
     // ── Versiones ──
 
     fun usarVersion(t: Transcripcion) = viewModelScope.launch { dao.usarVersion(t.id, t.audioId) }
-    fun borrarVersion(t: Transcripcion) = viewModelScope.launch { dao.borrarVersion(t) }
+    fun borrarVersion(t: Transcripcion) = viewModelScope.launch {
+        dao.borrarVersion(t)
+        // Sus notas parciales de resumen (contenido del audio) no deben quedarse en disco.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.vozclara.app.resumen.ParcialesGuardados.deTranscripcion(contexto.filesDir, t.id).borrar() }
+    }
 
     private val _comparacion = MutableStateFlow<Pair<Transcripcion, List<TrozoDiferencia>>?>(null)
     /** Comparación de la versión activa con otra (null = cerrada). */

@@ -123,11 +123,10 @@ object Notificaciones {
      * Android 15+ limita los servicios en primer plano de procesado a 6 h cada 24 h. Si el trabajo se paró por eso,
      * avisa: lo hecho está guardado y seguirá (al abrir la app, Android le da más tiempo).
      */
-    fun avisarSiLimite(contexto: Context, trabajo: androidx.work.ListenableWorker, id: Int, nombre: String) {
+    fun avisarSiLimite(contexto: Context, trabajo: androidx.work.ListenableWorker, id: Int, nombre: String, icono: Int) {
         // El límite existe desde Android 15 (y getStopReason desde Android 12).
         if (Build.VERSION.SDK_INT < 35 || trabajo.stopReason != androidx.work.WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) return
-        avisar(contexto, id, contexto.getString(R.string.notif_limite_titulo), contexto.getString(R.string.notif_limite_texto, nombre),
-            R.drawable.ic_notif_transcribir)
+        avisar(contexto, id, contexto.getString(R.string.notif_limite_titulo), contexto.getString(R.string.notif_limite_texto, nombre), icono)
     }
 }
 

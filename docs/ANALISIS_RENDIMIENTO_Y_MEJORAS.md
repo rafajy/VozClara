@@ -153,4 +153,5 @@ Cada bloque cabe en una compilación. Las de prioridad A dan la mayor parte de l
 2. **Bloque 2 · reanudación**: puntos de control en transcripción, tratamiento (D2) y resumen (R2); 6 h de Android;
    tiempo restante estimado.
 3. **Bloque 3 · motor**: T2 (i8mm por variantes de CPU), D1 (una pasada), R1 (+ capítulos automáticos), H1.
+   *Hecho el 2026-12-17 (compilación 19) salvo T2, descartado por la medición (+6 %). Ver DECISIONES.*
 4. **Reserva** para correcciones (o T5 Parakeet / T4 si el bloque 3 sale bien).
