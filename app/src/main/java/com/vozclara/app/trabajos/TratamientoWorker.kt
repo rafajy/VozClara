@@ -45,6 +45,8 @@ class TratamientoWorker @AssistedInject constructor(
     private val idNotificacion = 5000 + (id.hashCode() and 0x3ff)
     private var nombreAudio = ""
     private var ultima = 0L
+    /** Inicio del render en esta ejecución (para estimar lo que queda). */
+    private var inicioRender = 0L
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val audio = audios.obtener(inputData.getLong(CLAVE_AUDIO, -1))
@@ -74,6 +76,7 @@ class TratamientoWorker @AssistedInject constructor(
                 })
             }
             val ops = tratamiento.activas(audio.id)
+            inicioRender = System.currentTimeMillis()
             val v = motor.render(audio, { p, i -> informar(p, i, ops.getOrNull(i)?.tipo) }, { isStopped })
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, v?.id)
             // «Hacerlo todo»: siguiente paso (transcribir, resumir).
@@ -88,7 +91,11 @@ class TratamientoWorker @AssistedInject constructor(
                     .getOrDefault(false)
                 if (t == null || t.estado == Trabajo.CANCELADO || t.etapa == ColaTrabajos.ETAPA_CANCELANDO || enWm || !isStopped) {
                     trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
-                } else trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
+                } else {
+                    // Lo hecho queda en el punto de control del render: al reanudarse sigue desde la última operación.
+                    trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
+                    Notificaciones.avisarSiLimite(applicationContext, this@TratamientoWorker, idNotificacion + 10_001, nombreAudio)
+                }
             }
             throw e
         } catch (e: Throwable) {
@@ -116,8 +123,10 @@ class TratamientoWorker @AssistedInject constructor(
         ultima = ahora
         val etapa = Herramienta.de(tipo.orEmpty())?.let { texto(R.string.tratar_etapa_op, texto(it.titulo)) }
             ?: if (indice < 0 && p < 0.5f) texto(R.string.etapa_preparando) else texto(R.string.tratar_etapa_guardando)
-        runBlocking { trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, p, etapa, null) }
-        runCatching { runBlocking { setForeground(primerPlano(p, etapa)) } }
+        val transcurrido = ahora - inicioRender
+        val restante = if (inicioRender > 0 && p > 0.05f && transcurrido > 5_000) (transcurrido / p * (1 - p) / 1000).toLong() else null
+        runBlocking { trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, p, etapa, restante) }
+        runCatching { runBlocking { setForeground(primerPlano(p, conRestante(applicationContext, etapa, restante))) } }
     }
 
     override suspend fun getForegroundInfo() = primerPlano(0f, texto(R.string.etapa_preparando))

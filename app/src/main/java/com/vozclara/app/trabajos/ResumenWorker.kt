@@ -22,6 +22,7 @@ import com.vozclara.app.motores.nube.ErrorNube
 import com.vozclara.app.motores.nube.TipoErrorNube
 import com.vozclara.app.motores.modelos.GestorModelos
 import com.vozclara.app.resumen.FaseResumen
+import com.vozclara.app.resumen.ParcialesGuardados
 import com.vozclara.app.resumen.PeticionResumen
 import com.vozclara.app.resumen.Prompts
 import com.vozclara.app.resumen.Resumidor
@@ -63,6 +64,11 @@ class ResumenWorker @AssistedInject constructor(
     private var progresoActual = 0f
     private var etapaActual = ""
     private var hayRespaldo = false
+    private var inicioRitmo = 0L
+    private var progresoBase = 0f
+    private var ultimoInforme = 0L
+    /** Partes ya resumidas de este resumen: se conservan si el sistema para el trabajo y se borran al acabar. */
+    private var guardados: ParcialesGuardados? = null
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val resumenId = inputData.getLong(CLAVE_RESUMEN, -1)
@@ -77,6 +83,8 @@ class ResumenWorker @AssistedInject constructor(
             return@withContext Result.success()
         }
         nombreAudio = audio.nombre
+        guardados = ParcialesGuardados.de(applicationContext.filesDir, r.id)
+        runCatching { ParcialesGuardados.limpiarViejos(applicationContext.filesDir) }
         Condiciones.esperarTemperatura(applicationContext)
         val inicio = System.currentTimeMillis()
         try {
@@ -97,7 +105,7 @@ class ResumenWorker @AssistedInject constructor(
                     hayRespaldo = p.respaldoLocal?.let { modelos.instalado(it) } == true
                     // Si un proveedor falla por cupo o clave, el resumen se rehace con el siguiente y con su tamaño de trozo.
                     val (res, pv) = Condiciones.conTurnoResumen { nube.conCadena(p.nube, p.modelosNube, ::avisarCambio) { pv ->
-                        Resumidor(textos, pv.maxEntrada) { pet, alTexto -> pv.generar(pet).texto.also(alTexto) }
+                        Resumidor(textos, pv.maxEntrada, guardados, "${pv.proveedor.id}/${pv.modelo}") { pet, alTexto -> pv.generar(pet).texto.also(alTexto) }
                             .resumir(p, lineas, propia, ::informar) { escribir(r.id, it) }
                     } }
                     motor = pv.proveedor.id; modelo = pv.modelo
@@ -114,6 +122,7 @@ class ResumenWorker @AssistedInject constructor(
             // Regenerar: el anterior se quita solo ahora que el nuevo está listo.
             p.sustituye?.takeIf { it != r.id }?.let { resumenes.borrar(it) }
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, r.id)
+            guardados?.borrar()
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.resumen_listo_titulo), nombreAudio,
                 R.drawable.ic_notif_resumir, MainActivity.ACCION_ABRIR_RESUMIR)
             Result.success()
@@ -138,6 +147,7 @@ class ResumenWorker @AssistedInject constructor(
                 resumenes.fallar(r.id, Resumen.ERROR, msg)
                 trabajos.terminar(idTrabajo, Trabajo.ERROR, msg, null)
             }
+            guardados?.borrar()
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.resumen_error_titulo, nombreAudio), msg,
                 R.drawable.ic_notif_resumir, MainActivity.ACCION_ABRIR_RESUMIR)
             Result.failure()
@@ -157,9 +167,12 @@ class ResumenWorker @AssistedInject constructor(
         if (porUsuario) {
             trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
             resumenes.fallar(resumenId, Resumen.CANCELADO, null)
+            guardados?.borrar()
         } else {
+            // Las partes ya resumidas se conservan: al reanudarse no se vuelven a generar.
             trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
             resumenes.avance(resumenId, "")
+            Notificaciones.avisarSiLimite(applicationContext, this@ResumenWorker, idNotificacion + 10_001, nombreAudio)
         }
     }
 
@@ -168,7 +181,7 @@ class ResumenWorker @AssistedInject constructor(
         lineas: List<com.vozclara.app.resumen.LineaTranscripcion>, propia: com.vozclara.app.resumen.PlantillaPropia?,
     ): String {
         if (local.ocupado) informarEtapa(texto(R.string.resumen_etapa_esperando))
-        fun resumidor(limite: Int) = Resumidor(textos, limite) { pet: PeticionLlm, alTexto ->
+        fun resumidor(limite: Int) = Resumidor(textos, limite, guardados, modeloId) { pet: PeticionLlm, alTexto ->
             local.generar(modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }).texto
         }
         val id = inputData.getLong(CLAVE_RESUMEN, -1)
@@ -196,6 +209,11 @@ class ResumenWorker @AssistedInject constructor(
 
     private fun informar(f: Float, fase: FaseResumen) {
         progresoActual = f
+        // El ritmo se mide desde la última parte que llegó al instante (al reanudar, las ya guardadas no se generan):
+        // si no, el tiempo restante saldría demasiado optimista.
+        val ahora = System.currentTimeMillis()
+        if (inicioRitmo == 0L || ahora - ultimoInforme < 1000) { progresoBase = f; inicioRitmo = ahora }
+        ultimoInforme = ahora
         informarEtapa(when (fase) {
             FaseResumen.Directo -> texto(R.string.resumen_etapa_generando)
             is FaseResumen.Parte -> texto(R.string.resumen_etapa_parte, fase.n, fase.total)
@@ -205,8 +223,12 @@ class ResumenWorker @AssistedInject constructor(
 
     private fun informarEtapa(etapa: String) {
         etapaActual = etapa
-        runBlocking { trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, progresoActual, etapa, null) }
-        runCatching { runBlocking { setForeground(primerPlano(progresoActual, etapa)) } }
+        // Por partes: con al menos una hecha, lo que queda al ritmo de las anteriores.
+        val transcurrido = System.currentTimeMillis() - inicioRitmo
+        val hecho = progresoActual - progresoBase
+        val restante = if (inicioRitmo > 0 && hecho >= 0.1f) (transcurrido / hecho * (1 - progresoActual) / 1000).toLong() else null
+        runBlocking { trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, progresoActual, etapa, restante) }
+        runCatching { runBlocking { setForeground(primerPlano(progresoActual, conRestante(applicationContext, etapa, restante))) } }
     }
 
     private fun avisarCambio(c: CambioProveedor) {

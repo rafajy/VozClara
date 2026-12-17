@@ -420,6 +420,8 @@
     <string name="notif_transcribiendo">Transcribiendo «%1$s»</string>
     <string name="notif_transcripcion_lista">Transcripción lista</string>
     <string name="notif_transcripcion_error">No se pudo transcribir</string>
+    <string name="notif_limite_titulo">Pausado por el límite de Android</string>
+    <string name="notif_limite_texto">«%1$s» ha llegado al límite de 6 horas de proceso en segundo plano que Android permite al día. Lo hecho está guardado y seguirá donde se quedó; abre VozClara para que continúe antes.</string>
     <string name="etapa_en_cola">En cola, esperando su turno…</string>
     <string name="etapa_cancelando">Cancelando…</string>
     <string name="etapa_preparando">Preparando el audio…</string>
@@ -427,7 +429,15 @@
     <string name="etapa_transcribiendo">Transcribiendo…</string>
     <string name="etapa_transcribiendo_pct">Transcribiendo… %1$d %%</string>
     <string name="progreso_pct">%1$d %%</string>
-    <string name="progreso_restante">%1$d %% · quedan unos %2$s</string>
+    <string name="progreso_restante">%1$d %% · quedan ≈%2$s</string>
+    <string name="tiempo_h_min">%1$d h %2$d min</string>
+    <string name="tiempo_min">%1$d min</string>
+    <string name="tiempo_h">%1$d h</string>
+    <string name="largo_titulo">Audio largo</string>
+    <string name="largo_texto">En el móvil tardará unos %1$s. Puedes cerrar la app mientras tanto: si Android para el trabajo, lo hecho se guarda y seguirá donde se quedó.</string>
+    <string name="largo_nube">Con un servicio de la nube tardaría solo unos minutos (elige «Nube» en el modo Medio).</string>
+    <string name="largo_transcribir">Transcribir en el móvil</string>
+    <string name="notif_restante">%1$s · quedan ≈%2$s</string>
     <string name="vista_previa">Vista previa</string>
     <string name="trabajo_interrumpido">Se interrumpió porque la app se cerró</string>
     <string name="trabajo_error_audio">El audio ya no existe</string>
@@ -843,6 +853,7 @@
     <string name="tratar_aviso_duracion">Esta herramienta cambia la duración: las marcas de tiempo posteriores se desplazan en el audio tratado.</string>
     <string name="notif_tratando">Tratando «%1$s»</string>
     <string name="trabajo_tipo_tratar">Tratar</string>
+    <string name="trabajo_tipo_resumir">Resumir</string>
     <string name="analisis_titulo">Análisis</string>
     <string name="analisis_analizar">Analizar</string>
     <string name="analisis_analizando">Analizando…</string>

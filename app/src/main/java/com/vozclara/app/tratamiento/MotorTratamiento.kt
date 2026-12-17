@@ -23,6 +23,8 @@ import com.vozclara.nativo.OyenteDsp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.vozclara.app.reproductor.ControlReproductor
 import com.vozclara.app.reproductor.VersionAudio
@@ -72,19 +74,33 @@ class MotorTratamiento @Inject constructor(
      * Renderiza la cadena activa de [audio]. Devuelve la versión vigente (null si no hay operaciones: se borra la tratada).
      * [progreso] recibe (0–1, índice de la operación en curso o −1 al decodificar/guardar).
      */
-    suspend fun render(audio: Audio, progreso: (Float, Int) -> Unit, cancelado: () -> Boolean): VersionTratada? {
+    suspend fun render(audio: Audio, progreso: (Float, Int) -> Unit, cancelado: () -> Boolean): VersionTratada? =
+        // Un render a la vez: al sustituir un trabajo de tratar (REPLACE), el anterior aún termina su paso nativo y
+        // escribiría en la misma carpeta y el mismo punto de control que el nuevo.
+        turnoRender.withLock { renderSolo(audio, progreso, cancelado) }
+
+    private suspend fun renderSolo(audio: Audio, progreso: (Float, Int) -> Unit, cancelado: () -> Boolean): VersionTratada? {
         val ops = dao.activas(audio.id)
         if (ops.isEmpty()) { borrarVersiones(audio.id); return null }
         val firmas = ops.indices.map { firma(ops.subList(0, it + 1)) }
         val final = firmas.last()
         val actual = dao.version(audio.id)?.takeIf { archivoVersion(it).exists() }
         if (actual?.firmaCadena == final) return actual
-        // Siempre desde el original: partir del WAV de 16 bits de la versión anterior haría que el resultado dependiera
-        // del historial (recortes a ±1 y recuantización acumulados).
-        val desde = 0
-        val trabajo = File(cache, "render_${audio.id}").apply { deleteRecursively(); mkdirs() }
+        // Nunca desde el WAV de 16 bits de la versión anterior (el resultado dependería del historial por los recortes a ±1
+        // y la recuantización): desde el original o desde el punto de control en float32 (bloque 2, D2), que guarda el
+        // audio tras el prefijo más largo de la cadena ya calculado. Añadir una operación al final solo calcula esa, y un
+        // render parado por el sistema sigue desde la última operación terminada.
+        val trabajo = File(cache, "render_${audio.id}")
+        val punto = synchronized(enCurso) {
+            enCurso += audio.id
+            // Solo se guarda el punto de control del último audio tratado (un .f32 de 2 h en estéreo ocupa 2,8 GB).
+            cache.listFiles()?.filter { it.name.startsWith(PREFIJO_RENDER) && it != trabajo && idRender(it) !in enCurso }?.forEach { it.deleteRecursively() }
+            trabajo.mkdirs()
+            PuntoTratamiento.leer(trabajo, firmas)
+        }
+        if (punto == null) trabajo.listFiles()?.forEach { it.deleteRecursively() }
         // Antes de decodificar: un audio largo necesita varios GB (dos .f32 + el WAV) y fallaría a mitad tras mucho rato.
-        val necesarios = espacioNecesario(audio.duracionMs, audio.frecuencia, audio.canales)
+        val necesarios = espacioNecesario(audio.duracionMs, audio.frecuencia, audio.canales) - (punto?.pcm?.archivo?.length() ?: 0L)
         // Incluye las cachés que Android puede liberar (de otras apps); si falla, el espacio libre sin más.
         val libres = runCatching {
             val sm = contexto.getSystemService(android.os.storage.StorageManager::class.java)
@@ -95,15 +111,25 @@ class MotorTratamiento @Inject constructor(
                 if (asignables >= necesarios && cache.usableSpace < necesarios) sm.allocateBytes(uuid, necesarios)
             }
         }.getOrDefault(cache.usableSpace)
-        if (libres < necesarios) { trabajo.deleteRecursively(); throw SinEspacioTratamiento(necesarios, libres) }
+        if (libres < necesarios) {
+            synchronized(enCurso) { enCurso -= audio.id }
+            trabajo.deleteRecursively()
+            throw SinEspacioTratamiento(necesarios, libres)
+        }
         try {
+            val desde = punto?.hechas ?: 0
+            if (punto != null) android.util.Log.i("VozClaraTratar", "Render desde el punto de control: $desde de ${ops.size} operaciones")
             val pasosTotales = ops.drop(desde).sumOf { op -> Herramienta.de(op.tipo)?.let { h -> h.pasos(Herramienta.completar(h, valores(op))).size } ?: 0 }
-            val pesoTotal = 1f + pasosTotales + 0.5f
+            val pesoTotal = (if (punto == null) 1f else 0f) + pasosTotales + 0.5f
             var hecho = 0f
-            val origen = archivos.absoluta(audio.rutaOriginal)
-            var pcm = decodificar(origen, File(trabajo, "a.f32"), null, null, { p -> progreso(p / pesoTotal, -1) }, cancelado)
-            hecho += 1f
-            var otro = File(trabajo, "b.f32")
+            var pcm = punto?.pcm ?: run {
+                val origen = archivos.absoluta(audio.rutaOriginal)
+                decodificar(origen, File(trabajo, "a.f32"), null, null, { p -> progreso(p / pesoTotal, -1) }, cancelado).also {
+                    hecho += 1f
+                    PuntoTratamiento.guardar(trabajo, PuntoTratamiento.ORIGINAL, it)
+                }
+            }
+            var otro = File(trabajo, if (pcm.archivo.name == "a.f32") "b.f32" else "a.f32")
             for (i in desde until ops.size) {
                 val op = ops[i]
                 val h = Herramienta.de(op.tipo) ?: continue
@@ -111,6 +137,8 @@ class MotorTratamiento @Inject constructor(
                 val quitados = mutableListOf<LongArray>()
                 for (paso in h.pasos(Herramienta.completar(h, valores(op)))) {
                     val base = hecho
+                    // Una operación de varios pasos puede escribir sobre el archivo del punto de control: deja de valer.
+                    PuntoTratamiento.invalidarSiUsa(trabajo, otro)
                     val r = aplicarPaso(
                         pcm, otro, paso,
                         op.tramoInicioMs?.let { it * pcm.frecuencia / 1000 } ?: -1L,
@@ -128,6 +156,7 @@ class MotorTratamiento @Inject constructor(
                     hecho += 1f
                 }
                 if (h.cambiaDuracion) dao.guardarQuitados(op.id, MapaTiempos(quitados).aJson())
+                PuntoTratamiento.guardar(trabajo, firmas[i], pcm)
             }
             if (cancelado()) throw CancellationException()
             val wav = File(archivos.carpeta(audio.id), "tratado_$final.wav")
@@ -146,7 +175,9 @@ class MotorTratamiento @Inject constructor(
             limpiarArchivos(audio.id, final)
             return dao.version(audio.id)
         } finally {
-            trabajo.deleteRecursively()
+            // Se conserva el punto de control (el .f32 de la cadena hecha) y se borra el resto.
+            PuntoTratamiento.soloPunto(trabajo)
+            synchronized(enCurso) { enCurso -= audio.id }
         }
     }
 
@@ -317,6 +348,7 @@ class MotorTratamiento @Inject constructor(
     }
 
     suspend fun borrarVersiones(audioId: Long) {
+        borrarRender(cache, audioId)
         antesDeBorrar(audioId, null)
         dao.borrarVersiones(audioId)
         limpiarArchivos(audioId, null)
@@ -397,6 +429,43 @@ class MotorTratamiento @Inject constructor(
     }
 
     companion object {
+        const val PREFIJO_RENDER = "render_"
+
+        /** Audios con un render en marcha (su carpeta de trabajo no se toca al limpiar). */
+        private val enCurso = HashSet<Long>()
+
+        private val turnoRender = Mutex()
+
+        /** Un punto de control sin usar se borra al arrancar pasado este tiempo (puede ocupar varios GB). */
+        const val CADUCIDAD_PUNTO_MS = 24L * 3600_000
+
+        /** Al borrar un audio para siempre: su carpeta de render (salvo que se esté renderizando ahora). */
+        fun borrarRender(cache: File, audioId: Long) {
+            synchronized(enCurso) { if (audioId !in enCurso) File(cache, "$PREFIJO_RENDER$audioId").deleteRecursively() }
+        }
+
+        private fun idRender(f: File): Long? = f.name.removePrefix(PREFIJO_RENDER).toLongOrNull()
+
+        /**
+         * Al arrancar: borra lo que dejó un proceso anterior en la caché de tratamiento, salvo los puntos de control
+         * válidos de audios que siguen existiendo y de menos de [CADUCIDAD_PUNTO_MS]. Solo toca archivos anteriores a
+         * [anterioresA] (un render reanudado al arrancar escribe archivos nuevos) y nada de un render en marcha.
+         */
+        fun limpiarCache(cache: File, anterioresA: Long, audioExiste: (Long) -> Boolean) {
+            for (d in cache.listFiles().orEmpty()) synchronized(enCurso) {
+                val id = idRender(d)
+                when {
+                    id != null && id in enCurso -> Unit
+                    id != null && d.isDirectory && audioExiste(id) &&
+                        PuntoTratamiento.guardadoEn(d) >= anterioresA - CADUCIDAD_PUNTO_MS -> {
+                        val conservar = PuntoTratamiento.archivosConservados(d)
+                        d.listFiles().orEmpty().filter { it.name !in conservar && it.lastModified() < anterioresA }.forEach { it.deleteRecursively() }
+                    }
+                    d.lastModified() < anterioresA -> d.deleteRecursively()
+                }
+            }
+        }
+
         /** Trozos de IA que se calculan a la vez (cada uno con su red) y hilos de cada red. */
         const val PARALELO_IA = 3
 

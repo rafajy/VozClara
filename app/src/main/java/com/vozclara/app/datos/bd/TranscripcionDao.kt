@@ -59,6 +59,14 @@ interface TranscripcionDao {
     @Query("DELETE FROM transcripcion WHERE id = :id")
     suspend fun borrar(id: Long)
 
+    /** Último segmento guardado (punto de control de la transcripción reanudable). */
+    @Query("SELECT MAX(id) FROM segmento WHERE transcripcionId = :id")
+    suspend fun ultimoSegmentoId(id: Long): Long?
+
+    /** Al reanudar: quita lo del tramo que quedó a medias. */
+    @Query("DELETE FROM segmento WHERE transcripcionId = :id AND id > :ultimo")
+    suspend fun borrarSegmentosTras(id: Long, ultimo: Long)
+
     /** Borra transcripciones a medias (cierre del proceso durante el trabajo). */
     @Query("DELETE FROM transcripcion WHERE enCurso = 1 AND id NOT IN (SELECT resultadoId FROM trabajo WHERE resultadoId IS NOT NULL AND estado IN ('EN_COLA','EN_CURSO'))")
     suspend fun borrarHuerfanas()

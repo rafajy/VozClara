@@ -26,6 +26,7 @@ class ColaTrabajos @Inject constructor(
     private val trabajos: TrabajoDao,
     private val transcripciones: TranscripcionDao,
     private val resumenes: com.vozclara.app.datos.bd.ResumenDao,
+    private val archivos: com.vozclara.app.datos.archivos.ArchivosAudio,
 ) {
     private val wm by lazy { WorkManager.getInstance(contexto) }
 
@@ -119,8 +120,19 @@ class ColaTrabajos @Inject constructor(
         }
         wm.cancelWorkById(java.util.UUID.fromString(id))
         // Si aún no había empezado, el worker no llega a marcarlo: se marca aquí.
-        if (t != null && t.estado == Trabajo.EN_COLA) trabajos.terminar(id, Trabajo.CANCELADO, null, null)
+        if (t != null && t.estado == Trabajo.EN_COLA) {
+            trabajos.terminar(id, Trabajo.CANCELADO, null, null)
+            // Una transcripción parada por el sistema espera en la cola con lo ya hecho: se borra con su punto de control.
+            t.resultadoId?.let { borrarAMedias(it) }
+        }
         return t != null && t.estado == Trabajo.EN_CURSO
+    }
+
+    /** Borra la transcripción [id] y su punto de control si quedó a medias. */
+    suspend fun borrarAMedias(id: Long) {
+        val tr = transcripciones.obtener(id)?.takeIf { it.enCurso } ?: return
+        transcripciones.borrar(tr.id)
+        PuntoAsr.archivo(archivos.carpeta(tr.audioId), tr.id).delete()
     }
 
     suspend fun limpiarTerminados() = trabajos.limpiarTerminados()

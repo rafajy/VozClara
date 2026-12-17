@@ -75,7 +75,7 @@ class CopiaSeguridad @Inject constructor(
             val ficheros = buildList {
                 File(raiz, "audios").walkTopDown()
                     .onEnter { it == File(raiz, "audios") || !it.name.startsWith(".") }
-                    .filter { it.isFile && it.name != ArchivosAudio.NOMBRE_PCM16K && !it.name.startsWith(ArchivosAudio.PREFIJO_PCM16K_TRATADO) }
+                    .filter { it.isFile && it.name != ArchivosAudio.NOMBRE_PCM16K && !it.name.startsWith(ArchivosAudio.PREFIJO_PCM16K_TRATADO) && !it.name.startsWith("reanudar_") }
                     .forEach { add(it) }
                 File(raiz, PERFILES).takeIf { it.isFile }?.let { add(it) }
                 if (incluirModelos) File(raiz, "modelos").walkTopDown().filter { it.isFile && !it.name.endsWith(".parcial") }.forEach { add(it) }

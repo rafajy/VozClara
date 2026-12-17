@@ -12,6 +12,7 @@ import com.vozclara.app.motores.asr.AjustesTranscripcion
 import com.vozclara.app.motores.asr.Cpu
 import com.vozclara.app.motores.asr.Eleccion
 import com.vozclara.app.motores.asr.SelectorMotores
+import com.vozclara.app.motores.asr.EstimacionTiempo
 import com.vozclara.app.motores.modelos.EstadoModelo
 import com.vozclara.app.motores.modelos.GestorModelos
 import com.vozclara.app.motores.modelos.ModeloWhisper
@@ -57,7 +58,17 @@ sealed interface AvisoTranscribir {
         val proveedores: List<Proveedor>, val opciones: OpcionesAsr, val desdeMs: Long?, val hastaMs: Long?,
         val hablantes: OpcionesHablantes? = null,
     ) : AvisoTranscribir
+    /** Audio largo en el móvil: tardará unos [segundos]; [hayNube]: hay servicios de nube conectados (mucho más rápidos). */
+    data class Largo(
+        val segundos: Long, val hayNube: Boolean, val opciones: OpcionesAsr, val desdeMs: Long?, val hastaMs: Long?,
+        val hablantes: OpcionesHablantes? = null,
+        /** Audio de la estimación (puede cambiar el audio activo con el diálogo abierto). */
+        val audioId: Long = -1,
+    ) : AvisoTranscribir
 }
+
+/** Estimación (s) a partir de la cual se avisa antes de transcribir en el móvil. */
+private const val AVISO_LARGO_S = 30 * 60L
 
 /** Proveedor conectado con su uso de hoy (para elegirlo y ver cuánto cupo le queda). */
 data class ProveedorConUso(val proveedor: Proveedor, val uso: EstadoUso)
@@ -164,12 +175,17 @@ class TranscripcionViewModel @Inject constructor(
             ultima = Triple(id, desdeMs to hastaMs, conHablantes)
             val a = global.ajustes.first() ?: return@launch
             // Lee /sys, comprueba archivos y descifra claves: fuera del hilo principal.
+            var duracionPedida = 0L
+            var hayNube = false
             val e = withContext(Dispatchers.IO) {
                 val duracion = audios.obtener(id)?.duracionMs ?: 0L
+                duracionPedida = if (desdeMs != null && hastaMs != null) hastaMs - desdeMs else duracion
+                val conf = nube.configurados(nube.claves.guardadas.value)
+                hayNube = conf.isNotEmpty()
                 val contextoNube = ContextoNube(
-                    catalogo = nube.catalogo, ajustes = a.nube, configurados = nube.configurados(nube.claves.guardadas.value),
+                    catalogo = nube.catalogo, ajustes = a.nube, configurados = conf,
                     usos = nube.contador.estados(), hayRed = hayRed(),
-                    duracionMs = if (desdeMs != null && hastaMs != null) hastaMs - desdeMs else duracion,
+                    duracionMs = duracionPedida,
                 )
                 SelectorMotores.elegir(modo.value, a.transcripcion, modelos.catalogo, modelos::instalado, Cpu.nucleosGrandes(), contextoNube, conHablantes)
             }
@@ -180,7 +196,14 @@ class TranscripcionViewModel @Inject constructor(
                 if (falta != null) { _aviso.value = falta; return@launch }
             }
             when (e) {
-                is Eleccion.Local -> { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
+                is Eleccion.Local -> {
+                    // Un audio de horas en el móvil puede tardar mucho: se avisa antes con la estimación (bloque 2).
+                    val estimado = if (duracionPedida >= EstimacionTiempo.AVISO_DESDE_MS)
+                        EstimacionTiempo.segundos(duracionPedida, modelos.modelo(e.opciones.modelo), a.mediciones) else null
+                    if (estimado != null && estimado >= AVISO_LARGO_S) {
+                        _aviso.value = AvisoTranscribir.Largo(estimado, hayNube, e.opciones, desdeMs, hastaMs, hablantes, id)
+                    } else { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
+                }
                 is Eleccion.Nube -> {
                     val cadena = e.opciones.nube.mapNotNull { nube.proveedor(it) }
                     // «Avisar antes de enviar a la nube» (Privacidad): se confirma siempre con el primero de la cadena.
@@ -224,5 +247,14 @@ class TranscripcionViewModel @Inject constructor(
     fun estadoModelo(id: String): EstadoModelo = estadosModelos.value[id] ?: EstadoModelo.NoDescargado
     fun cancelar(t: Trabajo) { viewModelScope.launch { cola.cancelar(t.id) } }
     fun cerrarAviso() { _aviso.value = null }
+
+    /** Acepta transcribir en el móvil un audio largo pese a lo que tardará. */
+    fun aceptarLargo(av: AvisoTranscribir.Largo) {
+        _aviso.value = null
+        viewModelScope.launch {
+            val id = av.audioId.takeIf { it > 0 } ?: audioId.first() ?: return@launch
+            cola.encolarTranscripcion(id, av.opciones, av.desdeMs, av.hastaMs, av.hablantes)
+        }
+    }
     suspend fun duracionActivo(): Long = audioId.first()?.let { audios.obtener(it)?.duracionMs } ?: 0L
 }

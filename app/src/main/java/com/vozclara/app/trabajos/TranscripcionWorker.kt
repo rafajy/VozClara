@@ -102,7 +102,10 @@ class TranscripcionWorker @AssistedInject constructor(
     }
 
     private suspend fun transcribir(): Result = withContext(Dispatchers.IO) {
-        if (trabajos.obtener(idTrabajo)?.estado == Trabajo.CANCELADO) return@withContext Result.success()
+        trabajos.obtener(idTrabajo)?.takeIf { it.estado == Trabajo.CANCELADO }?.let { t ->
+            t.resultadoId?.let { cola.borrarAMedias(it) }
+            return@withContext Result.success()
+        }
         val audioId = inputData.getLong(CLAVE_AUDIO, -1)
         val opciones = runCatching { ColaTrabajos.leerOpciones(inputData.getString(CLAVE_OPCIONES).orEmpty()) }.getOrNull()
         val opcionesHablantes = inputData.getString(CLAVE_HABLANTES)?.let { runCatching { ColaTrabajos.leerHablantes(it) }.getOrNull() }
@@ -148,19 +151,26 @@ class TranscripcionWorker @AssistedInject constructor(
             val desde = desdeOrig?.let { mapa?.aTratado(it) ?: it }?.coerceAtMost(duracion) ?: 0L
             val hasta = hastaOrig?.let { mapa?.aTratado(it) ?: it }?.takeIf { it > desde }?.coerceAtMost(duracion) ?: duracion
             val esFragmento = desde > 0 || hasta < duracion
-            transcripcionId = transcripciones.insertar(
+            val enNube = opciones.nube.isNotEmpty()
+            val opcionesJson = ColaTrabajos.escribirOpciones(opciones)
+            val fuente = if (tratada != null) Transcripcion.FUENTE_TRATADO else Transcripcion.FUENTE_ORIGINAL
+            // Reanudación (bloque 2): si este mismo trabajo ya transcribió una parte antes de que el sistema lo parara o
+            // se cerrara el proceso, se sigue desde su último tramo completo en vez de empezar de cero.
+            val reanudada = reanudable(audio.id, enNube, opcionesJson, fuente, wav.name, desde, hasta)
+            val reanudarDesde = reanudada?.second
+            transcripcionId = reanudada?.first ?: transcripciones.insertar(
                 Transcripcion(
                     audioId = audio.id,
                     motor = opciones.nube.firstOrNull() ?: motor.id,
                     modelo = opciones.nube.firstOrNull()?.let { opciones.modelosNube[it] } ?: opciones.modelo,
                     fragmentoInicioMs = (desdeOrig ?: 0L).takeIf { esFragmento },
                     fragmentoFinMs = (hastaOrig ?: audio.duracionMs).takeIf { esFragmento },
-                    fuente = if (tratada != null) Transcripcion.FUENTE_TRATADO else Transcripcion.FUENTE_ORIGINAL,
-                    opcionesJson = ColaTrabajos.escribirOpciones(opciones),
+                    fuente = fuente,
+                    opcionesJson = opcionesJson,
                 ),
             )
             trabajos.ponerResultado(idTrabajo, transcripcionId)
-            val enNube = opciones.nube.isNotEmpty()
+            val punto = PuntoAsr.archivo(archivos.carpeta(audio.id), transcripcionId)
             if (enNube) {
                 etapa(ETAPA_NUBE + opciones.nube.first(), PESO_PREPARAR, null)
                 runCatching { setForeground(primerPlano(PESO_PREPARAR, texto(R.string.etapa_enviando))) }
@@ -171,26 +181,41 @@ class TranscripcionWorker @AssistedInject constructor(
 
             val inicioAsr = System.currentTimeMillis()
             val finAsr = if (opcionesHablantes != null) 1f - PESO_HABLANTES else 1f
-            val resultado = coroutineScope {
-                // Los segmentos llegan desde el hilo nativo: se guardan en orden con un canal.
-                val canal = Channel<SegmentoAsr>(Channel.UNLIMITED)
+            val idT = transcripcionId
+            val p0 = reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, 0f) } ?: 0f
+            val resultado = if (reanudarDesde != null && reanudarDesde >= hasta) {
+                // Ya estaba todo transcrito: solo faltaban los hablantes.
+                com.vozclara.app.motores.asr.ResultadoAsr(motor.id, opciones.modelo, emptyList())
+            } else coroutineScope {
+                // Los segmentos llegan desde el hilo nativo: se guardan en orden con un canal. Un Long marca el fin de un
+                // tramo: se guarda el punto de control cuando ya están escritos todos sus segmentos.
+                val canal = Channel<Any>(Channel.UNLIMITED)
                 val guardador = launch {
-                    for (s in canal) transcripciones.insertarSegmentos(listOf(aEntidad(transcripcionId, aOriginal(s, mapa))))
+                    for (x in canal) when (x) {
+                        is SegmentoAsr -> transcripciones.insertarSegmentos(listOf(aEntidad(idT, aOriginal(x, mapa))))
+                        is Long -> runCatching { PuntoAsr.guardar(punto, PuntoAsr(x, transcripciones.ultimoSegmentoId(idT) ?: 0L, wav.name)) }
+                    }
                 }
                 fun avance(p: Float, etapa: String) {
-                    val total = PESO_PREPARAR + p * (finAsr - PESO_PREPARAR)
+                    // Al reanudar, el motor cuenta solo lo que falta: se pasa a progreso del total, y el tiempo restante
+                    // se calcula con el ritmo de esta ejecución.
+                    val pt = reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, p) } ?: p
+                    val total = PESO_PREPARAR + pt * (finAsr - PESO_PREPARAR)
                     val transcurrido = System.currentTimeMillis() - inicioAsr
-                    val restante = if (p > 0.03f) ((transcurrido / p) * (1 - p) / 1000).toLong() else null
+                    val hecho = pt - p0
+                    val restante = if (hecho > 0.03f) ((transcurrido / hecho) * (1 - pt) / 1000).toLong() else null
                     actualizar(etapa, total, restante)
                 }
                 try {
-                    val pcm = AudioPcm(wav, duracion, desde, hasta)
+                    val pcm = AudioPcm(wav, duracion, reanudarDesde ?: desde, hasta)
                     if (enNube) {
                         nube.transcribir(pcm, opciones, { p, prov ->
                             avance(p, prov?.let { ETAPA_NUBE + it.id } ?: ETAPA_TRANSCRIBIENDO)
                         }, { s -> canal.trySend(s) }, ::avisarCambio)
                     } else {
-                        motor.transcribir(pcm, opciones, { p, _ -> avance(p, ETAPA_TRANSCRIBIENDO) }, { s -> canal.trySend(s) })
+                        motor.transcribir(pcm, opciones, { p, _ -> avance(p, ETAPA_TRANSCRIBIENDO) }, { s -> canal.trySend(s) }) { fin ->
+                            canal.trySend(fin)
+                        }
                     }
                 } finally {
                     canal.close()
@@ -211,10 +236,10 @@ class TranscripcionWorker @AssistedInject constructor(
             terminarBien(transcripcionId, audio.id, inicio, avisoHablantes)
             Result.success()
         } catch (e: CancellationException) {
-            marcarParada(transcripcionId)
+            marcarParada(transcripcionId, audio.id)
             throw e
         } catch (e: InterruptedException) {
-            marcarParada(transcripcionId)
+            marcarParada(transcripcionId, audio.id)
             Result.failure()
         } catch (e: Throwable) {
             com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Transcripción", e)
@@ -233,7 +258,7 @@ class TranscripcionWorker @AssistedInject constructor(
                 else -> texto(R.string.trabajo_error_generico)
             }
             withContext(NonCancellable) {
-                transcripcionId?.let { transcripciones.borrar(it) }
+                transcripcionId?.let { transcripciones.borrar(it); PuntoAsr.archivo(archivos.carpeta(audio.id), it).delete() }
                 trabajos.terminar(idTrabajo, Trabajo.ERROR, mensaje, null)
             }
             Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_error), mensaje,
@@ -245,6 +270,7 @@ class TranscripcionWorker @AssistedInject constructor(
     /** [aviso]: la transcripción se guardó, pero sin hablantes (motivo); se muestra en Trabajos y en la notificación. */
     private suspend fun terminarBien(transcripcionId: Long, audioId: Long, inicio: Long, aviso: String? = null) {
         transcripciones.activar(transcripcionId, audioId, System.currentTimeMillis() - inicio)
+        PuntoAsr.archivo(archivos.carpeta(audioId), transcripcionId).delete()
         trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
         val nota = aviso?.let { texto(R.string.trabajo_sin_hablantes, it) }
         trabajos.terminar(idTrabajo, Trabajo.HECHO, nota, transcripcionId)
@@ -339,19 +365,52 @@ class TranscripcionWorker @AssistedInject constructor(
     }
 
     /**
-     * Parada: borra la transcripción a medias. Si la pidió el usuario queda «cancelada»; si la paró el sistema
-     * (memoria, batería, restricciones), vuelve a la cola y WorkManager la reanudará.
+     * Si este trabajo dejó una transcripción a medias con punto de control válido (mismo audio, opciones, fuente y
+     * versión tratada [origen]; solo en el móvil), devuelve (id, ms desde el que seguir) tras quitar lo del tramo que quedó a medias.
+     * Si dejó una que no sirve (p. ej. de la nube), la borra.
      */
-    private suspend fun marcarParada(transcripcionId: Long?) = withContext(NonCancellable) {
-        transcripcionId?.let { transcripciones.borrar(it) }
+    private suspend fun reanudable(audioId: Long, enNube: Boolean, opcionesJson: String, fuente: String, origen: String, desde: Long, hasta: Long): Pair<Long, Long>? {
+        val previa = trabajos.obtener(idTrabajo)?.resultadoId?.let { transcripciones.obtener(it) } ?: return null
+        if (!previa.enCurso || previa.audioId != audioId) return null
+        val archivo = PuntoAsr.archivo(archivos.carpeta(audioId), previa.id)
+        val punto = PuntoAsr.leer(archivo)
+        if (punto == null || enNube || previa.opcionesJson != opcionesJson || previa.fuente != fuente ||
+            punto.origen != origen || punto.hastaMs <= desde || punto.hastaMs > hasta
+        ) {
+            transcripciones.borrar(previa.id)
+            archivo.delete()
+            return null
+        }
+        // Con todo transcrito no se toca nada (los segmentos pueden haberse rehecho ya con hablantes).
+        if (punto.hastaMs < hasta) transcripciones.borrarSegmentosTras(previa.id, punto.ultimoSegmentoId)
+        android.util.Log.i("VozClaraAsr", "Transcripción reanudada desde ${punto.hastaMs / 1000} s")
+        return previa.id to punto.hastaMs
+    }
+
+    /**
+     * Parada. Si la pidió el usuario queda «cancelada» y se borra la transcripción a medias. Si la paró el sistema
+     * (memoria, batería, restricciones, límite de 6 h de Android), vuelve a la cola y WorkManager la reanudará: con
+     * punto de control se conserva lo hecho (seguirá desde ahí); sin él, se borra.
+     */
+    private suspend fun marcarParada(transcripcionId: Long?, audioId: Long? = null) = withContext(NonCancellable) {
         val t = trabajos.obtener(idTrabajo)
         // Cancelar desde la notificación no pasa por ColaTrabajos: WorkManager ya habrá dejado el trabajo como CANCELLED.
         val canceladoEnWm = runCatching {
             androidx.work.WorkManager.getInstance(applicationContext).getWorkInfoByIdFlow(id).first()?.state == WorkInfo.State.CANCELLED
         }.getOrDefault(false)
         val porUsuario = t == null || t.estado == Trabajo.CANCELADO || t.etapa == ColaTrabajos.ETAPA_CANCELANDO || canceladoEnWm
+        val punto = if (transcripcionId != null && audioId != null) PuntoAsr.archivo(archivos.carpeta(audioId), transcripcionId) else null
+        if (transcripcionId != null && (porUsuario || punto == null || PuntoAsr.leer(punto) == null)) {
+            transcripciones.borrar(transcripcionId)
+            punto?.delete()
+        }
+        // Cancelada mientras esperaba turno tras una parada del sistema: lo hecho antes tampoco se conserva.
+        if (porUsuario && transcripcionId == null) t?.resultadoId?.let { cola.borrarAMedias(it) }
         if (porUsuario) trabajos.terminar(idTrabajo, Trabajo.CANCELADO, null, null)
-        else trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
+        else {
+            trabajos.actualizar(idTrabajo, Trabajo.EN_COLA, 0f, "", null)
+            Notificaciones.avisarSiLimite(applicationContext, this@TranscripcionWorker, idAviso + 2, nombreAudio)
+        }
     }
 
     /** «Groq ha agotado el cupo de hoy; uso Mistral» (notificación aparte, que no desaparece sola). */
@@ -403,7 +462,7 @@ class TranscripcionWorker @AssistedInject constructor(
             etapa.startsWith(ETAPA_NUBE) -> texto(R.string.etapa_nube_pct, nube.nombre(etapa.removePrefix(ETAPA_NUBE)), (progreso * 100).toInt())
             else -> texto(R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
         }
-        runCatching { kotlinx.coroutines.runBlocking { setForeground(primerPlano(progreso, textoEtapa)) } }
+        runCatching { kotlinx.coroutines.runBlocking { setForeground(primerPlano(progreso, conRestante(applicationContext, textoEtapa, restante))) } }
     }
 
     private fun primerPlano(progreso: Float, textoEtapa: String) = Notificaciones.primerPlano(

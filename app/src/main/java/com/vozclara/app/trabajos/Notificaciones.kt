@@ -118,4 +118,31 @@ object Notificaciones {
             .build()
         runCatching { nm.notify(id, n) }
     }
+
+    /**
+     * Android 15+ limita los servicios en primer plano de procesado a 6 h cada 24 h. Si el trabajo se paró por eso,
+     * avisa: lo hecho está guardado y seguirá (al abrir la app, Android le da más tiempo).
+     */
+    fun avisarSiLimite(contexto: Context, trabajo: androidx.work.ListenableWorker, id: Int, nombre: String) {
+        // El límite existe desde Android 15 (y getStopReason desde Android 12).
+        if (Build.VERSION.SDK_INT < 35 || trabajo.stopReason != androidx.work.WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) return
+        avisar(contexto, id, contexto.getString(R.string.notif_limite_titulo), contexto.getString(R.string.notif_limite_texto, nombre),
+            R.drawable.ic_notif_transcribir)
+    }
+}
+
+/** «Transcribiendo… 40 % · quedan unos 25 min» para la notificación ([restanteS] null = sin estimación aún). */
+fun conRestante(contexto: Context, texto: String, restanteS: Long?): String {
+    if (restanteS == null) return texto
+    return contexto.getString(R.string.notif_restante, texto, textoDuracion(contexto, restanteS))
+}
+
+/** «45 min», «2 h», «1 h 20 min» (redondeado al minuto por arriba). */
+fun textoDuracion(contexto: Context, segundos: Long): String {
+    val min = ((segundos + 59) / 60).coerceAtLeast(1)
+    return when {
+        min < 60 -> contexto.getString(R.string.tiempo_min, min)
+        min % 60 == 0L -> contexto.getString(R.string.tiempo_h, min / 60)
+        else -> contexto.getString(R.string.tiempo_h_min, min / 60, min % 60)
+    }
 }

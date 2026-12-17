@@ -196,6 +196,16 @@ private fun ColumnScope.ContenidoTranscribir(
                     confirmButton = { TextButton(onClick = { vm.aceptarPrivacidad(av) }) { Text(stringResource(R.string.nube_privacidad_aceptar)) } },
                     dismissButton = { TextButton(onClick = vm::cerrarAviso) { Text(stringResource(R.string.cancelar)) } },
                 )
+                is AvisoTranscribir.Largo -> AlertDialog(
+                    onDismissRequest = vm::cerrarAviso,
+                    title = { Text(stringResource(R.string.largo_titulo)) },
+                    text = {
+                        val tiempo = textoTiempo(av.segundos)
+                        Text(stringResource(R.string.largo_texto, tiempo) + if (av.hayNube) "\n\n" + stringResource(R.string.largo_nube) else "")
+                    },
+                    confirmButton = { TextButton(onClick = { vm.aceptarLargo(av) }) { Text(stringResource(R.string.largo_transcribir)) } },
+                    dismissButton = { TextButton(onClick = vm::cerrarAviso) { Text(stringResource(R.string.cancelar)) } },
+                )
             }
         }
 
@@ -273,7 +283,7 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, nombreProveedor:
             LinearProgressIndicator(progress = { t.progreso }, modifier = Modifier.fillMaxWidth())
             val pct = (t.progreso * 100).roundToInt()
             Text(
-                t.restanteS?.let { stringResource(R.string.progreso_restante, pct, Formato.duracion(it * 1000)) } ?: stringResource(R.string.progreso_pct, pct),
+                t.restanteS?.let { stringResource(R.string.progreso_restante, pct, textoTiempo(it)) } ?: stringResource(R.string.progreso_pct, pct),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -514,4 +524,11 @@ private fun OpcionesDeHablantes(modo: ModoUso, h: AjustesHablantes, cambiar: ((A
     FilaInterruptor(stringResource(R.string.opcion_voces_conocidas), stringResource(R.string.opcion_voces_conocidas_desc), h.reconocerConocidas) { v ->
         cambiar { it.copy(reconocerConocidas = v) }
     }
+}
+
+/** «unas 2 h 10 min» / «unos 25 min» para avisos de tiempo. */
+@Composable
+fun textoTiempo(segundos: Long): String {
+    androidx.compose.ui.platform.LocalConfiguration.current // se recompone si cambia el idioma
+    return com.vozclara.app.trabajos.textoDuracion(androidx.compose.ui.platform.LocalContext.current, segundos)
 }

@@ -52,7 +52,12 @@ class RepositorioAudios @Inject constructor(
     suspend fun borrarDefinitivo(ids: Collection<Long>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
         gestion.borrarDefinitivo(ids.toList())
-        ids.forEach { archivos.carpeta(it).deleteRecursively() }
+        val cacheTratamiento = File(contexto.cacheDir, "tratamiento")
+        ids.forEach {
+            archivos.carpeta(it).deleteRecursively()
+            // Su punto de control del tratamiento (puede ocupar varios GB).
+            com.vozclara.app.tratamiento.MotorTratamiento.borrarRender(cacheTratamiento, it)
+        }
     }
 
     suspend fun vaciarPapelera() = borrarDefinitivo(gestion.enPapelera().map { it.id })

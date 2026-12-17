@@ -17,8 +17,15 @@ sealed interface FaseResumen {
 class Resumidor(
     private val textos: TextosPrompt,
     private val maxTokensEntrada: Int,
+    /** Partes ya resumidas en un intento anterior (se leen en vez de generarse) y dónde guardar las nuevas. */
+    private val guardados: ParcialesGuardados? = null,
+    private val modelo: String = "",
     private val generar: suspend (PeticionLlm, (String) -> Unit) -> String,
 ) {
+    /** Una parte: la guardada si existe; si no, se genera y se guarda. */
+    private suspend fun parte(pet: PeticionLlm): String =
+        guardados?.leer(modelo, pet) ?: generar(pet) {}.also { guardados?.guardar(modelo, pet, it) }
+
     suspend fun resumir(
         p: PeticionResumen,
         lineas: List<LineaTranscripcion>,
@@ -41,7 +48,7 @@ class Resumidor(
         repeat(MAX_NIVELES) {
             parciales = trozos.mapIndexed { i, trozo ->
                 progreso((hechos.toFloat() / total).coerceAtMost(0.95f), FaseResumen.Parte(i + 1, trozos.size))
-                generar(Prompts.parcial(textos, p, trozo, i + 1, trozos.size, salidaParcial)) {}.also { hechos++ }
+                parte(Prompts.parcial(textos, p, trozo, i + 1, trozos.size, salidaParcial)).also { hechos++ }
             }
             if (parciales.sumOf { Prompts.tokens(it) + 8 } <= limite || parciales.size <= 1) {
                 progreso(hechos.toFloat() / (hechos + 1), FaseResumen.Final)

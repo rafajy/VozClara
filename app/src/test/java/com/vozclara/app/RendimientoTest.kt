@@ -19,7 +19,7 @@ import java.io.File
 class RendimientoTest {
     private val c = CatalogoModelos.desdeTexto(File("src/main/assets/catalogo_modelos.json").readText())
     private fun haz(modo: ModoUso, a: AjustesTranscripcion, minutos: Long) =
-        (SelectorMotores.elegir(modo, a, c, { it == "ggml-large-v3-turbo-q5_0" }, 4, ContextoNube(duracionMs = minutos * 60_000)) as Eleccion.Local).opciones.haz
+        (SelectorMotores.elegir(modo, a, c, { it == "ggml-large-v3-turbo-q8_0" }, 4, ContextoNube(duracionMs = minutos * 60_000)) as Eleccion.Local).opciones.haz
 
     @Test fun equilibradoUsaHaz1SoloEnAudiosLargos() {
         assertEquals(3, haz(ModoUso.SIMPLE, AjustesTranscripcion(), 30))

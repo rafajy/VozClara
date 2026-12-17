@@ -62,6 +62,8 @@ El **original nunca se modifica**: la app guarda las operaciones y crea una vers
 - **Voces conocidas**: en Texto, sobre el nombre de un hablante › «Guardar como voz conocida»; en otros audios se reconocerá por su nombre.
 - Para transcribir en el móvil hace falta un modelo de voz (Ajustes › Modelos de voz). «Rápido» es muy ágil; «Equilibrado» y «Preciso» dan mejor texto pero tardan más. **Ajustes › Rendimiento de voz › Medir ahora** te dice cuál conviene en tu móvil.
 - En el móvil, los **silencios se saltan** (más rápido y sin frases inventadas en las pausas). En audios de más de 30 min, «Equilibrado» usa una búsqueda más rápida.
+- El modelo recomendado es **Whisper Large v3 Turbo (q8_0)** (874 MB): en el móvil va más del doble de rápido que la versión q5_0. Si ya tenías la q5_0, se sigue usando hasta que descargues la q8_0 en Ajustes › Modelos de voz.
+- **Audios largos:** antes de transcribir en el móvil un audio de más de una hora, la app te dice cuánto tardará. Si Android para el trabajo (memoria, calor o su límite de 6 horas al día de proceso en segundo plano), **lo hecho se guarda** y sigue donde se quedó; lo mismo al tratar (desde la última operación terminada) y al resumir (las partes ya resumidas). La notificación muestra cuánto queda.
 
 ## 7. Ver texto
 

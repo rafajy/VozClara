@@ -26,7 +26,9 @@ class SelectorMotoresTest {
         assertEquals(6, e.opciones.hilos)
         val otro = elegir(ModoUso.SIMPLE, AjustesTranscripcion(), "ggml-base-q5_1") as Eleccion.Local
         assertEquals("ggml-base-q5_1", otro.opciones.modelo)
-        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-turbo-q5_0"), elegir(ModoUso.SIMPLE, AjustesTranscripcion()))
+        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-turbo-q8_0"), elegir(ModoUso.SIMPLE, AjustesTranscripcion()))
+        // Con los dos turbo, el predeterminado (q8_0: 2,3× más rápido en el móvil que q5_0).
+        assertEquals("ggml-large-v3-turbo-q8_0", (elegir(ModoUso.SIMPLE, AjustesTranscripcion(), "ggml-large-v3-turbo-q5_0", "ggml-large-v3-turbo-q8_0") as Eleccion.Local).opciones.modelo)
     }
 
     @Test fun simpleIgnoraParametrosAvanzados() {
@@ -66,6 +68,8 @@ class SelectorMotoresTest {
         // Calidad Equilibrado con el predeterminado en Rápido: el de Equilibrado si está; si no, se pide.
         val b = a.copy(calidad = CalidadAsr.EQUILIBRADO)
         assertEquals("ggml-large-v3-turbo-q8_0", (elegir(ModoUso.MEDIO, b, "ggml-base-q5_1", "ggml-large-v3-turbo-q8_0") as Eleccion.Local).opciones.modelo)
-        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-turbo-q5_0"), elegir(ModoUso.MEDIO, b, "ggml-base-q5_1"))
+        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-turbo-q8_0"), elegir(ModoUso.MEDIO, b, "ggml-base-q5_1"))
+        // Quien ya tenía turbo q5_0 lo sigue usando sin que se le pida descargar q8_0.
+        assertEquals("ggml-large-v3-turbo-q5_0", (elegir(ModoUso.MEDIO, b, "ggml-large-v3-turbo-q5_0") as Eleccion.Local).opciones.modelo)
     }
 }

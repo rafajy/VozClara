@@ -98,7 +98,7 @@ private fun TarjetaTrabajo(m: TrabajoMostrado, alCancelar: (() -> Unit)?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                stringResource(R.string.trabajo_titulo, stringResource(when (t.tipo) { Trabajo.TIPO_HABLANTES -> R.string.trabajo_tipo_hablantes; Trabajo.TIPO_TRATAR -> R.string.trabajo_tipo_tratar; else -> R.string.trabajo_tipo_transcribir }), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
+                stringResource(R.string.trabajo_titulo, stringResource(when (t.tipo) { Trabajo.TIPO_HABLANTES -> R.string.trabajo_tipo_hablantes; Trabajo.TIPO_TRATAR -> R.string.trabajo_tipo_tratar; Trabajo.TIPO_RESUMIR -> R.string.trabajo_tipo_resumir; else -> R.string.trabajo_tipo_transcribir }), m.nombreAudio ?: stringResource(R.string.audio_borrado)),
                 style = MaterialTheme.typography.titleMedium,
             )
             val estado = when (t.estado) {
@@ -107,7 +107,11 @@ private fun TarjetaTrabajo(m: TrabajoMostrado, alCancelar: (() -> Unit)?) {
                     ColaTrabajos.ETAPA_CANCELANDO -> stringResource(R.string.etapa_cancelando)
                     TranscripcionWorker.ETAPA_PREPARANDO -> stringResource(R.string.etapa_preparando)
                     TranscripcionWorker.ETAPA_CARGANDO -> stringResource(R.string.etapa_cargando)
-                    else -> t.restanteS?.let { stringResource(R.string.progreso_restante, (t.progreso * 100).roundToInt(), Formato.duracion(it * 1000)) }
+                    // Tratar y resumir guardan la etapa ya como texto; transcribir, como identificador.
+                    else -> if (t.tipo == Trabajo.TIPO_TRATAR || t.tipo == Trabajo.TIPO_RESUMIR) {
+                        val etapa = t.etapa.ifBlank { stringResource(R.string.etapa_preparando) }
+                        t.restanteS?.let { stringResource(R.string.notif_restante, etapa, com.vozclara.app.transcripcion.textoTiempo(it)) } ?: etapa
+                    } else t.restanteS?.let { stringResource(R.string.progreso_restante, (t.progreso * 100).roundToInt(), com.vozclara.app.transcripcion.textoTiempo(it)) }
                         ?: stringResource(R.string.etapa_transcribiendo)
                 }
                 Trabajo.HECHO -> t.error ?: stringResource(R.string.trabajo_estado_hecho)

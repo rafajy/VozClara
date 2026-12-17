@@ -35,6 +35,12 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
 
     override suspend fun transcribir(
         audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
+    ): ResultadoAsr = transcribir(audio, opciones, progreso, alSegmento) {}
+
+    /** Como [transcribir]; [alTramo] recibe el fin (ms) de cada tramo terminado, tras todos sus segmentos (punto de control). */
+    suspend fun transcribir(
+        audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
+        alTramo: (Long) -> Unit,
     ): ResultadoAsr = exclusivo.withLock {
         val archivo = modelos.archivo(opciones.modelo)
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
@@ -92,6 +98,7 @@ class MotorWhisperLocal @Inject constructor(private val modelos: GestorModelos) 
                 }
                 if (r == 1) return@withLock ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
                 if (r < 0) throw ErrorTranscripcion(FALLO_MOTOR)
+                alTramo(fin)
             }
             progreso(1f, null)
             ResultadoAsr(ID, opciones.modelo, segmentos)

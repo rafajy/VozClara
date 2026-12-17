@@ -40,10 +40,11 @@ class VozClaraApp : Application(), Configuration.Provider {
         ambito.launch {
             runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) }
             // Temporales de tratamiento (.f32, varios GB en audios largos) de un proceso anterior que se cerró a mitad:
-            // los de este proceso se crean después de [arranque].
+            // los de este proceso se crean después de [arranque]. Se conservan los puntos de control (bloque 2).
             runCatching {
-                // Se vuelve a mirar la fecha justo antes de borrar: un tratamiento reanudado al arrancar rehace su carpeta.
-                java.io.File(cacheDir, "tratamiento").listFiles()?.forEach { if (it.lastModified() < arranque) it.deleteRecursively() }
+                com.vozclara.app.tratamiento.MotorTratamiento.limpiarCache(java.io.File(cacheDir, "tratamiento"), arranque) { id ->
+                    archivos.carpeta(id).isDirectory
+                }
             }
             publicarAtajoGrabar()
         }
