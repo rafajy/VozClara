@@ -68,40 +68,53 @@ object DecodificadorAudio {
         var finEntrada = false
         var vacias = 0
         try {
-            while (true) {
-                if (!finEntrada) {
-                    val i = codec.dequeueInputBuffer(10_000)
-                    if (i >= 0) {
-                        val buf = codec.getInputBuffer(i)!!
-                        val n = ex.readSampleData(buf, 0)
-                        if (n < 0) {
-                            codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); finEntrada = true
-                        } else {
-                            codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance()
-                        }
+            // Bloque 5: se llenan todos los búferes de entrada libres y se vacían todas las salidas listas sin esperar;
+            // solo se espera (poco) si en una vuelta no avanzó nada. Antes: una entrada y hasta 10 ms de espera por
+            // salida, al paso del códec (un audio AAC de 55 min tardaba más de 90 s en prepararse).
+            bucle@ while (true) {
+                var avance = false
+                while (!finEntrada) {
+                    val i = codec.dequeueInputBuffer(0)
+                    if (i < 0) break
+                    val buf = codec.getInputBuffer(i)!!
+                    val n = ex.readSampleData(buf, 0)
+                    if (n < 0) {
+                        codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); finEntrada = true
+                    } else {
+                        codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance()
                     }
+                    avance = true
                 }
-                val o = codec.dequeueOutputBuffer(info, 10_000)
-                when {
-                    o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val f = codec.outputFormat
-                        frecuencia = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        canales = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        flotante = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                            f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                    }
-                    o == MediaCodec.INFO_TRY_AGAIN_LATER -> { if (finEntrada && ++vacias > 500) break }
-                    o >= 0 -> {
-                        vacias = 0
-                        val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN)
-                        buf.position(info.offset); buf.limit(info.offset + info.size)
-                        val n = if (flotante) info.size / 4 else info.size / 2
-                        if (muestras.size < n) muestras = FloatArray(n)
-                        if (flotante) buf.asFloatBuffer().get(muestras, 0, n)
-                        else { val sb = buf.asShortBuffer(); for (k in 0 until n) muestras[k] = sb.get(k) / 32768f }
-                        codec.releaseOutputBuffer(o, false)
-                        if (n > 0 && !bloque(muestras, n, frecuencia, canales)) break
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                while (true) {
+                    val o = codec.dequeueOutputBuffer(info, if (avance) 0 else 2_000)
+                    when {
+                        o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val f = codec.outputFormat
+                            frecuencia = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            canales = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            flotante = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                                f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                            avance = true
+                        }
+                        o == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            // ≈5 s sin salida tras el fin de la entrada: el códec no entregará más.
+                            if (finEntrada && !avance && ++vacias > 2_500) break@bucle
+                            break
+                        }
+                        o >= 0 -> {
+                            vacias = 0
+                            avance = true
+                            val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN)
+                            buf.position(info.offset); buf.limit(info.offset + info.size)
+                            val n = if (flotante) info.size / 4 else info.size / 2
+                            if (muestras.size < n) muestras = FloatArray(n)
+                            if (flotante) buf.asFloatBuffer().get(muestras, 0, n)
+                            else { val sb = buf.asShortBuffer(); for (k in 0 until n) muestras[k] = sb.get(k) / 32768f }
+                            codec.releaseOutputBuffer(o, false)
+                            if (n > 0 && !bloque(muestras, n, frecuencia, canales)) break@bucle
+                            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break@bucle
+                        }
+                        else -> break // INFO_OUTPUT_BUFFERS_CHANGED (obsoleto): otra vuelta.
                     }
                 }
             }

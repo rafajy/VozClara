@@ -52,9 +52,13 @@ class PruebaRendimiento @Inject constructor(
         val lista = modelos.catalogo.whisper.filter { modelos.instalado(it.id) }.sortedBy { it.bytes }
         val audio = muestra() ?: return@withContext null
         if (lista.isEmpty()) return@withContext null
-        val wav = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
+        val completo = File(archivos.carpeta(audio.id), ArchivosAudio.NOMBRE_PCM16K)
         alProgreso(null, 0f)
-        if (!wav.isFile) PreparadorAsr.preparar(contexto, archivos.absoluta(audio.rutaOriginal), wav, {}, { false })
+        // Si el audio aún no está preparado, solo se decodifican los primeros segundos (antes, el audio entero: con uno
+        // de 55 min, más de 90 s en «Preparando el audio de muestra…»).
+        val wav = if (completo.isFile) completo else File(contexto.cacheDir, "muestra_medicion.wav").also {
+            PreparadorAsr.preparar(contexto, archivos.absoluta(audio.rutaOriginal), it, {}, { false }, MUESTRA_MS)
+        }
         val hastaMs = minOf(audio.duracionMs, MUESTRA_MS)
         val pcm = PreparadorAsr.leer(wav, 0, hastaMs)
         val segundosAudio = pcm.size / 16_000f

@@ -11,7 +11,14 @@ import com.vozclara.app.motores.asr.vivo.VadSilero
 import com.vozclara.app.motores.audio.PreparadorAsr
 import com.vozclara.app.motores.modelos.GestorModelos
 import dagger.hilt.android.qualifiers.ApplicationContext
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
@@ -58,56 +65,125 @@ class MotorParakeetLocal @Inject constructor(
         }
     }
 
+    // Bloque 5: el reconocedor (≈4 s de carga en el móvil) se guarda [REPOSO_MS] tras usarlo, como Gemma: la siguiente
+    // transcripción o medición empieza al momento. Los usos van por el turno de ASR (uno a la vez).
+    private class Guardado(val modelo: String, val hilos: Int, val rec: OfflineRecognizer)
+    private val bloqueo = Any()
+    private var guardado: Guardado? = null
+    private var ocupado = false
+    private var liberador: Job? = null
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private fun tomar(modelo: String, hilos: Int): OfflineRecognizer {
+        synchronized(bloqueo) {
+            liberador?.cancel(); liberador = null
+            val g = guardado
+            if (g != null && !ocupado && g.modelo == modelo && g.hilos == hilos) { ocupado = true; return g.rec }
+            if (g != null && !ocupado) { runCatching { g.rec.release() }; guardado = null }
+        }
+        val r = crear(modelo, hilos)
+        synchronized(bloqueo) { if (guardado == null) { guardado = Guardado(modelo, hilos, r); ocupado = true } }
+        return r
+    }
+
+    private fun devolver(rec: OfflineRecognizer) {
+        synchronized(bloqueo) {
+            val g = guardado
+            if (g == null || g.rec !== rec) { runCatching { rec.release() }; return }
+            ocupado = false
+            liberador?.cancel()
+            liberador = ambito.launch {
+                delay(REPOSO_MS)
+                synchronized(bloqueo) {
+                    if (!ocupado && guardado === g) { runCatching { g.rec.release() }; guardado = null; Log.i(TAG, "Parakeet descargado por reposo") }
+                }
+            }
+        }
+    }
+
+    /** Suelta el reconocedor guardado si nadie lo usa (antes de cargar Gemma o al borrar el modelo). */
+    fun liberar() {
+        synchronized(bloqueo) {
+            val g = guardado ?: return
+            if (ocupado) return
+            liberador?.cancel(); liberador = null
+            runCatching { g.rec.release() }; guardado = null
+        }
+    }
+
     suspend fun transcribir(
         audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
         alTramo: (Long) -> Unit,
     ): ResultadoAsr {
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MotorWhisperLocal.MODELO_NO_INSTALADO)
-        val rec = withContext(NonCancellable + Dispatchers.Default) { runCatching { crear(opciones.modelo, opciones.hilos) }.getOrNull() }
-            ?: throw ErrorTranscripcion(MotorWhisperLocal.MODELO_NO_CARGA)
         val trabajo = coroutineContext[Job]
+        val t0 = System.nanoTime()
+        // La carga va a la vez que la lectura y el VAD del primer tramo; fuera del trabajo, para que una cancelación no
+        // pierda el reconocedor a medio crear (se devuelve en el finally).
+        val cargando = ambito.async { runCatching { tomar(opciones.modelo, opciones.hilos) } }
+        var rec: OfflineRecognizer? = null
         try {
-            val trozos = Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b ->
-                a + Troceado.posicionMasSilenciosa(PreparadorAsr.leer(audio.wav16k, a, b), PreparadorAsr.FRECUENCIA)
+            val trozos = withContext(Dispatchers.IO) {
+                Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b ->
+                    a + Troceado.posicionMasSilenciosa(PreparadorAsr.leer(audio.wav16k, a, b), PreparadorAsr.FRECUENCIA)
+                }
             }
             val total = (audio.hastaMs - audio.desdeMs).coerceAtLeast(1)
             val segmentos = ArrayList<SegmentoAsr>()
-            for ((inicio, fin) in trozos) {
-                coroutineContext.ensureActive()
-                val pcm = withContext(Dispatchers.IO) { PreparadorAsr.leer(audio.wav16k, inicio, fin) }
-                val tramos = withContext(Dispatchers.Default) { tramosDeVoz(pcm, opciones.vad) }
-                val completo = withContext(Dispatchers.Default) {
-                    // Las llamadas a decode también desde núcleos rápidos (el hilo que llama trabaja con los del motor).
-                    Cpu.enNucleosRapidos(opciones.hilos, "parakeet tramo") { _ ->
-                        for ((k, t) in tramos.withIndex()) {
-                            if (trabajo?.isActive == false) return@enNucleosRapidos false
-                            val desdeMs = inicio + t.first * 1000L / PreparadorAsr.FRECUENCIA
-                            val hastaMs = inicio + t.second * 1000L / PreparadorAsr.FRECUENCIA
-                            for (s in transcribirTrozo(rec, pcm.copyOfRange(t.first, t.second), desdeMs, hastaMs, opciones)) {
-                                segmentos += s
-                                alSegmento(s)
-                                progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
-                            }
-                            progreso(((hastaMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
-                            if (k == tramos.lastIndex) progreso(((fin - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
-                        }
-                        true
+            var cancelado = false
+            coroutineScope {
+                // Lectura + VAD del tramo siguiente mientras se transcribe el actual.
+                fun preparar(k: Int) = trozos.getOrNull(k)?.let { (a, b) ->
+                    async(Dispatchers.Default) {
+                        val pcm = PreparadorAsr.leer(audio.wav16k, a, b)
+                        pcm to tramosDeVoz(pcm, opciones.vad)
                     }
                 }
-                if (!completo) return ResultadoAsr(MotorWhisperLocal.ID, opciones.modelo, segmentos, cancelado = true)
-                coroutineContext.ensureActive()
-                alTramo(fin)
+                var siguiente = preparar(0)
+                for ((k, tr) in trozos.withIndex()) {
+                    val (inicio, fin) = tr
+                    coroutineContext.ensureActive()
+                    val (pcm, tramos) = siguiente!!.await()
+                    siguiente = preparar(k + 1)
+                    val r = rec ?: (cargando.await().getOrNull() ?: throw ErrorTranscripcion(MotorWhisperLocal.MODELO_NO_CARGA)).also {
+                        rec = it
+                        Log.i(TAG, "Parakeet listo en ${(System.nanoTime() - t0) / 1_000_000} ms")
+                    }
+                    val completo = withContext(Dispatchers.Default) {
+                        // Las llamadas a decode también desde núcleos rápidos (el hilo que llama trabaja con los del motor).
+                        Cpu.enNucleosRapidos(opciones.hilos, "parakeet tramo") { _ ->
+                            for ((j, t) in tramos.withIndex()) {
+                                if (trabajo?.isActive == false) return@enNucleosRapidos false
+                                val desdeMs = inicio + t.first * 1000L / PreparadorAsr.FRECUENCIA
+                                val hastaMs = inicio + t.second * 1000L / PreparadorAsr.FRECUENCIA
+                                for (s in transcribirTrozo(r, pcm.copyOfRange(t.first, t.second), desdeMs, hastaMs, opciones)) {
+                                    segmentos += s
+                                    alSegmento(s)
+                                    progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
+                                }
+                                progreso(((hastaMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
+                                if (j == tramos.lastIndex) progreso(((fin - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
+                            }
+                            true
+                        }
+                    }
+                    if (!completo) { cancelado = true; siguiente?.cancel(); break }
+                    coroutineContext.ensureActive()
+                    alTramo(fin)
+                }
             }
+            if (cancelado) return ResultadoAsr(MotorWhisperLocal.ID, opciones.modelo, segmentos, cancelado = true)
+            Log.i(TAG, "Parakeet: ${total / 1000} s de audio en ${(System.nanoTime() - t0) / 1_000_000} ms")
             progreso(1f, null)
             return ResultadoAsr(MotorWhisperLocal.ID, opciones.modelo, segmentos)
         } finally {
-            withContext(NonCancellable) { runCatching { rec.release() } }
+            withContext(NonCancellable) { (rec ?: cargando.await().getOrNull())?.let { devolver(it) } }
         }
     }
 
     /** Segundos de audio por segundo de cálculo con [pcm] (para «Rendimiento de voz › Medir ahora»); null si falla. */
     fun medir(modelo: String, pcm: FloatArray, hilos: Int): Float? {
-        val rec = runCatching { crear(modelo, hilos) }.getOrNull() ?: return null
+        val rec = runCatching { tomar(modelo, hilos) }.getOrNull() ?: return null
         return try {
             Cpu.enNucleosRapidos(hilos, "parakeet medir") { _ ->
                 val t = System.nanoTime()
@@ -117,7 +193,7 @@ class MotorParakeetLocal @Inject constructor(
                 if (seg > 0f) pcm.size / PreparadorAsr.FRECUENCIA.toFloat() / seg else null
             }
         } finally {
-            rec.release()
+            devolver(rec)
         }
     }
 
@@ -158,5 +234,10 @@ class MotorParakeetLocal @Inject constructor(
             detector?.liberar()
         }
         return TextoParakeet.tramos(probs, rms, pcm.size, v, PreparadorAsr.FRECUENCIA)
+    }
+
+    private companion object {
+        const val TAG = "VozClaraParakeet"
+        const val REPOSO_MS = 90_000L
     }
 }

@@ -18,11 +18,14 @@ object Cpu {
     }
 
     /** Índices de los núcleos «grandes»: los que llegan al menos al 70 % de la frecuencia máxima del SoC. */
-    fun indicesGrandes(): List<Int> {
+    fun indicesGrandes(): List<Int> = grandes
+
+    // Las frecuencias máximas no cambian: se leen una vez (enNucleosRapidos se llama a menudo, p. ej. por bloque).
+    private val grandes: List<Int> by lazy {
         val f = frecuencias()
-        if (f.isEmpty()) return emptyList()
+        if (f.isEmpty()) return@lazy emptyList()
         val max = f.maxOf { it.second }
-        return f.filter { it.second >= max * 0.7 }.map { it.first }
+        f.filter { it.second >= max * 0.7 }.map { it.first }
     }
 
     /** Núcleos «grandes» (2–8). */

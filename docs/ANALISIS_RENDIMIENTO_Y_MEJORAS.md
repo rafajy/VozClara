@@ -184,4 +184,42 @@ LiteRT-LM no tiene versión más nueva en Maven (0.20.1). Quedan para más adela
 | Perfil «Podcast» (43 s) | ≈20 s | Paso IA 5,2 s, total ≈5,5 s |
 
 Observación: «Medir ahora» convierte entero a 16 kHz el audio activo si aún no lo estaba (con uno de 55 min tardó más de
-90 s en «Preparando el audio de muestra…»). El WAV queda guardado y sirve luego para transcribir, así que no se pierde.
+90 s en «Preparando el audio de muestra…»). Desde c21 solo se decodifican los 20 s de la muestra (a la caché).
+
+---
+
+## 7. Bloque 5 · velocidad (2026-12-17, compilación 21)
+
+| Etapa | Cuello de botella visto | Cambio |
+|---|---|---|
+| Preparar audio (AAC/MP3 → 16 kHz) | Bucle del códec al paso: una entrada y hasta 10 ms de espera por salida; una escritura a disco por trama | Entradas y salidas sin esperas, escritura con búfer; «Medir ahora» solo decodifica 20 s |
+| Parakeet | 4 de los 6 s eran la carga del modelo; VAD antes de transcribir cada tramo | Modelo guardado 90 s, carga en paralelo con el VAD, VAD del tramo siguiente en paralelo |
+| IA del tratamiento | Lotes al paso: cada lote esperaba al trozo del núcleo más lento | Cola de trabajo con hasta 8 redes |
+| Hablantes | Parte del cálculo fuera de los núcleos rápidos | Todo en núcleos rápidos y tiempos al registro |
+| Resumen | 11 s de carga de Gemma después de transcribir | Precarga en la GPU durante los últimos ≈20 s de la transcripción |
+
+Descartado por ahora (ver `DECISIONES.md`): i8mm en whisper, NNAPI, `Session.clone()` y NPU.
+
+### Medido en el móvil (c21)
+
+`largo_10min.m4a` (10 min, AAC 48 kHz mono, voces de prueba) con «Hacerlo todo»: **≈4,5 min en total**.
+
+| Etapa | Tiempo | Nota |
+|---|---|---|
+| Importar | ≈60 s | Sobre todo, decodificar para analizar |
+| Tratamiento: decodificar | **65 s** | ≈2,3 ms por trama AAC. Hipótesis: lo que cuesta es cada vuelta al códec (en otro proceso), no el cálculo; falta registrar `codec.name` y el tiempo en `dequeue*`. No hay medida de antes y después con el mismo archivo. **El cuello de botella que queda** |
+| Tratamiento: IA (8 redes) | 67 s | RTF 0,11 (en c20, 0,12 con un audio de 43 s) |
+| Tratamiento: resto | 5 s | |
+| Transcribir (Parakeet) | 45 s | 29,7 s de Parakeet (20× tiempo real) más la preparación del WAV de 16 kHz |
+| Hablantes | 22 s | 10,8 s de segmentación y 10,8 s de huellas (118 ventanas) |
+| Precarga de Gemma | 9,8 s | Terminó antes que los hablantes: el resumen empezó sin esperar |
+| Resumen | 67 s | Lectura de 2.408 fichas a 316/s; generación de 732 fichas a 12,4/s con MTP |
+
+Parakeet con el modelo guardado: segunda transcripción de 43 s en 2,1 s (listo en 0,25 s). La primera tras un rato
+tardó 12 s: el modelo se vuelve a leer del almacenamiento.
+
+**Siguiente mejora propuesta (bloque 6)**: decodificar en paralelo por tramos (varios MediaCodec con `seekTo`, cada uno
+desde poco antes de su tramo y descartando lo anterior), o tramas grandes de audio (`queueInputBuffers`, Android 15+). La
+espera es por vuelta, no por cálculo, así que varios decodificadores a la vez irían casi tantas veces más rápido. Afecta
+a importar, tratar y transcribir: con una grabación de 55 min, unos 5 min menos por paso. Además, la transcripción
+prepara el WAV tratado (PCM escrito por la propia app) con MediaCodec: leerlo directamente ahorraría ≈15 s por 10 min.

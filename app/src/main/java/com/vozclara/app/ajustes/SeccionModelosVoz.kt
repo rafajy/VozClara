@@ -60,6 +60,7 @@ class ModelosVozViewModel @Inject constructor(
     private val global: EstadoGlobal,
     private val hablantes: HablanteDao,
     private val llmLocal: com.vozclara.app.motores.llm.MotorLlmLocal,
+    private val parakeet: com.vozclara.app.motores.asr.MotorParakeetLocal,
 ) : ViewModel() {
     /** Huella de voz para reconocer hablantes (fase 08). */
     val huella: ModeloWhisper? get() = gestor.huella
@@ -81,6 +82,7 @@ class ModelosVozViewModel @Inject constructor(
     fun borrar(id: String) {
         viewModelScope.launch {
             if (gestor.catalogo.llm.any { it.id == id }) llmLocal.liberar()
+            if (gestor.catalogo.whisper.any { it.id == id && !it.esWhisper }) parakeet.liberar()
             gestor.borrar(id)
         }
     }

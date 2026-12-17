@@ -75,6 +75,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private val hablantes: MotorHablantesLocal,
     private val hablanteDao: HablanteDao,
     private val flujo: FlujoAutomatico,
+    private val llm: com.vozclara.app.motores.llm.MotorLlmLocal,
     private val tratamiento: TratamientoDao,
 ) : CoroutineWorker(contexto, parametros) {
 
@@ -83,6 +84,16 @@ class TranscripcionWorker @AssistedInject constructor(
     /** Los avisos finales usan otro id: WorkManager borra la notificación de primer plano al terminar. */
     private val idAviso = idNotificacion + 10_000
     private var nombreAudio = ""
+    /** Modelo local del resumen que sigue en el flujo (para precargarlo); null si no hay. */
+    @Volatile private var resumenPrevisto: String? = null
+    @Volatile private var precargaPedida = false
+
+    private fun quizaPrecargar(restanteS: Long?) {
+        val m = resumenPrevisto ?: return
+        if (precargaPedida || restanteS == null || restanteS > PRECARGA_LLM_S) return
+        precargaPedida = true
+        llm.precargar(m)
+    }
     private var ultimaActualizacion = 0L
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -202,6 +213,16 @@ class TranscripcionWorker @AssistedInject constructor(
                         REPETIR_TRAMO -> transcripciones.borrarSegmentosTras(idT, ultimoTramo)
                     }
                 }
+                // Bloque 5: si el flujo sigue con un resumen local, Gemma se carga (≈10 s) cuando quedan unos 20 s de
+                // transcripción, en la GPU y a la vez, en lugar de después.
+                // Con hablantes después, la precarga espera al final de esa etapa (si no, Gemma se descargaría por reposo).
+                resumenPrevisto = try {
+                    inputData.getString(ColaTrabajos.CLAVE_FLUJO)?.let { flujo.resumenLocalPrevisto(FlujoAutomatico.decodificar(it)) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
                 fun avance(p: Float, etapa: String) {
                     // Al reanudar, el motor cuenta solo lo que falta: se pasa a progreso del total, y el tiempo restante
                     // se calcula con el ritmo de esta ejecución.
@@ -210,6 +231,8 @@ class TranscripcionWorker @AssistedInject constructor(
                     val transcurrido = System.currentTimeMillis() - inicioAsr
                     val hecho = pt - p0
                     val restante = if (hecho > 0.03f) ((transcurrido / hecho) * (1 - pt) / 1000).toLong() else null
+                    // Al final (p = 1) también, por si el progreso saltó sin pasar por «quedan ≤ 20 s».
+                    if (opcionesHablantes == null) quizaPrecargar(if (p >= 0.999f) 0L else restante)
                     actualizar(etapa, total, restante)
                 }
                 try {
@@ -347,7 +370,12 @@ class TranscripcionWorker @AssistedInject constructor(
             val modeloHuella = hablantes.modeloHuella()
             val conocidas = hablanteDao.voces().filter { it.modelo == modeloHuella }
                 .mapNotNull { v -> VocesConocidas.huella(v)?.let { HuellaConocida(v.id, it) } }
-            val r = hablantes.diarizar(pcm, o, conocidas) { p -> actualizar(ETAPA_HABLANTES, desde + p * (1f - desde) * 0.95f, null) }
+            val inicio = System.currentTimeMillis()
+            val r = hablantes.diarizar(pcm, o, conocidas) { p ->
+                if (p >= 0.999f) quizaPrecargar(0L)
+                else if (p > 0.05f) quizaPrecargar(((System.currentTimeMillis() - inicio) / p * (1 - p) / 1000).toLong())
+                actualizar(ETAPA_HABLANTES, desde + p * (1f - desde) * 0.95f, null)
+            }
             r.turnos to r.hablantes
         }
         coroutineContext.ensureActive()
@@ -478,6 +506,8 @@ class TranscripcionWorker @AssistedInject constructor(
     companion object {
         /** Marca en el canal de segmentos: el tramo en curso se repite sin VAD (se borra lo que dio). */
         private val REPETIR_TRAMO = Any()
+        /** Segundos de transcripción que quedan cuando se empieza a cargar Gemma para el resumen que sigue. */
+        private const val PRECARGA_LLM_S = 20L
         const val CLAVE_AUDIO = "audio"
         const val CLAVE_OPCIONES = "opciones"
         const val CLAVE_DESDE = "desde"

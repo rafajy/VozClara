@@ -41,6 +41,7 @@ import javax.inject.Singleton
 class MotorLlmLocal @Inject constructor(
     @ApplicationContext private val contexto: Context,
     private val modelos: GestorModelos,
+    private val parakeet: com.vozclara.app.motores.asr.MotorParakeetLocal,
 ) {
     private val turno = Mutex()
     private var motor: Engine? = null
@@ -50,6 +51,8 @@ class MotorLlmLocal @Inject constructor(
         private set
     /** true si se cargó con decodificación especulativa (MTP). */
     @Volatile var especulativa: Boolean = false
+    /** Ajuste de MTP con el que se pidió la carga actual (si MTP falló y cargó sin él, no se recarga en cada uso). */
+    @Volatile private var mtpPedido: Boolean = false
         private set
 
     /**
@@ -149,6 +152,33 @@ class MotorLlmLocal @Inject constructor(
         }
     }
 
+    /**
+     * Bloque 5: carga [modeloId] en segundo plano si no lo está y hay memoria libre de sobra (lo pide la transcripción
+     * cuando le quedan unos segundos y sigue un resumen local). Si el turno está ocupado, no hace nada. Se descarga
+     * igual que tras un uso (reposo).
+     */
+    fun precargar(modeloId: String) {
+        ambito.launch {
+            if (modeloCargado == modeloId || !modelos.instalado(modeloId)) return@launch
+            parakeet.liberar()
+            val libre = runCatching {
+                val am = contexto.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.let { if (it.lowMemory) 0L else it.availMem }
+            }.getOrDefault(0L)
+            if (libre < RAM_LIBRE_PRECARGA) { Log.i(TAG, "Sin precarga de Gemma: ${libre shr 20} MB libres"); return@launch }
+            if (!turno.tryLock()) return@launch
+            try {
+                val t = System.nanoTime()
+                runCatching { cargar(modeloId) {} }
+                    .onSuccess { Log.i(TAG, "Gemma precargado en ${(System.nanoTime() - t) / 1_000_000} ms") }
+                    .onFailure { Log.w(TAG, "Precarga de Gemma fallida", it) }
+                programarLiberacion()
+            } finally {
+                turno.unlock()
+            }
+        }
+    }
+
     /** Libera el modelo (al borrarlo o si falta memoria). */
     suspend fun liberar() = turno.withLock { cerrar() }
 
@@ -163,7 +193,9 @@ class MotorLlmLocal @Inject constructor(
     private fun cargar(modeloId: String, alCargar: () -> Unit): Engine {
         // Si el usuario cambió «Generación acelerada», se recarga para que el cambio valga ya (no solo tras el reposo).
         val quiereMtp = com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp
-        motor?.takeIf { modeloCargado == modeloId && especulativa == quiereMtp }?.let { return it }
+        motor?.takeIf { modeloCargado == modeloId && mtpPedido == quiereMtp }?.let { return it }
+        // Parakeet guardado y libre: se suelta antes (≈0,7 GB) para dejar sitio a Gemma.
+        parakeet.liberar()
         cerrar()
         val archivo = modelos.archivo(modeloId)
         if (!modelos.instalado(modeloId)) throw IllegalStateException(FALTA_MODELO)
@@ -195,7 +227,7 @@ class MotorLlmLocal @Inject constructor(
             try {
                 // Hilos que cree el motor (CPU) en los núcleos rápidos permitidos.
                 com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(4, "gemma") { e.initialize() }
-                motor = e; modeloCargado = modeloId; backend = nombre; especulativa = mtp
+                motor = e; modeloCargado = modeloId; backend = nombre; especulativa = mtp; mtpPedido = quiereMtp
                 if (mtp) mtpCargo = true
                 tokensContexto = tam
                 Log.i(TAG, "Gemma cargado con $nombre ($tam tokens${if (mtp) ", MTP" else ""})")
@@ -222,6 +254,8 @@ class MotorLlmLocal @Inject constructor(
         /** «12 GB» de RAM se ven como ≈11,2 GB. */
         private const val RAM_CONTEXTO_GRANDE = 10_500L shl 20
         private const val REPOSO_MS = 90_000L
+        /** Memoria libre mínima para precargar Gemma mientras se transcribe (el modelo ocupa ≈2,5 GB). */
+        private const val RAM_LIBRE_PRECARGA = 4L shl 30
         const val FALTA_MODELO = "falta_modelo"
         const val NO_CARGA = "no_carga"
 

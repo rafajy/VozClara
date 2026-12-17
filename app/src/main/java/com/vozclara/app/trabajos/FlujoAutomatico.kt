@@ -142,6 +142,27 @@ class FlujoAutomatico @Inject constructor(
         cola.encolarTranscripcion(audioId, opciones.copy(conHablantes = hablantes != null, usarTratado = a.transcripcion.usarTratado), null, null, hablantes, flujo = codificar(resto))
     }
 
+    /**
+     * Modelo local con el que se hará el resumen si [pasos] lo incluye y no irá a la nube (para precargarlo mientras se
+     * transcribe); null si no.
+     */
+    suspend fun resumenLocalPrevisto(pasos: List<PasoFlujo>): String? {
+        if (PasoFlujo.RESUMIR !in pasos) return null
+        val a = ajustes()
+        val local = (listOfNotNull(CatalogoModelos.llmPredeterminado(modelos.catalogo)) + modelos.catalogo.llm).firstOrNull { modelos.instalado(it.id) }?.id
+            ?: return null
+        val e = SelectorResumen.elegir(
+            ModoUso.SIMPLE, a.resumen, nube.catalogo, a.nube, nube.configurados(nube.claves.guardadas.value), nube.contador.estados(),
+            Red.nubeDisponible(contexto, a.rendimiento.nubeSoloWifi), local, modelos::instalado,
+        )
+        return when (e) {
+            is EleccionResumen.Local -> e.modelo.takeIf { modelos.instalado(it) }
+            is EleccionResumen.Nube ->
+                e.respaldoLocal?.takeIf { e.cadena.none { id -> sinAvisoPendiente(id, a) } && modelos.instalado(it) }
+            else -> null
+        }
+    }
+
     private suspend fun resumir(audioId: Long, nombre: String) {
         val a = ajustes()
         val t = transcripciones.observarActiva(audioId).first() ?: return detener(nombre, R.string.flujo_sin_resumir, MainActivity.ACCION_ABRIR_RESUMIR)

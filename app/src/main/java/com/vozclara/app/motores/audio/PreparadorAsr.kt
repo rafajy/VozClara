@@ -16,9 +16,14 @@ object PreparadorAsr {
     const val FRECUENCIA = 16_000
     private const val CABECERA = 44
 
-    /** Crea (o reutiliza si es más reciente que el original) el WAV de 16 kHz. [progreso] 0–1. Devuelve su duración en ms. */
-    fun preparar(contexto: Context, original: File, destino: File, progreso: (Float) -> Unit, cancelado: () -> Boolean): Long {
-        if (destino.isFile && destino.lastModified() >= original.lastModified() && destino.length() > CABECERA) {
+    /**
+     * Crea (o reutiliza si es más reciente que el original) el WAV de 16 kHz. [progreso] 0–1. Devuelve su duración en ms.
+     * [hastaMs]: solo los primeros ms (muestra para «Medir ahora»; entonces no se reutiliza un WAV anterior).
+     */
+    fun preparar(
+        contexto: Context, original: File, destino: File, progreso: (Float) -> Unit, cancelado: () -> Boolean, hastaMs: Long = 0L,
+    ): Long {
+        if (hastaMs <= 0 && destino.isFile && destino.lastModified() >= original.lastModified() && destino.length() > CABECERA) {
             return duracionMs(destino)
         }
         val temporal = File(destino.parentFile, destino.name + ".tmp")
@@ -30,15 +35,21 @@ object PreparadorAsr {
         var leidasEntrada = 0L
         var mono = FloatArray(0)
         var cancelada = false
-        RandomAccessFile(temporal, "rw").use { raf ->
-            raf.setLength(0)
-            raf.write(ByteArray(CABECERA))
+        val limite = if (hastaMs > 0) hastaMs * FRECUENCIA / 1000 else Long.MAX_VALUE
+        // Bloque 5: escritura con búfer (antes, una escritura al disco por cada trama del códec).
+        java.io.BufferedOutputStream(java.io.FileOutputStream(temporal), 1 shl 18).use { out ->
+            out.write(ByteArray(CABECERA))
+            var bytes = ByteArray(0)
             fun escribir(m: FloatArray) {
-                if (m.isEmpty()) return
-                val bb = ByteBuffer.allocate(m.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-                for (x in m) bb.putShort((x.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
-                raf.write(bb.array())
-                escritas += m.size
+                val n = minOf(m.size.toLong(), limite - escritas).toInt()
+                if (n <= 0) return
+                if (bytes.size < n * 2) bytes = ByteArray(n * 2)
+                for (i in 0 until n) {
+                    val v = (m[i].coerceIn(-1f, 1f) * 32767f).roundToInt()
+                    bytes[2 * i] = v.toByte(); bytes[2 * i + 1] = (v shr 8).toByte()
+                }
+                out.write(bytes, 0, n * 2)
+                escritas += n
             }
             try {
                 DecodificadorAudio.decodificar(pistas) { bloque, n, frec, canales ->
@@ -59,15 +70,14 @@ object PreparadorAsr {
                     val r = remuestreador
                     escribir(if (r == null) mono.copyOf(muestras) else r.procesar(mono, muestras))
                     if (durTotalUs > 0 && frec > 0) progreso((leidasEntrada * 1_000_000.0 / frec / durTotalUs).toFloat().coerceIn(0f, 1f))
-                    true
+                    escritas < limite
                 }
                 remuestreador?.let { escribir(it.terminar()) }
             } finally {
                 remuestreador?.close()
             }
-            raf.seek(0)
-            raf.write(EscritorWav.cabeceraWav(FRECUENCIA, 1, 16, escritas * 2))
         }
+        RandomAccessFile(temporal, "rw").use { raf -> raf.seek(0); raf.write(EscritorWav.cabeceraWav(FRECUENCIA, 1, 16, escritas * 2)) }
         if (cancelada) { temporal.delete(); throw InterruptedException("cancelado") }
         destino.delete()
         temporal.renameTo(destino)

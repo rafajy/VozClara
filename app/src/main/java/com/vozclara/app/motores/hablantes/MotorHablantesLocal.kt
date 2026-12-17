@@ -76,8 +76,12 @@ class MotorHablantesLocal @Inject constructor(
             val ventanas = ArrayList<Pair<Long, Long>>()
             val vectores = ArrayList<FloatArray?>()
             var bloque = audio.desdeMs
+            var nsSegmentar = 0L; var nsHuellas = 0L
+            // Bloque 5: todo el cálculo en núcleos rápidos (el hilo que llama también calcula con ONNX Runtime).
+            com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(hilos, "hablantes bloques") { _ ->
             while (bloque < audio.hastaMs) {
-                coroutineContext.ensureActive()
+                trabajo?.ensureActive()
+                val tSeg = System.nanoTime()
                 val fin = minOf(audio.hastaMs, bloque + BLOQUE_MS)
                 val muestras = PreparadorAsr.leer(audio.wav16k, bloque, fin)
                 val base = (bloque - audio.desdeMs).toFloat() / total
@@ -90,7 +94,7 @@ class MotorHablantesLocal @Inject constructor(
                     }
                         ?.let { p -> (0 until p.size / 2).map { p[2 * it] * 1000 / PreparadorAsr.FRECUENCIA to p[2 * it + 1] * 1000 / PreparadorAsr.FRECUENCIA } }
                 } else null
-                coroutineContext.ensureActive()
+                trabajo?.ensureActive()
                 if (segmentador != 0L && propios == null) {
                     // Un solo método por audio: tras un fallo, el diarizador también en los bloques siguientes.
                     android.util.Log.w("VozClaraHablantes", "Segmentación en C++ fallida: se usa el diarizador")
@@ -100,8 +104,10 @@ class MotorHablantesLocal @Inject constructor(
                 val tramos = propios ?: diarizador().process(muestras).sortedBy { it.start }
                     .map { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
                 progreso(base + peso * 0.4f)
+                val tHuellas = System.nanoTime()
+                nsSegmentar += tHuellas - tSeg
                 for ((n, t) in tramos.withIndex()) {
-                    coroutineContext.ensureActive()
+                    trabajo?.ensureActive()
                     val ini = t.first
                     val dura = t.second - ini
                     if (dura <= 0) continue
@@ -114,8 +120,14 @@ class MotorHablantesLocal @Inject constructor(
                     }
                     progreso(base + peso * (0.4f + 0.6f * (n + 1) / tramos.size))
                 }
+                nsHuellas += System.nanoTime() - tHuellas
                 bloque = fin
             }
+            }
+            android.util.Log.i(
+                "VozClaraHablantes",
+                "${(audio.hastaMs - audio.desdeMs) / 1000} s de audio: segmentación ${nsSegmentar / 1_000_000} ms · huellas ${nsHuellas / 1_000_000} ms (${ventanas.size} ventanas)",
+            )
             agrupar(ventanas, vectores, opciones, conocidas)
         } finally {
             extractor.release()

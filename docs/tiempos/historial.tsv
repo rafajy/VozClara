@@ -224,3 +224,14 @@
 16	correccion3	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion3	6	Comprobación de las correcciones en el móvil	movil	12	9.7
 16	correccion3	7	Revisión e informe	revision	5	9.8
+16	correccion4	1	Análisis de las correcciones	dev	5	0.0
+16	correccion4	2.1	Núcleos: hilos según la CPU permitida y prioridad	dev	12	4.0
+16	correccion4	2.2	Parakeet: motor rápido de transcripción y descarga multiarchivo	dev	30	3.2
+16	correccion4	2.3	Tratamiento: IA con más redes de 1 hilo y tiempos por paso	dev	8	0.1
+16	correccion4	2.4	Resumen: medir velocidad de Gemma (GPU/CPU) y ajustes	dev	8	0.0
+16	correccion4	2.5	Tests y documentación	dev	8	1.6
+16	correccion4	3	Verificación interna (compilar, tests, lint)	dev	10	3.4
+16	correccion4	4	Compilación del APK	dev	5	0.7
+16	correccion4	5	Instalación y prueba de humo	movil	3	0.5
+16	correccion4	6	Comprobación de las correcciones en el móvil	movil	15	10.9
+16	correccion4	7	Revisión e informe	revision	5	10.5

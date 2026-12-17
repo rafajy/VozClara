@@ -284,48 +284,60 @@ class MotorTratamiento @Inject constructor(
                 BufferedOutputStream(FileOutputStream(salida), 1 shl 17).use { out ->
                     copiarTramas(raf, out, 0, ra, ch)
                     var cola: Array<FloatArray>? = null
-                    for (lote in inicios.chunked(nRedes)) {
-                        // Lectura en orden (un solo archivo), cálculo en paralelo (una red por hilo), escritura en orden.
-                        val entradas = lote.map { s ->
+                    // Bloque 5: cola de trabajo en vez de lotes al paso. Antes, cada lote de nRedes trozos esperaba al más
+                    // lento (los que caían en un núcleo pequeño). Ahora cada hilo toma una red libre y el trozo siguiente
+                    // en cuanto acaba: los núcleos rápidos hacen más trozos. Lectura y escritura siguen en orden.
+                    val libres = java.util.concurrent.ArrayBlockingQueue<RedMejora>(nRedes).apply { addAll(redes) }
+                    class Pendiente(val s: Long, val ca: Long, val x: FloatArray, val futuro: java.util.concurrent.Future<Array<FloatArray>>)
+                    val enCurso = ArrayDeque<Pendiente>()
+                    var siguiente = 0
+                    fun enviar() {
+                        while (siguiente < inicios.size && enCurso.size < 2 * nRedes) {
+                            val s = inicios[siguiente++]
                             val ca = max(0L, s - contexto); val cb = min(total, min(s + nucleo, rb) + contexto)
-                            Triple(s, ca, leerTramas(raf, ca, cb, ch))
-                        }
-                        val tareas = entradas.mapIndexed { k, (_, ca, x) ->
-                            val red = redes[k]
-                            grupo.submit<Array<FloatArray>> { mejorarCanales(red, x, ch, fs) }.let { Triple(ca, x, it) }
-                        }
-                        for ((k, t) in tareas.withIndex()) {
-                            val (ca, x, futuro) = t
-                            val proc = futuro.get()
-                            val s = entradas[k].first
-                            val e = min(s + nucleo, rb)
-                            val m = (e - s).toInt()
-                            val buf = FloatArray(m * ch)
-                            for (i in 0 until m) {
-                                val tt = s + i; val kk = (tt - ca).toInt()
-                                val w = if (ini == null) 1f else pesoTramo(tt, a, b, f)
-                                for (c in 0 until ch) {
-                                    var y = proc[c][kk]
-                                    val anterior = cola
-                                    if (anterior != null && i < cf) { val u = (i + 0.5f) / cf; y = anterior[c][i] * (1 - u) + y * u }
-                                    val orig = x[kk * ch + c]
-                                    val tratado = orig + (y - orig) * mezcla
-                                    buf[i * ch + c] = orig + (tratado - orig) * w
-                                }
+                            val x = leerTramas(raf, ca, cb, ch)
+                            val futuro = grupo.submit<Array<FloatArray>> {
+                                val red = libres.take()
+                                try { mejorarCanales(red, x, ch, fs) } finally { libres.put(red) }
                             }
-                            escribirFloats(out, buf)
-                            cola = if (e < rb) Array(ch) { c -> FloatArray(cf) { j -> proc[c].getOrElse((e + j - ca).toInt()) { 0f } } } else null
-                            if (!oyente.progreso(((e - ra).toFloat() / (rb - ra).coerceAtLeast(1)).coerceIn(0f, 1f))) {
-                                tareas.forEach { it.third.cancel(false) }
-                                return false
+                            enCurso.addLast(Pendiente(s, ca, x, futuro))
+                        }
+                    }
+                    enviar()
+                    while (enCurso.isNotEmpty()) {
+                        val pe = enCurso.removeFirst()
+                        val ca = pe.ca; val x = pe.x
+                        val proc = pe.futuro.get()
+                        enviar()
+                        val s = pe.s
+                        val e = min(s + nucleo, rb)
+                        val m = (e - s).toInt()
+                        val buf = FloatArray(m * ch)
+                        for (i in 0 until m) {
+                            val tt = s + i; val kk = (tt - ca).toInt()
+                            val w = if (ini == null) 1f else pesoTramo(tt, a, b, f)
+                            for (c in 0 until ch) {
+                                var y = proc[c][kk]
+                                val anterior = cola
+                                if (anterior != null && i < cf) { val u = (i + 0.5f) / cf; y = anterior[c][i] * (1 - u) + y * u }
+                                val orig = x[kk * ch + c]
+                                val tratado = orig + (y - orig) * mezcla
+                                buf[i * ch + c] = orig + (tratado - orig) * w
                             }
+                        }
+                        escribirFloats(out, buf)
+                        cola = if (e < rb) Array(ch) { c -> FloatArray(cf) { j -> proc[c].getOrElse((e + j - ca).toInt()) { 0f } } } else null
+                        if (!oyente.progreso(((e - ra).toFloat() / (rb - ra).coerceAtLeast(1)).coerceIn(0f, 1f))) {
+                            enCurso.forEach { it.futuro.cancel(false) }
+                            return false
                         }
                     }
                     copiarTramas(raf, out, rb, total, ch)
                 }
             }
         } finally {
-            grupo.shutdown()
+            // shutdownNow: también quita los trozos aún en cola si se sale por un error (los que están calculando acaban).
+            grupo.shutdownNow()
             // Una red no se libera mientras un hilo la use (tras cancelar, se espera a que acaben los trozos en curso).
             val parado = runCatching { grupo.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)
             // Si algún hilo sigue dentro, mejor perder esa memoria que liberarla mientras se usa (cierre de la app).
@@ -525,9 +537,10 @@ class MotorTratamiento @Inject constructor(
         /**
          * Trozos de IA a la vez como mucho (una red de 1 hilo por núcleo permitido). Medido en el PC (bloque 4): GTCRN y
          * DPDFNet no van más rápido con más hilos por red (DPDFNet: 1 hilo 0,22 × tiempo real, 2 hilos 0,21, 4 hilos
-         * 0,28), así que rinde más repartir trozos entre redes de 1 hilo que dar hilos a cada red.
+         * 0,28), así que rinde más repartir trozos entre redes de 1 hilo que dar hilos a cada red. Bloque 5: con la cola
+         * de trabajo, los núcleos pequeños suman en vez de frenar (cada red toma el trozo siguiente al acabar): hasta 8.
          */
-        const val MAX_REDES_IA = 6
+        const val MAX_REDES_IA = 8
 
         /**
          * Bytes libres para renderizar: dos archivos float32 (origen y destino de cada paso) + el WAV de 16 bits + 64 MB.
