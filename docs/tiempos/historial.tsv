@@ -258,3 +258,12 @@
 16	correccion6	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion6	6	Comprobación de las correcciones en el móvil	movil	15	5.7
 16	correccion6	7	Revisión e informe	revision	5	11.6
+16	correccion7	2.1	Resumen: contexto de Gemma a medida, precarga con tamaño previsto y extensión firme	dev	40	2.6
+16	correccion7	2.2	IA de ruido: banda completa con modelos de 16 kHz y trozos con menos contexto	dev	50	6.2
+16	correccion7	2.3	Banco de pruebas nativo de DPDFNet para medir en el móvil (fp32/int8, redes)	dev	25	2.1
+16	correccion7	2.4	Tests, mediciones en el PC y documentación (ANALISIS §9, DECISIONES)	dev	20	0.5
+16	correccion7	3	Verificación interna (compilar, tests, lint)	dev	10	1.7
+16	correccion7	4	Compilación del APK	dev	5	4.3
+16	correccion7	5	Instalación y prueba de humo	movil	3	0.4
+16	correccion7	6	Comprobación de las correcciones en el móvil	movil	12	14.7
+16	correccion7	7	Revisión e informe	revision	5	8.6
