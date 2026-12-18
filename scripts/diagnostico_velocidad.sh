@@ -31,11 +31,16 @@ while [ $(( $(date +%s) - T0 )) -lt "$DURACION" ]; do
     s=\$(cat /proc/$PID/stat 2>/dev/null | cut -d' ' -f14,15);
     echo \"cpu \$s\";
     echo \"pantalla \$(dumpsys power | grep -m1 mWakefulness= | cut -d= -f2)\";
-    echo \"cgroup \$(grep -E 'cpuset|freezer|cpuctl|^0::' /proc/$PID/cgroup | tr '\n' ' ')\";
+    echo \"cgroup \$(grep -E 'cpuset|cpu:|freezer|cpuctl|^0::' /proc/$PID/cgroup | tr '\n' ' ')\";
+    g=\$(grep -E '^[0-9]+:cpu:' /proc/$PID/cgroup | cut -d: -f3);
+    echo \"cpuctl \$g uclamp.min=\$(cat /dev/cpuctl\$g/cpu.uclamp.min 2>/dev/null) uclamp.max=\$(cat /dev/cpuctl\$g/cpu.uclamp.max 2>/dev/null) shares=\$(cat /dev/cpuctl\$g/cpu.shares 2>/dev/null) cfs_quota=\$(cat /dev/cpuctl\$g/cpu.cfs_quota_us 2>/dev/null)\";
+    v2=\$(grep '^0::' /proc/$PID/cgroup | cut -d: -f3);
+    echo \"congelada \$(cat /sys/fs/cgroup\$v2/cgroup.freeze 2>/dev/null) \$(grep frozen /sys/fs/cgroup\$v2/cgroup.events 2>/dev/null) cpu.max=\$(cat /sys/fs/cgroup\$v2/cpu.max 2>/dev/null)\";
+    echo \"delante \$(dumpsys activity activities 2>/dev/null | grep -m1 -oE 'topResumedActivity=[^ ]+ [^ ]+ [^ ]+')\";
     echo \"permitidos \$(grep Cpus_allowed_list /proc/$PID/status | cut -f2)\";
     echo \"frec \$(for c in /sys/devices/system/cpu/cpu[0-9]*; do cat \$c/cpufreq/scaling_cur_freq 2>/dev/null | tr '\n' ' '; done)\";
     echo \"termico \$(dumpsys thermalservice 2>/dev/null | grep -m1 'Thermal Status' )\";
-    echo \"proc \$(dumpsys activity processes $PAQ 2>/dev/null | grep -m1 -oE 'procState=[^ ]+|curProcState=[^ ]+|setSchedGroup=[^ ]+' | tr '\n' ' ')\";
+    echo \"proc \$(dumpsys activity processes $PAQ 2>/dev/null | grep -oE 'procState=[^ ]+|curProcState=[^ ]+|setSchedGroup=[^ ]+|setProcState=[^ ]+' | sort -u | tr '\n' ' ')\";
     top -H -b -n 1 -p $PID 2>/dev/null | sed -n '8,13p'
   " 2>/dev/null | tr -d '\r')"
   AHORA=$(date +%s.%N)

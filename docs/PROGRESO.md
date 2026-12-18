@@ -24,7 +24,7 @@ Fase actual: terminada (16 de 16) · 24 compilaciones de 30 (el usuario levantó
 ## Correcciones pendientes
 (Correcciones pedidas por el usuario que se harán en la siguiente fase, antes de su compilación.)
 
-(Ninguna.)
+- **2026-12-18 · trabajos lentos al cambiar a otra app (c24):** audio de 1 h con la pantalla encendida. Al abrir otra app, la transcripción (Parakeet) se frena mucho: 656 s (5,5×), con **0,9 núcleos ocupados de media aunque se permitían los 8** y los rápidos a 2,4 GHz (con la app delante o con la pantalla apagada: 20×, 3,7 núcleos). La IA (estéreo de 48 kHz, 2 canales distintos: el doble de cálculo) se frena al cambiar de app y **no recupera el ritmo al volver**: 947 s (3,8×), 5,9 núcleos, permitidos 4–8, rápidos a 1,7 GHz. Hipótesis: con otra app delante, HyperOS limita la CPU de la app (grupo `cpu`/uclamp, cuota o congelación) aunque tenga un trabajo en primer plano; la IA tarda en volver a 8 núcleos o queda con la frecuencia limitada. Pendiente: medir en el móvil con `scripts/diagnostico_velocidad.sh` (ya registra el grupo `cpu`, uclamp, cuota y congelación) mientras se cambia de app, y corregir.
 
 ## Avisos para el usuario
 
