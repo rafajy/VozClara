@@ -267,3 +267,12 @@
 16	correccion7	5	Instalación y prueba de humo	movil	3	0.4
 16	correccion7	6	Comprobación de las correcciones en el móvil	movil	12	14.7
 16	correccion7	7	Revisión e informe	revision	5	8.6
+16	correccion8	2.1	Estudio de velocidad: medición frente a trabajo real (código y PC)	dev	40	7.0
+16	correccion8	2.2	Transcripción larga: núcleos, hilos y segundo plano	dev	40	2.9
+16	correccion8	2.3	IA de ruido: cuellos de botella y cambios	dev	45	3.5
+16	correccion8	2.6	Tests, correcciones pendientes y documentación	dev	20	0.9
+16	correccion8	3	Verificación interna (compilar, tests, lint)	dev	10	1.8
+16	correccion8	4	Compilación del APK	dev	5	4.2
+16	correccion8	5	Instalación y prueba de humo	movil	3	0.5
+16	correccion8	6	Comprobación de las correcciones en el móvil	movil	25	21.3
+16	correccion8	7	Revisión e informe	revision	5	6.0
