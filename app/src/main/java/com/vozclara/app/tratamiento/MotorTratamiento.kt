@@ -236,7 +236,7 @@ class MotorTratamiento @Inject constructor(
 
     /**
      * Aplica un paso de [pcm] a [destino] sobre el tramo [inicio, fin) en muestras (inicio < 0 = todo). Devuelve lo mismo
-     * que [Dsp.aplicar]. La mejora por IA ([TipoDsp.IA]) se hace aquí con sherpa-onnx; el resto, en C++.
+     * que [Dsp.aplicar]. La mejora por IA ([TipoDsp.IA]) se hace aquí ([MotorMejoraVoz]: DPDFNet en C++ o sherpa-onnx); el resto, en C++.
      */
     fun aplicarPaso(pcm: PcmCrudo, destino: File, paso: PasoDsp, inicio: Long, fin: Long, fundido: Long, oyente: OyenteDsp): LongArray {
         if (paso.tipo != TipoDsp.IA) {
@@ -244,13 +244,13 @@ class MotorTratamiento @Inject constructor(
         }
         // Corrección 8: velocidad real de la IA (pantalla, núcleos, calor) en el registro de rendimiento.
         val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, "Mejora de voz por IA")
-        var redes = 0
+        val info = InfoIa()
         var bien = false
         return try {
             // Bloque 4: los hilos de las redes heredan la afinidad (todos los núcleos permitidos: trozos independientes).
             if (com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(MAX_REDES_IA, "ia", soloGrandes = false) { n ->
-                    redes = n
-                    aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente, n)
+                    info.redes = n
+                    aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente, n, info)
                 }) longArrayOf(Dsp.OK).also { bien = true }
             else longArrayOf(Dsp.CANCELADO)
         } catch (e: CancellationException) {
@@ -262,8 +262,8 @@ class MotorTratamiento @Inject constructor(
             val muestras = if (inicio >= 0) (fin - inicio).coerceAtLeast(0) else pcm.muestras
             val modelo = mejora.resolver(ModeloMejora.de(paso.parametros.getOrElse(0) { 0f }))
             medida.terminar(
-                if (bien) muestras * 1000L / pcm.frecuencia.coerceAtLeast(1) else 0L, redes,
-                "$modelo, ${pcm.frecuencia} Hz, ${pcm.canales} canal(es)" + if (bien) "" else ", sin terminar",
+                if (bien) muestras * 1000L / pcm.frecuencia.coerceAtLeast(1) else 0L, info.redes,
+                "$modelo, ${pcm.frecuencia} Hz, ${pcm.canales} canal(es)" + info.nota() + if (bien) "" else ", sin terminar",
             )
         }
     }
@@ -272,11 +272,13 @@ class MotorTratamiento @Inject constructor(
      * Mejora de voz por IA por trozos de 5–20 s con 1 s de contexto delante y 0,5 s detrás y fundido de 0,25 s entre trozos (memoria
      * constante en audios largos; el fundido evita chasquidos en las uniones). Mezcla [v][1] del resultado con el original y
      * lo une al tramo con la misma curva de igual ganancia que el DSP en C++. Fuera del tramo (más 1 s) copia tal cual.
-     * Los trozos son independientes: se calculan [paralelo] a la vez (uno por núcleo permitido, como mucho [MAX_REDES_IA]), cada uno con su red de 1 hilo, y se escriben en orden.
-     * En estéreo, si los dos canales de un trozo son casi iguales (lo normal en grabaciones del móvil), se mejora una
-     * sola vez la mezcla y se usa en ambos (la mitad de cálculo).
+     * Los trozos son independientes: se calculan [paralelo] a la vez (uno por núcleo permitido, como mucho [MAX_REDES_IA];
+     * con DPDFNet en C++, como mucho [MotorMejoraVoz.REDES_COMPARTIDAS]), cada uno con su red de 1 hilo, y se escriben en
+     * orden. En estéreo, ver [mejorarCanales] (una sola pasada de la red si los canales llevan la misma voz).
      */
-    private fun aplicarIa(pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp, paralelo: Int): Boolean {
+    private fun aplicarIa(
+        pcm: PcmCrudo, salida: File, v: FloatArray, ini: Long?, fin: Long?, fundido: Long, oyente: OyenteDsp, paralelo: Int, info: InfoIa,
+    ): Boolean {
         val fs = pcm.frecuencia; val ch = pcm.canales; val total = pcm.muestras
         val a = ini?.coerceIn(0, total) ?: 0L
         val b = fin?.coerceIn(a, total) ?: total
@@ -286,16 +288,21 @@ class MotorTratamiento @Inject constructor(
         // Bloque 7: trozos de hasta 20 s (antes 10) con 1 s de contexto delante y 0,5 s detrás (antes 1 s a cada lado). Los
         // modelos son causales: detrás solo hace falta cubrir el fundido de 0,25 s y su pequeña anticipación. Se calcula un
         // 7,5 % de más en vez de un 20 %. En audios cortos (pre-escucha) los trozos se acortan para que haya uno por red.
-        val nucleo = ((rb - ra) / paralelo.coerceAtLeast(1)).coerceIn(fs * 5L, fs * 20L)
+        val modelo = ModeloMejora.de(v.getOrElse(0) { 0f })
+        // Corrección 9: con DPDFNet habrá como mucho 4 redes (C++ con pesos compartidos): trozos para ellas.
+        val porRed = if (mejora.resolver(modelo) == ModeloMejora.LIGERO) paralelo else min(paralelo, MotorMejoraVoz.REDES_COMPARTIDAS)
+        val nucleo = ((rb - ra) / porRed.coerceAtLeast(1)).coerceIn(fs * 5L, fs * 20L)
         val contexto = fs.toLong(); val detras = fs / 2L; val cf = fs / 4
         val f = if (ini == null) 0L else fundido.coerceAtMost((b - a) / 2)
         val inicios = generateSequence(ra) { it + nucleo }.takeWhile { it < rb }.toList()
-        val nRedes = paralelo.coerceIn(1, inicios.size.coerceAtLeast(1))
-        val modelo = ModeloMejora.de(v.getOrElse(0) { 0f })
-        val redes = ArrayList<RedMejora>()
+        // Corrección 9: DPDFNet en C++ con pesos compartidos (como mucho 4 redes) o sherpa-onnx como antes.
+        info.redes = 0
+        val redes = mejora.cargarVarias(modelo, v.getOrElse(2) { 0f }, paralelo.coerceIn(1, inicios.size.coerceAtLeast(1)), HILOS_POR_RED)
+        val nRedes = redes.size
+        info.redes = nRedes
+        info.nativa = redes.firstOrNull()?.nativa == true
         val grupo = java.util.concurrent.Executors.newFixedThreadPool(nRedes)
         try {
-            repeat(nRedes) { redes += mejora.cargar(modelo, v.getOrElse(2) { 0f }, HILOS_POR_RED) }
             RandomAccessFile(pcm.archivo, "r").use { raf ->
                 BufferedOutputStream(FileOutputStream(salida), 1 shl 17).use { out ->
                     copiarTramas(raf, out, 0, ra, ch)
@@ -321,7 +328,7 @@ class MotorTratamiento @Inject constructor(
                                 compuerta.entrar()
                                 try {
                                     val red = libres.take()
-                                    try { mejorarCanales(red, x, ch, fs) } finally { libres.put(red) }
+                                    try { mejorarCanales(red, x, ch, fs, info) } finally { libres.put(red) }
                                 } finally { compuerta.salir() }
                             }
                             enCurso.addLast(Pendiente(s, ca, x, futuro))
@@ -400,14 +407,47 @@ class MotorTratamiento @Inject constructor(
         }
     }
 
-    /** Mejora cada canal de [x] (intercalado); si los canales son casi iguales, una sola vez su mezcla. */
-    private fun mejorarCanales(red: RedMejora, x: FloatArray, ch: Int, fs: Int): Array<FloatArray> {
+    /**
+     * Mejora cada canal de [x] (intercalado). En estéreo, una sola pasada de la red sobre la mezcla: si los canales son
+     * casi iguales se usa su salida en todos; si se parecen (mismo hablante en los dos micrófonos, [canalesCoherentes]),
+     * cada canal recibe la reducción de ruido que la red aplicó a la mezcla (corrección 9: la mitad de cálculo, ≈1,5 dB
+     * menos de limpieza que canal a canal en el PC); si no (un hablante por canal), la red pasa por cada canal.
+     */
+    private fun mejorarCanales(red: RedMejora, x: FloatArray, ch: Int, fs: Int, info: InfoIa): Array<FloatArray> {
         val n = x.size / ch
-        if (ch > 1 && canalesCasiIguales(x, ch)) {
+        if (ch == 1) return arrayOf(red.procesar(x, fs))
+        if (canalesCasiIguales(x, ch)) {
+            info.estereo.incrementAndGet(InfoIa.IGUALES)
             val y = red.procesar(FloatArray(n) { i -> var m = 0f; for (c in 0 until ch) m += x[i * ch + c]; m / ch }, fs)
             return Array(ch) { y }
         }
+        if (canalesCoherentes(x, ch, fs)) {
+            info.estereo.incrementAndGet(InfoIa.MEZCLA)
+            val mezcla = FloatArray(n) { i -> var m = 0f; for (c in 0 until ch) m += x[i * ch + c]; m / ch }
+            val y = red.procesar(mezcla, fs)
+            return Array(ch) { c ->
+                com.vozclara.nativo.MejoraIa.mascara(mezcla, y, FloatArray(n) { i -> x[i * ch + c] }, fs) ?: throw IllegalStateException("máscara estéreo")
+            }
+        }
+        info.estereo.incrementAndGet(InfoIa.POR_CANAL)
         return Array(ch) { c -> red.procesar(FloatArray(n) { i -> x[i * ch + c] }, fs) }
+    }
+
+    /** Lo que se anota de la IA en el registro de rendimiento (corrección 9). */
+    private class InfoIa {
+        @Volatile var redes = 0
+        @Volatile var nativa = false
+        val estereo = java.util.concurrent.atomic.AtomicIntegerArray(3)
+
+        fun nota(): String {
+            val partes = ArrayList<String>()
+            if (redes > 0) partes += if (nativa) "DPDFNet en C++ con pesos compartidos" else "sherpa-onnx"
+            val i = estereo.get(IGUALES); val m = estereo.get(MEZCLA); val p = estereo.get(POR_CANAL)
+            if (i + m + p > 0) partes += "trozos estéreo: $m con una pasada, $i iguales, $p canal a canal"
+            return partes.joinToString("") { ", $it" }
+        }
+
+        companion object { const val IGUALES = 0; const val MEZCLA = 1; const val POR_CANAL = 2 }
     }
 
     /** Peso del tratado en [t]: 0 fuera de [a, b), rampa seno² de [f] muestras en cada borde (como tramos.cpp). */
@@ -625,6 +665,32 @@ class MotorTratamiento @Inject constructor(
             }
             return dif <= energia * 1e-3
         }
+
+        /**
+         * true si todos los canales de [x] (intercalado, [ch] ≥ 2) siguen la envolvente del primero: correlación de la
+         * energía en dB por tramas de 20 ms ≥ [UMBRAL_COHERENCIA]. En el PC: el mismo hablante en los dos canales con
+         * ruido distinto 0,95–0,97 (0,74 con mucho ruido); un hablante por canal, 0,04–0,10 (corrección 9).
+         */
+        fun canalesCoherentes(x: FloatArray, ch: Int, fs: Int): Boolean {
+            val trama = (fs / 50).coerceAtLeast(1)
+            val tramas = x.size / ch / trama
+            if (ch < 2 || tramas < 10) return false
+            val e = Array(ch) { DoubleArray(tramas) }
+            for (k in 0 until tramas) for (c in 0 until ch) {
+                var s = 0.0
+                for (i in k * trama until (k + 1) * trama) { val y = x[i * ch + c].toDouble(); s += y * y }
+                e[c][k] = kotlin.math.log10(s / trama + 1e-8)
+            }
+            fun correlacion(a: DoubleArray, b: DoubleArray): Double {
+                val ma = a.average(); val mb = b.average()
+                var sab = 0.0; var saa = 0.0; var sbb = 0.0
+                for (k in a.indices) { val da = a[k] - ma; val db = b[k] - mb; sab += da * db; saa += da * da; sbb += db * db }
+                return if (saa <= 0.0 || sbb <= 0.0) 1.0 else sab / kotlin.math.sqrt(saa * sbb)
+            }
+            return (1 until ch).all { c -> correlacion(e[0], e[c]) >= UMBRAL_COHERENCIA }
+        }
+
+        const val UMBRAL_COHERENCIA = 0.7
 
         fun valores(op: OperacionTratamiento): FloatArray = Herramienta.valoresDeJson(op.parametrosJson)
 

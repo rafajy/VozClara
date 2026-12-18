@@ -2,7 +2,7 @@
 
 Límite: 30 (16 planificadas + 4 de reserva; el usuario levantó el de 20 el 2026-12-17). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=24
+CONTADOR=25
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -30,3 +30,4 @@ CONTADOR=24
 | 22 | 2026-12-17 21:07 | 16 | Bloque 6: decodificación en paralelo, WAV directo y hablantes más rápidos — RESERVA: Bloque 6 de velocidad pedido por el usuario (decodificación AAC en paralelo) | VozClara_c22_fase16.apk | sí | OK |
 | 23 | 2026-12-17 22:30 | 16 | Bloque 7: IA de ruido en banda completa y Gemma con contexto a medida — RESERVA: Bloque 7 pedido por el usuario: mejorar la IA de ruido y la velocidad de escritura del resumen | VozClara_c23_fase16.apk | sí | OK |
 | 24 | 2026-12-18 09:39 | 16 | Corrección 8: velocidad real (hilos según núcleos permitidos, registro de rendimiento, estimación con trabajos reales) — RESERVA: Velocidad real frente a Rendimiento de voz y mejora por IA, pedido por el usuario | VozClara_c24_fase16.apk | sí | OK |
+| 25 | 2026-12-18 21:23 | 16 | Corrección 9: IA estéreo en una pasada y DPDFNet nativo con pesos compartidos — RESERVA: Corrección 9: velocidad de la mejora de voz por IA (estéreo y pesos compartidos) | VozClara_c25_fase16.apk | sí | OK |

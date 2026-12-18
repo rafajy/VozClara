@@ -376,3 +376,36 @@ se ha reproducido** con c24 en las mismas condiciones; no se sabe con qué versi
 transcripción (la cifra de la app cuenta desde que el trabajo empieza a prepararse). Si vuelve a pasar, el registro de
 rendimiento (Diagnóstico) dirá si fue por núcleos (permitidos/ocupados), frecuencia o pantalla. Datos en
 `build/humo/fase16/diag_*.txt` y `logcat_c24.txt`.
+
+---
+
+## 11. Corrección 9 · IA de ruido: estéreo en una pasada y pesos compartidos (2026-12-18, compilación 25)
+
+**Mediciones del usuario con c24** («Sin restricciones» de batería, audio real de 1 h, 3 voces, estéreo 48 kHz con canales distintos):
+
+| | Delante | Otra app delante | Pantalla apagada |
+|---|---|---|---|
+| Parakeet | 162,8 s · 22,1× · 4,0 núcleos | 241,3 s · 14,9× · 3,7 núcleos (permitidos 4–8, rápidos a 1,6 GHz) | 178,5 s · 20,2× |
+| IA (CALIDAD) | 826 s · 4,4× · 6,5 núcleos · 1,8 GHz | 1157 s · 3,1× · 6,4 · 1,0 GHz | 1017 s · 3,5× · 6,5 · 1,4 GHz |
+
+La transcripción ya está bien (el 5,5× con 0,9 núcleos de antes era la restricción de batería). La IA tiene siempre la CPU
+que pide: es lenta por el cálculo (≈5.400 s de CPU por hora estéreo) y el calor que baja la frecuencia sin que Android
+marque estado térmico.
+
+**Cambios.** (1) DPDFNet en C++ (`nativo/src/main/cpp/mejora/dpdfnet.cpp`): igual que sherpa-onnx a 132 dB en el PC, 4
+redes con pesos compartidos dan salida idéntica. (2) Estéreo: pasada única sobre la mezcla + máscara por canal si las
+envolventes se parecen (PC, DPDFNet 2 a 16 kHz, 40 s de voz con ruido distinto por canal, SNR de salida):
+
+| Caso | Entrada | Red por canal | Mezcla + máscara (1024) |
+|---|---|---|---|
+| Mismo hablante en los 2 canales | 2,8 / 0,8 dB | 11,9 / 8,6 dB | 10,2 / 7,1 dB |
+| Un hablante por canal | 2,9 / 3,7 dB | 10,9 / 10,1 dB | 6,1 / 5,4 dB (por eso no se usa) |
+
+Correlación de envolventes: mismo hablante 0,95–0,97 (0,74 con mucho ruido, 0,22 con muchísimo); un hablante por canal
+0,04–0,10. Umbral 0,7.
+
+**Medido en el móvil (c25), «fragmento6» del usuario, app delante:** IA **386,2 s (9,3×)** frente a 826 s: 3,9 núcleos
+ocupados (antes 6,5), rápidos a 2,5 GHz (antes 1,8), 167 trozos de una pasada y 14 canal a canal.
+
+**Pendiente observado:** al desmarcar una operación del registro, la cadena se recalcula entera desde el original (no se
+guardan los pasos intermedios): con varias IA sobre 1 h, ≈6,5 min por cada una.
