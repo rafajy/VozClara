@@ -10,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.vozclara.app.comun.PantallaBloqueo
 import android.graphics.Color
 import androidx.activity.ComponentActivity
@@ -48,8 +51,12 @@ class PrincipalViewModel @Inject constructor(
     private val global: EstadoGlobal,
     private val peticiones: PeticionesApp,
     private val importador: ImportadorAudios,
+    trabajos: com.vozclara.app.datos.bd.TrabajoDao,
 ) : ViewModel() {
     val ajustes = global.ajustes
+    /** Hay trabajos en curso (no solo en cola: uno que espera al cargador no debe dejar la pantalla encendida). */
+    val hayTrabajos = trabajos.observarActivos().map { l -> l.any { it.estado == com.vozclara.app.datos.bd.Trabajo.EN_CURSO } }.distinctUntilChanged()
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), false)
     val modo = global.modoUso
     val peticion = peticiones.navegar
     fun pedir(p: Peticion) = peticiones.pedir(p)
@@ -120,6 +127,13 @@ class MainActivity : ComponentActivity() {
             val ocultar = a.privacidad.ocultarContenido
             val bloqueo = a.privacidad.bloqueo
             // Privacidad: FLAG_SECURE (sin capturas ni vista en Recientes); con bloqueo, tampoco miniatura en Recientes.
+            // Corrección 8: con la app abierta y trabajos en marcha, la pantalla no se apaga si se pidió (con la pantalla
+            // apagada Android puede dar a la app menos núcleos o más lentos y un trabajo largo tardar mucho más).
+            val hayTrabajos by vm.hayTrabajos.collectAsStateWithLifecycle()
+            val mantener = a.rendimiento.pantallaEncendida && hayTrabajos
+            LaunchedEffect(mantener) {
+                if (mantener) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
             LaunchedEffect(ocultar, bloqueo) {
                 if (ocultar) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!(ocultar || bloqueo))

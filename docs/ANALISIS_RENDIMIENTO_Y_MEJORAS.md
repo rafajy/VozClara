@@ -314,3 +314,65 @@ Confirmado: el móvil está limitado por la memoria (2 redes rinden 1,34× una).
 ejecutar DPDFNet con ONNX Runtime directamente desde `:nativo` (como la segmentación de hablantes) con **pesos compartidos
 entre 4 redes** (`CreateSessionWithPrepackedWeightsContainer`), con la STFT/ISTFT de sherpa (ventana Vorbis, desplazamiento
 de 2 ventanas, límite de atenuación con 4 tramas de retardo): ≈14 % menos que hoy y la mitad de núcleos. int8 no compensa.
+
+---
+
+## 10. Corrección 8 · prueba frente a trabajo real (2026-12-18, compilación 24)
+
+**Lo que vio el usuario:** «Rendimiento de voz» dio **23,6×** (Parakeet), pero una grabación real de ≈1 h tardó **≈1 h** en
+transcribirse (≈1×). La mejora de voz por IA también tardó mucho más de lo previsto.
+
+**Por qué no coinciden la prueba y el trabajo real** (revisión del código y del historial):
+
+| | Prueba «Medir ahora» | Trabajo real de 1 h |
+|---|---|---|
+| Audio | 20 s, el modelo ya cargado | 1 h, por tramos de 10 min |
+| Pantalla | encendida, app en primer plano (Android le da los 8 núcleos, `top-app`) | casi siempre apagada al poco de empezar |
+| Núcleos | 4 grandes libres (A725) | los que deje el grupo de CPU del proceso; HyperOS puede recortarlos, bajarles la frecuencia o congelar la app a ratos |
+| Calor | móvil frío | minutos de carga sostenida |
+| Hilos | 4, elegidos al empezar | **los mismos 4 hasta el final**, aunque el sistema quitara núcleos (Parakeet: el reconocedor guardado conserva sus hilos; whisper: fijos durante cada tramo de 10 min) |
+
+Antecedentes: en la fase 13, whisper con 4 hilos tardó **16,6 s** por tramo mientras se grababa y con 1 hilo 0,6 s
+(≈27× peor), y sherpa-onnx avisó una vez de «3 CPU» con 4 hilos pedidos. En el PC (sherpa-onnx 2.0.4, Parakeet, 43 s):
+4 hilos sobre 4 núcleos 18,4× · sobre 2 núcleos 11,9× · con un proceso compitiendo 9,7× (3 hilos: 16,0×) · con un tope de
+CPU de 1 núcleo, 6,9× (igual que 1 hilo). En Linux de escritorio el exceso de hilos «solo» cuesta ≈2×; el 20× del móvil
+apunta además a frecuencia baja o congelación con la pantalla apagada. **Hay que medirlo en el móvil** (abajo).
+
+**Cambios:**
+1. **Hilos que siguen a los núcleos permitidos ahora** (`Cpu.permitidosAhora` lee el cpuset vigente en `/proc/self/status`;
+   `Cpu.hilosRecomendados`: los grandes permitidos y, si no sobran, uno menos que los permitidos). Parakeet lo revisa antes
+   de cada trozo con voz y rehace el reconocedor si cambia (como mucho una vez por minuto, ≈3 s). Whisper: tope de hilos
+   nativo (`whisper_vozclara_fijar_hilos_max`, parche en `whisper.cpp`) que un vigilante actualiza cada 2 s y se aplica al
+   empezar cada ventana de 30 s. IA de ruido: «compuerta» que deja calcular a la vez tantas redes como núcleos permitidos
+   menos uno.
+2. **El avance (fila de Trabajos y notificación) se publica en otro hilo** (`PublicadorAvance`): antes el hilo que
+   calculaba (whisper, Parakeet, DSP) se paraba cada 0,5 s esperando a la base de datos y al sistema.
+3. **Registro de rendimiento** (Ajustes › Diagnóstico › Ver/Exportar registro): una línea por transcripción y por mejora
+   con IA con velocidad, núcleos ocupados de media (tiempo de CPU del proceso / tiempo transcurrido), % con la pantalla
+   apagada, núcleos permitidos, frecuencia media de los núcleos rápidos y estado térmico. Si los núcleos ocupados son
+   muchos menos que los hilos, la app estuvo esperando o congelada; si son los esperados y va lenta, eran núcleos lentos.
+4. **«Rendimiento de voz» honesto:** cada transcripción local de más de 2 min guarda su velocidad real (con el % de pantalla
+   apagada) y se lista junto a las pruebas. El tiempo estimado y el modelo recomendado usan la mediana de las 3 últimas
+   reales; sin reales, la prueba × 0,5.
+5. **Ajustes › Configuración de rendimiento › Trabajos largos:** «Sin restricciones de batería» (pide quitar la optimización
+   de Android; en Xiaomi, además, Ahorro de batería › Sin restricciones en la ficha de la app) y «Pantalla encendida mientras
+   procesa» (con la app abierta y trabajos en marcha).
+
+### Medido en el móvil (c24, Android 17)
+
+Grupos de CPU del móvil: `foreground` 0–7 · `background` 0–3 (A720 a 2,1 GHz como mucho) · `l-background` 0–1. **Con un
+trabajo en marcha (servicio en primer plano) y la pantalla apagada, Android deja la app en `foreground` con los 8 núcleos**
+(los rápidos, a 2,0–2,8 GHz). Al terminar el trabajo pasa a `background` (0–3, 300 MHz–1,2 GHz).
+
+| Prueba | Antes | c24 |
+|---|---|---|
+| `largo_10min`, Parakeet, pantalla encendida | 28,4 s (c22) | 27,8 s · **21,6×** · 3,8 núcleos ocupados |
+| `largo_10min`, Parakeet, pantalla apagada (85 %) | — | 29,6 s · **20,3×** |
+| Grabación real de 55 min, Parakeet + hablantes, pantalla apagada (91 %) | **1 h 45 min 10 s** («tardó» en la app, versión anterior) | Parakeet 161 s (**20,4×**; hilos 3 → 4 al ajustarse solos) + hablantes 63 s (segmentación 34 s, huellas 28 s, 980 ventanas): **≈4 min** |
+| La misma, cadena «Mejorar automáticamente» con IA (DPDFNet 16 kHz sobre 48 kHz mono), pantalla apagada (100 %) | el usuario la paró tras más de 15 min | decodificar 57 s + IA **347,5 s (9,5×, 6,6 núcleos ocupados)** + realce 23 s + normalizar 8 s + guardar 3 s: **≈7 min 20 s** |
+
+Sin calor (estado térmico 0), aunque los núcleos rápidos bajaron de 2,5 a 2,0 GHz durante la IA. La lentitud de antes **no
+se ha reproducido** con c24 en las mismas condiciones; no se sabe con qué versión y en qué estado se hizo aquella
+transcripción (la cifra de la app cuenta desde que el trabajo empieza a prepararse). Si vuelve a pasar, el registro de
+rendimiento (Diagnóstico) dirá si fue por núcleos (permitidos/ocupados), frecuencia o pantalla. Datos en
+`build/humo/fase16/diag_*.txt` y `logcat_c24.txt`.

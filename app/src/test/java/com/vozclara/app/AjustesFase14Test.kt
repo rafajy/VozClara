@@ -82,8 +82,8 @@ class AjustesFase14Test {
         // El preciso va lento: se recomienda el rápido.
         val lento = listOf(MedicionVoz(preciso.id, 1, 0.8f, 4), MedicionVoz(rapido.id, 1, 6f, 4))
         assertEquals(rapido.id, PruebaRendimiento.recomendar(lento, c)?.id)
-        // Si el preciso supera 1,5×, gana él; cuenta la medición más reciente de cada modelo.
-        val rapidoAhora = lento + MedicionVoz(preciso.id, 2, 2f, 4)
+        // Si el preciso supera 1,5× (la prueba cuenta la mitad: 4× → 2×), gana él; cuenta la medición más reciente.
+        val rapidoAhora = lento + MedicionVoz(preciso.id, 2, 4f, 4)
         assertEquals(preciso.id, PruebaRendimiento.recomendar(rapidoAhora, c)?.id)
         // Ninguno llega: el más rápido.
         assertEquals(rapido.id, PruebaRendimiento.recomendar(listOf(MedicionVoz(preciso.id, 1, 0.5f, 4), MedicionVoz(rapido.id, 1, 1f, 4)), c)?.id)

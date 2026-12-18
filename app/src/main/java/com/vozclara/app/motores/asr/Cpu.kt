@@ -28,6 +28,55 @@ object Cpu {
         f.filter { it.second >= max * 0.7 }.map { it.first }
     }
 
+    /**
+     * Núcleos que el sistema deja usar a la app **ahora** (corrección 8). Se lee la afinidad del hilo principal
+     * (`/proc/self/status`), que la app no cambia: refleja el cpuset en el que Android pone el proceso, que puede
+     * cambiar a mitad de un trabajo (pantalla apagada, segundo plano). Vacío si no se puede leer.
+     */
+    fun permitidosAhora(): List<Int> = runCatching {
+        File("/proc/self/status").useLines { l -> l.firstOrNull { it.startsWith("Cpus_allowed_list:") } }
+            ?.substringAfter(':')?.trim()?.let(::parsearLista).orEmpty()
+    }.getOrDefault(emptyList())
+
+    internal fun parsearLista(s: String): List<Int> = s.split(',').filter { it.isNotBlank() }.flatMap { r ->
+        val p = r.split('-').map { it.trim().toInt() }
+        if (p.size == 2) (p[0]..p[1]).toList() else listOf(p[0])
+    }
+
+    /**
+     * Hilos de cálculo para un trabajo que pide [pedidos] con los núcleos permitidos ahora (corrección 8): como mucho
+     * los grandes permitidos (si hay al menos 2) y, si los permitidos no sobran, uno menos que ellos, para que el resto
+     * de la app (lectura, VAD del tramo siguiente, base de datos) no quite el núcleo a un hilo de cálculo que los demás
+     * esperan. Sin datos, [pedidos].
+     */
+    fun hilosRecomendados(pedidos: Int, permitidos: List<Int> = permitidosAhora()): Int =
+        hilosPara(pedidos, permitidos, indicesGrandes())
+
+    internal fun hilosPara(pedidos: Int, permitidos: List<Int>, grandesSoc: List<Int>): Int {
+        val p = pedidos.coerceAtLeast(1)
+        if (permitidos.isEmpty()) return p
+        val grandes = grandesSoc.filter { it in permitidos }
+        val usar = if (grandes.size >= 2) grandes.size else permitidos.size
+        var h = minOf(p, usar)
+        if (permitidos.size <= h) h = permitidos.size - 1
+        return h.coerceAtLeast(1)
+    }
+
+    /** Tiempo de CPU (ms) consumido por todo el proceso, de `/proc/self/stat` (utime + stime); -1 si no se puede leer. */
+    fun tiempoCpuProcesoMs(): Long = runCatching {
+        val s = File("/proc/self/stat").readText()
+        // El nombre (campo 2) va entre paréntesis y puede tener espacios: se cuenta desde el último ')'.
+        val c = s.substring(s.lastIndexOf(')') + 2).split(' ')
+        (c[11].toLong() + c[12].toLong()) * 1000L / TICKS_POR_SEGUNDO
+    }.getOrDefault(-1L)
+
+    private const val TICKS_POR_SEGUNDO = 100L
+
+    /** Frecuencia actual (MHz) de cada núcleo, en orden; 0 si no se puede leer. */
+    fun frecuenciasActualesMhz(): List<Int> = todos().map { i ->
+        runCatching { File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq").readText().trim().toLong() / 1000 }.getOrDefault(0L).toInt()
+    }
+
     /** Núcleos «grandes» (2–8). */
     fun nucleosGrandes(): Int {
         val total = Runtime.getRuntime().availableProcessors()
@@ -46,7 +95,7 @@ object Cpu {
      * Los hilos que cree el bloque (whisper.cpp, ONNX Runtime, ejecutores) heredan la afinidad. Al terminar se
      * restauran la afinidad y la prioridad del hilo (puede ser de un grupo compartido de corrutinas).
      */
-    fun <T> enNucleosRapidos(pedidos: Int, etiqueta: String, soloGrandes: Boolean = true, bloque: (hilos: Int) -> T): T {
+    fun <T> enNucleosRapidos(pedidos: Int, etiqueta: String, soloGrandes: Boolean = true, registrar: Boolean = true, bloque: (hilos: Int) -> T): T {
         val antes = runCatching { NucleosCpu.afinidad() }.getOrNull()
         val tid = android.os.Process.myTid()
         val prioridad = runCatching { android.os.Process.getThreadPriority(tid) }.getOrDefault(0)
@@ -60,8 +109,10 @@ object Cpu {
             val grandes = indicesGrandes().filter { it in permitidos }
             val usar = if (soloGrandes && grandes.size >= 2) grandes else permitidos
             if (usar.isNotEmpty() && usar != permitidos) runCatching { NucleosCpu.fijarAfinidad(usar.toIntArray()) }
-            val hilos = if (usar.isEmpty()) pedidos.coerceAtLeast(1) else pedidos.coerceIn(1, usar.size)
-            runCatching {
+            // Corrección 8: si los núcleos permitidos no sobran (segundo plano), uno libre para el resto de la app.
+            val hilos = if (usar.isEmpty()) pedidos.coerceAtLeast(1)
+            else pedidos.coerceIn(1, usar.size).let { h -> if (permitidos.size in 1..h) (permitidos.size - 1).coerceAtLeast(1) else h }
+            if (registrar) runCatching {
                 android.util.Log.i(
                     "VozClaraCpu",
                     "$etiqueta: antes ${antes?.toList()} · permitidos $permitidos · usa $usar · hilos $hilos (pedidos $pedidos) · prioridad $prioridad",

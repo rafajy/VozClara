@@ -141,6 +141,15 @@ Java_com_vozclara_nativo_Whisper_fijarVad(JNIEnv *env, jobject, jlong h, jstring
     env->ReleaseStringUTFChars(jRuta, c);
 }
 
+extern "C" void whisper_vozclara_fijar_hilos_max(const whisper_context *ctx, int n);
+
+/** Tope de hilos para las ventanas siguientes de la transcripción en curso de [h] (0 = los pedidos). */
+extern "C" JNIEXPORT void JNICALL
+Java_com_vozclara_nativo_Whisper_fijarHilosMax(JNIEnv *, jobject, jlong h, jint n) {
+    auto *s = reinterpret_cast<Sesion *>(h);
+    whisper_vozclara_fijar_hilos_max(s ? s->ctx : nullptr, n);
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_vozclara_nativo_Whisper_infoSistema(JNIEnv *env, jobject) {
     return env->NewStringUTF(whisper_print_system_info());

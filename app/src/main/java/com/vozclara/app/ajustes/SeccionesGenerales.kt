@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.FilterChip
@@ -168,6 +169,16 @@ internal fun SeccionRendimientoConfig(a: Ajustes, vm: AjustesViewModel) {
             r.aceleracion,
         ) { v -> vm.cambiarRendimiento { it.copy(aceleracion = v) } }
         FilaInterruptor(stringResource(R.string.rend_mtp), stringResource(R.string.rend_mtp_desc), r.mtp) { v -> vm.cambiarRendimiento { it.copy(mtp = v) } }
+        Cabecera(stringResource(R.string.rend_largos))
+        Text(
+            stringResource(R.string.rend_largos_desc),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        FilaBateria()
+        FilaInterruptor(stringResource(R.string.rend_pantalla), stringResource(R.string.rend_pantalla_desc), r.pantallaEncendida) { v ->
+            vm.cambiarRendimiento { it.copy(pantallaEncendida = v) }
+        }
         Cabecera(stringResource(R.string.rend_cuando))
         FilaInterruptor(stringResource(R.string.rend_solo_cargando), stringResource(R.string.rend_solo_cargando_desc), r.soloCargando) { v -> vm.cambiarRendimiento { it.copy(soloCargando = v) } }
         FilaInterruptor(stringResource(R.string.rend_ahorro), stringResource(R.string.rend_ahorro_desc), r.ahorroBateria) { v -> vm.cambiarRendimiento { it.copy(ahorroBateria = v) } }
@@ -269,5 +280,33 @@ private fun PasosTodo(g: AjustesGenerales, alCambiar: ((AjustesGenerales) -> Aju
     FilaInterruptor(stringResource(R.string.paso_transcribir), null, g.todoTranscribir, habilitado = !(g.todoTranscribir && n == 1)) { v -> alCambiar { it.copy(todoTranscribir = v) } }
     FilaInterruptor(stringResource(R.string.paso_resumir), stringResource(R.string.paso_resumir_desc), g.todoResumir, habilitado = !(g.todoResumir && n == 1)) { v ->
         alCambiar { it.copy(todoResumir = v) }
+    }
+}
+
+/**
+ * Corrección 8: estado de la optimización de batería de Android para la app y acceso a quitarla. Con ella (lo normal),
+ * algunos fabricantes (Xiaomi/HyperOS) frenan o congelan a ratos la app con la pantalla apagada aunque tenga un trabajo
+ * en primer plano. Se vuelve a leer al volver a la pantalla.
+ */
+@Composable
+private fun FilaBateria() {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val pm = remember { contexto.getSystemService(android.os.PowerManager::class.java) }
+    var sinRestriccion by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(contexto.packageName) == true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        sinRestriccion = pm?.isIgnoringBatteryOptimizations(contexto.packageName) == true
+        onPauseOrDispose {}
+    }
+    FilaAccion(
+        stringResource(R.string.rend_bateria),
+        stringResource(if (sinRestriccion) R.string.rend_bateria_si else R.string.rend_bateria_no),
+        Icons.Rounded.BatteryChargingFull,
+    ) {
+        val paquete = android.net.Uri.parse("package:" + contexto.packageName)
+        val pedir = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, paquete)
+        // Ya sin restricción de Android: la ficha de la app (en Xiaomi, «Ahorro de batería › Sin restricciones»).
+        val ficha = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
+        runCatching { contexto.startActivity(if (sinRestriccion) ficha else pedir) }
+            .onFailure { runCatching { contexto.startActivity(ficha) } }
     }
 }

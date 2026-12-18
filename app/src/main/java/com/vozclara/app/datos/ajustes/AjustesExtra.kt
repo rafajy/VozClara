@@ -52,6 +52,8 @@ data class AjustesRendimiento(
     val pausarCalor: Boolean = true,
     /** Trabajos de resumen en paralelo con la nube (las transcripciones van siempre de una en una). */
     val maxSimultaneos: Int = 2,
+    /** Corrección 8: con la app abierta, no apagar la pantalla mientras haya trabajos (van más rápido). */
+    val pantallaEncendida: Boolean = false,
 )
 
 @Serializable
@@ -106,7 +108,10 @@ data class AjustesCopia(
 @Serializable
 enum class FrecuenciaCopia { NUNCA, DIARIA, SEMANAL }
 
-/** Una medición de la prueba de rendimiento de voz. */
+/**
+ * Una medición de velocidad de un modelo de voz: de la prueba de rendimiento (20 s en primer plano) o, desde la
+ * corrección 8, de una transcripción real de al menos [MedicionVoz.MIN_REAL_MS] ([real] = true).
+ */
 @Serializable
 data class MedicionVoz(
     val modelo: String,
@@ -114,4 +119,14 @@ data class MedicionVoz(
     /** Segundos de audio por segundo de cálculo (×tiempo real; > 1 = más rápido que el tiempo real). */
     val velocidad: Float,
     val hilos: Int,
-)
+    /** Medida en una transcripción real (no en la prueba). */
+    val real: Boolean = false,
+    /** Fracción del tiempo con la pantalla apagada (solo en las reales). */
+    val pantallaApagada: Float = 0f,
+    /** Segundos de audio de la transcripción real. */
+    val audioS: Int = 0,
+) {
+    companion object {
+        const val MIN_REAL_MS = 120_000L
+    }
+}

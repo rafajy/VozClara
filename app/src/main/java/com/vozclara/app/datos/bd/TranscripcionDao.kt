@@ -220,6 +220,10 @@ interface TrabajoDao {
     @Query("UPDATE trabajo SET estado = :estado, progreso = :progreso, etapa = :etapa, restanteS = :restanteS, actualizadoEn = :ahora WHERE id = :id")
     suspend fun actualizar(id: String, estado: String, progreso: Float, etapa: String, restanteS: Long?, ahora: Long = System.currentTimeMillis())
 
+    /** Solo el avance, y solo si el trabajo sigue en curso (corrección 8: avances publicados desde otro hilo). */
+    @Query("UPDATE trabajo SET progreso = :progreso, etapa = :etapa, restanteS = :restanteS, actualizadoEn = :ahora WHERE id = :id AND estado = 'EN_CURSO'")
+    suspend fun avanzar(id: String, progreso: Float, etapa: String, restanteS: Long?, ahora: Long = System.currentTimeMillis()): Int
+
     @Query("UPDATE trabajo SET estado = :estado, error = :error, resultadoId = COALESCE(:resultadoId, resultadoId), actualizadoEn = :ahora WHERE id = :id")
     suspend fun terminar(id: String, estado: String, error: String?, resultadoId: Long?, ahora: Long = System.currentTimeMillis())
 

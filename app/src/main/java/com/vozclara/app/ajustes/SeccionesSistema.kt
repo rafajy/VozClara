@@ -385,7 +385,11 @@ internal fun SeccionRendimientoVoz(a: Ajustes, vm: SistemaViewModel = hiltViewMo
                 val nombre = vm.catalogoVoz.firstOrNull { it.id == m.modelo }?.nombre ?: m.modelo
                 FilaDato(
                     nombre,
-                    stringResource(R.string.rendvoz_fila, Formato.decimal(m.velocidad.toDouble(), 1), m.hilos, Formato.fecha(m.instante)),
+                    if (m.real) stringResource(
+                        R.string.rendvoz_fila_real, Formato.duracion(m.audioS * 1000L), Formato.decimal(m.velocidad.toDouble(), 1),
+                        (m.pantallaApagada * 100).toInt(), Formato.fecha(m.instante),
+                    )
+                    else stringResource(R.string.rendvoz_fila, Formato.decimal(m.velocidad.toDouble(), 1), m.hilos, Formato.fecha(m.instante)),
                 )
             }
             TextButton(onClick = vm::borrarMediciones, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.rendvoz_borrar)) }

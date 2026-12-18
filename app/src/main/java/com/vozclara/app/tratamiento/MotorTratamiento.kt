@@ -242,17 +242,29 @@ class MotorTratamiento @Inject constructor(
         if (paso.tipo != TipoDsp.IA) {
             return Dsp.aplicar(pcm.archivo.path, destino.path, pcm.frecuencia, pcm.canales, paso.tipo, paso.parametros, inicio, fin, fundido.toInt(), oyente)
         }
+        // Corrección 8: velocidad real de la IA (pantalla, núcleos, calor) en el registro de rendimiento.
+        val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, "Mejora de voz por IA")
+        var redes = 0
+        var bien = false
         return try {
             // Bloque 4: los hilos de las redes heredan la afinidad (todos los núcleos permitidos: trozos independientes).
             if (com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(MAX_REDES_IA, "ia", soloGrandes = false) { n ->
+                    redes = n
                     aplicarIa(pcm, destino, paso.parametros, inicio.takeIf { it >= 0 }, fin.takeIf { inicio >= 0 }, fundido, oyente, n)
-                }) longArrayOf(Dsp.OK)
+                }) longArrayOf(Dsp.OK).also { bien = true }
             else longArrayOf(Dsp.CANCELADO)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             android.util.Log.w("VozClaraTratar", "Mejora por IA: ${e.javaClass.simpleName}")
             longArrayOf(-10L)
+        } finally {
+            val muestras = if (inicio >= 0) (fin - inicio).coerceAtLeast(0) else pcm.muestras
+            val modelo = mejora.resolver(ModeloMejora.de(paso.parametros.getOrElse(0) { 0f }))
+            medida.terminar(
+                if (bien) muestras * 1000L / pcm.frecuencia.coerceAtLeast(1) else 0L, redes,
+                "$modelo, ${pcm.frecuencia} Hz, ${pcm.canales} canal(es)" + if (bien) "" else ", sin terminar",
+            )
         }
     }
 
@@ -292,6 +304,10 @@ class MotorTratamiento @Inject constructor(
                     // lento (los que caían en un núcleo pequeño). Ahora cada hilo toma una red libre y el trozo siguiente
                     // en cuanto acaba: los núcleos rápidos hacen más trozos. Lectura y escritura siguen en orden.
                     val libres = java.util.concurrent.ArrayBlockingQueue<RedMejora>(nRedes).apply { addAll(redes) }
+                    // Corrección 8: redes calculando a la vez según los núcleos que Android deja usar ahora (con la
+                    // pantalla apagada pueden ser menos que al empezar): más redes que núcleos se quitan el sitio y la
+                    // memoria caché entre ellas.
+                    val compuerta = Compuerta(nRedes)
                     class Pendiente(val s: Long, val ca: Long, val x: FloatArray, val futuro: java.util.concurrent.Future<Array<FloatArray>>)
                     val enCurso = ArrayDeque<Pendiente>()
                     var siguiente = 0
@@ -302,8 +318,11 @@ class MotorTratamiento @Inject constructor(
                             val ca = max(0L, s - contexto); val cb = min(total, min(s + nucleo, rb) + detras)
                             val x = leerTramas(raf, ca, cb, ch)
                             val futuro = grupo.submit<Array<FloatArray>> {
-                                val red = libres.take()
-                                try { mejorarCanales(red, x, ch, fs) } finally { libres.put(red) }
+                                compuerta.entrar()
+                                try {
+                                    val red = libres.take()
+                                    try { mejorarCanales(red, x, ch, fs) } finally { libres.put(red) }
+                                } finally { compuerta.salir() }
                             }
                             enCurso.addLast(Pendiente(s, ca, x, futuro))
                         }
@@ -349,6 +368,36 @@ class MotorTratamiento @Inject constructor(
             if (parado) redes.forEach { runCatching { it.close() } }
         }
         return true
+    }
+
+    /**
+     * Límite de trabajos a la vez que sigue a los núcleos permitidos ahora (uno menos que ellos, como mucho [max]); se
+     * revisa como mucho una vez por segundo (corrección 8).
+     */
+    private class Compuerta(private val max: Int) {
+        private val cerrojo = Object()
+        private var activos = 0
+        private var limite = max
+        private var leido = 0L
+
+        fun entrar() = synchronized(cerrojo) {
+            while (activos >= limiteActual()) cerrojo.wait(500)
+            activos++
+        }
+
+        fun salir() = synchronized(cerrojo) { activos--; cerrojo.notifyAll() }
+
+        private fun limiteActual(): Int {
+            val ahora = System.nanoTime()
+            if (ahora - leido > 1_000_000_000L) {
+                leido = ahora
+                val p = com.vozclara.app.motores.asr.Cpu.permitidosAhora().size
+                val nuevo = if (p == 0) max else (p - 1).coerceIn(1, max)
+                if (nuevo != limite) android.util.Log.i("VozClaraTratar", "IA: $p núcleos permitidos → $nuevo redes a la vez")
+                limite = nuevo
+            }
+            return limite
+        }
     }
 
     /** Mejora cada canal de [x] (intercalado); si los canales son casi iguales, una sola vez su mezcla. */

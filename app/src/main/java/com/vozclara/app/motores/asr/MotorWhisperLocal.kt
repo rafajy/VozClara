@@ -9,6 +9,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -27,8 +28,10 @@ import kotlin.coroutines.coroutineContext
  */
 @Singleton
 class MotorWhisperLocal @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val contexto: android.content.Context,
     private val modelos: GestorModelos,
     private val parakeet: MotorParakeetLocal,
+    private val global: com.vozclara.app.comun.EstadoGlobal,
 ) : MotorTranscripcion {
     override val id = ID
     override val esLocal = true
@@ -50,9 +53,34 @@ class MotorWhisperLocal @Inject constructor(
         alRepetirTramo: () -> Unit = {},
         alTramo: (Long) -> Unit,
     ): ResultadoAsr = exclusivo.withLock {
+        // Corrección 8: cada transcripción local deja su velocidad real (con la pantalla, los núcleos y el calor) en el
+        // registro de rendimiento y, si es larga, en «Rendimiento de voz»: la estimación de tiempo usa la real.
+        val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, "Transcribir")
+        var resultado: ResultadoAsr? = null
+        try {
+            transcribirMedido(audio, opciones, progreso, alSegmento, alRepetirTramo, alTramo).also { resultado = it }
+        } finally {
+            val audioMs = audio.hastaMs - audio.desdeMs
+            val r = resultado
+            val nota = opciones.modelo + when { r == null -> ", fallo o parada"; r.cancelado -> ", cancelada"; else -> "" }
+            val v = medida.terminar(if (r != null && !r.cancelado) audioMs else 0L, Cpu.hilosRecomendados(opciones.hilos), nota)
+            if (r != null && !r.cancelado && audioMs >= com.vozclara.app.datos.ajustes.MedicionVoz.MIN_REAL_MS && v > 0f) {
+                val m = com.vozclara.app.datos.ajustes.MedicionVoz(
+                    opciones.modelo, System.currentTimeMillis(), v, opciones.hilos, real = true,
+                    pantallaApagada = medida.fraccionApagada, audioS = (audioMs / 1000).toInt(),
+                )
+                withContext(NonCancellable) { runCatching { global.anadirMedicion(m) } }
+            }
+        }
+    }
+
+    private suspend fun transcribirMedido(
+        audio: AudioPcm, opciones: OpcionesAsr, progreso: (Float, String?) -> Unit, alSegmento: (SegmentoAsr) -> Unit,
+        alRepetirTramo: () -> Unit, alTramo: (Long) -> Unit,
+    ): ResultadoAsr {
         // Bloque 4: los modelos Parakeet van por su motor (sherpa-onnx), con el mismo turno y puntos de control.
         if (modelos.modelo(opciones.modelo)?.motor == com.vozclara.app.motores.modelos.ModeloWhisper.MOTOR_PARAKEET) {
-            return@withLock parakeet.transcribir(audio, opciones, progreso, alSegmento, alTramo)
+            return parakeet.transcribir(audio, opciones, progreso, alSegmento, alTramo)
         }
         val archivo = modelos.archivo(opciones.modelo)
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
@@ -63,7 +91,7 @@ class MotorWhisperLocal @Inject constructor(
             withContext(NonCancellable + Dispatchers.IO) { Whisper.liberar(ctx) }
             coroutineContext.ensureActive()
         }
-        try {
+        return try {
             // VAD de whisper.cpp: los silencios no se transcriben (más rápido y sin texto inventado en ellos).
             var conVad = opciones.vad && withContext(Dispatchers.IO) { modelos.vadWhisper() }?.also { Whisper.fijarVad(ctx, it.path) } != null
             val trozos = Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b -> masSilencioso(audio.wav16k, a, b) }
@@ -90,8 +118,11 @@ class MotorWhisperLocal @Inject constructor(
                     }
                 }
                 val llamar = suspend {
-                    ejecutarCancelable(ctx) {
+                    ejecutarCancelable(ctx, opciones.hilos) {
                         Cpu.enNucleosRapidos(opciones.hilos, "whisper") { hilos ->
+                        // Corrección 8: tope de hilos con los núcleos permitidos ahora, que el vigilante de [ejecutarCancelable]
+                        // revisa cada 2 s; solo puede bajar de [hilos] (el hilo que llama quedó fijado a esos núcleos).
+                        Whisper.fijarHilosMax(ctx, hilos)
                         Whisper.transcribir(ctx, pcm, hilos, opciones.haz, opciones.temperatura, opciones.umbralNoVoz,
                             // El prompt (vocabulario + estilo) va en todos los tramos; dentro de un tramo whisper usa también el texto anterior.
                             prompt.takeIf { it.isNotEmpty() }, opciones.maxLongitudSegmento, 0, false, oyente)
@@ -111,7 +142,7 @@ class MotorWhisperLocal @Inject constructor(
                     r = llamar()
                     coroutineContext.ensureActive()
                 }
-                if (r == 1) return@withLock ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
+                if (r == 1) return ResultadoAsr(ID, opciones.modelo, segmentos, cancelado = true)
                 if (r < 0) throw ErrorTranscripcion(FALLO_MOTOR)
                 alTramo(fin)
             }
@@ -124,14 +155,23 @@ class MotorWhisperLocal @Inject constructor(
     }
 
     /** Ejecuta la llamada nativa bloqueante; si la corrutina se cancela, pide a whisper que pare. */
-    private suspend fun ejecutarCancelable(ctx: Long, llamada: () -> Int): Int = coroutineScope {
+    private suspend fun ejecutarCancelable(ctx: Long, hilosPedidos: Int, llamada: () -> Int): Int = coroutineScope {
         // Solo avisa a whisper si se cancela de verdad (no al terminar bien), y la bandera nativa no se reinicia:
         // una cancelación que llegue justo antes de la llamada hace que esta pare al momento.
         var terminado = false
         val vigilante = launch { try { awaitCancellation() } finally { if (!terminado) Whisper.cancelar(ctx) } }
+        // Corrección 8: tope de hilos según los núcleos que el sistema deja usar ahora (pantalla apagada → menos).
+        val nucleos = launch(Dispatchers.Default) {
+            delay(2_000)
+            while (isActive) { Whisper.fijarHilosMax(ctx, Cpu.hilosRecomendados(hilosPedidos)); delay(2_000) }
+        }
         try {
             withContext(Dispatchers.Default) { llamada() }.also { terminado = true }
-        } finally { vigilante.cancelAndJoin() }
+        } finally {
+            vigilante.cancelAndJoin()
+            nucleos.cancelAndJoin()
+            Whisper.fijarHilosMax(ctx, 0)
+        }
     }
 
     private fun masSilencioso(wav: File, desdeMs: Long, hastaMs: Long): Long {

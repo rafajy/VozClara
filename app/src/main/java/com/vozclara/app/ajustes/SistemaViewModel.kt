@@ -261,8 +261,20 @@ class SistemaViewModel @Inject constructor(
         return true
     }
 
-    fun leerRegistro(): String = RegistroErrores.leer(contexto)
-    fun borrarRegistro() = RegistroErrores.borrar(contexto)
+    /** Errores y, desde la corrección 8, el registro de rendimiento (velocidad real de cada etapa pesada). */
+    fun leerRegistro(): String {
+        val errores = RegistroErrores.leer(contexto)
+        val rendimiento = com.vozclara.app.comun.RegistroRendimiento.leer(contexto)
+        if (rendimiento.isBlank()) return errores
+        return buildString {
+            if (errores.isNotBlank()) append(errores.trimEnd()).append("\n\n")
+            append(contexto.getString(R.string.diag_registro_rendimiento)).append('\n').append(rendimiento)
+        }
+    }
+    fun borrarRegistro() {
+        RegistroErrores.borrar(contexto)
+        com.vozclara.app.comun.RegistroRendimiento.borrar(contexto)
+    }
 
     /** Copia el registro a la caché compartible y devuelve su URI (null si está vacío). */
     fun uriRegistro(): Uri? {

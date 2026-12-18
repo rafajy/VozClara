@@ -111,6 +111,8 @@ class TranscripcionWorker @AssistedInject constructor(
             // Cancelado mientras esperaba el turno.
             marcarParada(null)
             throw e
+        } finally {
+            publicador.cerrar()
         }
     }
 
@@ -291,6 +293,7 @@ class TranscripcionWorker @AssistedInject constructor(
                 else -> texto(R.string.trabajo_error_generico)
             }
             withContext(NonCancellable) {
+                publicador.cerrar()
                 transcripcionId?.let { transcripciones.borrar(it); PuntoAsr.archivo(archivos.carpeta(audio.id), it).delete() }
                 trabajos.terminar(idTrabajo, Trabajo.ERROR, mensaje, null)
             }
@@ -302,6 +305,7 @@ class TranscripcionWorker @AssistedInject constructor(
 
     /** [aviso]: la transcripción se guardó, pero sin hablantes (motivo); se muestra en Trabajos y en la notificación. */
     private suspend fun terminarBien(transcripcionId: Long, audioId: Long, inicio: Long, aviso: String? = null) {
+        publicador.cerrar()
         transcripciones.activar(transcripcionId, audioId, System.currentTimeMillis() - inicio)
         PuntoAsr.archivo(archivos.carpeta(audioId), transcripcionId).delete()
         trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
@@ -431,6 +435,7 @@ class TranscripcionWorker @AssistedInject constructor(
      * punto de control se conserva lo hecho (seguirá desde ahí); sin él, se borra.
      */
     private suspend fun marcarParada(transcripcionId: Long?, audioId: Long? = null) = withContext(NonCancellable) {
+        publicador.cerrar()
         val t = trabajos.obtener(idTrabajo)
         // Cancelar desde la notificación no pasa por ColaTrabajos: WorkManager ya habrá dejado el trabajo como CANCELLED.
         val canceladoEnWm = runCatching {
@@ -489,11 +494,20 @@ class TranscripcionWorker @AssistedInject constructor(
         trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, progreso, etapa, restante)
 
     /** Desde callbacks (hilos nativo o de decodificación): guarda como mucho dos veces por segundo. */
+    private class Avance(val etapa: String, val progreso: Float, val restante: Long?)
+    private val publicador = PublicadorAvance { a -> (a as Avance).let { publicarAvance(it.etapa, it.progreso, it.restante) } }
+
+    /** Se llama desde el hilo que calcula: la publicación va en otro hilo (corrección 8). */
     private fun actualizar(etapa: String, progreso: Float, restante: Long?) {
         val ahora = System.currentTimeMillis()
         if (ahora - ultimaActualizacion < 500) return
         ultimaActualizacion = ahora
-        kotlinx.coroutines.runBlocking { etapa(etapa, progreso, restante) }
+        publicador.enviar(Avance(etapa, progreso, restante))
+    }
+
+    private fun publicarAvance(etapa: String, progreso: Float, restante: Long?) {
+        // Si el trabajo ya no está en curso (terminó o se paró), tampoco se toca la notificación.
+        if (kotlinx.coroutines.runBlocking { trabajos.avanzar(idTrabajo, progreso, etapa, restante) } == 0) return
         val textoEtapa = when {
             etapa == ETAPA_PREPARANDO -> texto(R.string.etapa_preparando)
             etapa == ETAPA_HABLANTES -> texto(R.string.etapa_hablantes_pct, (progreso * 100).toInt())

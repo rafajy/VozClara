@@ -6981,6 +6981,17 @@ static bool whisper_vad(
     return true;
 }
 
+// VozClara (corrección 8): tope de hilos que la app puede cambiar mientras whisper_full trabaja (0 = sin tope). Se
+// aplica al empezar cada ventana de 30 s: si Android quita núcleos a mitad de un tramo (pantalla apagada), los hilos
+// bajan sin esperar al tramo siguiente, y vuelven a los pedidos cuando los devuelve.
+// Solo vale para el contexto indicado (la transcripción en vivo y su medidor usan otros contextos a la vez).
+static std::atomic<int> g_vozclara_hilos_max{0};
+static std::atomic<const whisper_context *> g_vozclara_ctx{nullptr};
+extern "C" void whisper_vozclara_fijar_hilos_max(const whisper_context * ctx, int n) {
+    g_vozclara_hilos_max.store(n);
+    g_vozclara_ctx.store(n > 0 ? ctx : nullptr);
+}
+
 int whisper_full_with_state(
         struct whisper_context * ctx,
           struct whisper_state * state,
@@ -7203,8 +7214,14 @@ int whisper_full_with_state(
     std::vector<std::vector<beam_candidate>> bc_per_dec(n_decoders);
     std::vector<beam_candidate> beam_candidates;
 
+    const int n_threads_pedidos = params.n_threads;
+
     // main loop
     while (true) {
+        {
+            const int tope = g_vozclara_ctx.load() == ctx ? g_vozclara_hilos_max.load() : 0;
+            params.n_threads = tope > 0 ? std::min(n_threads_pedidos, tope) : n_threads_pedidos;
+        }
         if (params.progress_callback) {
             const int progress_cur = (100*(seek - seek_start))/(seek_end - seek_start);
 

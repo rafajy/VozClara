@@ -78,12 +78,14 @@ class TratamientoWorker @AssistedInject constructor(
             val ops = tratamiento.activas(audio.id)
             inicioRender = System.currentTimeMillis()
             val v = motor.render(audio, { p, i -> informar(p, i, ops.getOrNull(i)?.tipo) }, { isStopped })
+            publicador.cerrar()
             trabajos.terminar(idTrabajo, Trabajo.HECHO, null, v?.id)
             // «Hacerlo todo»: siguiente paso (transcribir, resumir).
             inputData.getString(ColaTrabajos.CLAVE_FLUJO)?.let { runCatching { flujo.continuar(audio.id, FlujoAutomatico.decodificar(it)) } }
             Result.success()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
+                publicador.cerrar()
                 // Cancelado por el usuario o sustituido por otro render: CANCELADO. Parada del sistema: vuelve a la cola
                 // y WorkManager lo reintentará.
                 val t = trabajos.obtener(idTrabajo)
@@ -109,6 +111,7 @@ class TratamientoWorker @AssistedInject constructor(
                 )
                 else -> texto(R.string.tratar_error_render)
             }
+            publicador.cerrar()
             trabajos.terminar(idTrabajo, Trabajo.ERROR, msg, null)
             Notificaciones.avisar(applicationContext, idNotificacion + 10_000, texto(R.string.tratar_error_titulo, nombreAudio), msg,
                 R.drawable.ic_notif_tratar, MainActivity.ACCION_ABRIR_TRATAR)
@@ -125,8 +128,16 @@ class TratamientoWorker @AssistedInject constructor(
             ?: if (indice < 0 && p < 0.5f) texto(R.string.etapa_preparando) else texto(R.string.tratar_etapa_guardando)
         val transcurrido = ahora - inicioRender
         val restante = if (inicioRender > 0 && p > 0.05f && transcurrido > 5_000) (transcurrido / p * (1 - p) / 1000).toLong() else null
-        runBlocking { trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, p, etapa, restante) }
-        runCatching { runBlocking { setForeground(primerPlano(p, conRestante(applicationContext, etapa, restante))) } }
+        publicador.enviar(Avance(p, etapa, restante))
+    }
+
+    private class Avance(val p: Float, val etapa: String, val restante: Long?)
+
+    /** Corrección 8: la base de datos y la notificación, fuera del hilo del DSP (que antes esperaba a las dos). */
+    private val publicador = PublicadorAvance { x ->
+        val a = x as Avance
+        if (runBlocking { trabajos.avanzar(idTrabajo, a.p, a.etapa, a.restante) } == 0) return@PublicadorAvance
+        runCatching { runBlocking { setForeground(primerPlano(a.p, conRestante(applicationContext, a.etapa, a.restante))) } }
     }
 
     override suspend fun getForegroundInfo() = primerPlano(0f, texto(R.string.etapa_preparando))

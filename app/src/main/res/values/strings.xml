@@ -1309,7 +1309,14 @@
     <string name="rend_simultaneos">Máximo de trabajos simultáneos</string>
     <string name="rend_simultaneos_desc">Resúmenes en la nube a la vez. Las transcripciones y Gemma van siempre de una en una.</string>
 
-    <string name="rendvoz_desc">Transcribe los primeros 20 s de un audio (el activo o el más reciente) con cada modelo de voz instalado y mide su velocidad en este móvil.</string>
+    <string name="rend_largos">Trabajos largos</string>
+    <string name="rend_largos_desc">Con la pantalla apagada, Android puede dar a la app menos núcleos, o más lentos, y algunos móviles la frenan para ahorrar batería: una transcripción de una hora puede tardar varias veces más que con la app en pantalla. El registro de rendimiento (Diagnóstico) muestra la velocidad real de cada trabajo.</string>
+    <string name="rend_bateria">Sin restricciones de batería</string>
+    <string name="rend_bateria_si">Activado. En Xiaomi, comprueba también en la ficha de la app: Ahorro de batería › Sin restricciones.</string>
+    <string name="rend_bateria_no">Android puede frenar la app con la pantalla apagada. Toca para quitar la restricción.</string>
+    <string name="rend_pantalla">Pantalla encendida mientras procesa</string>
+    <string name="rend_pantalla_desc">Con la app abierta y trabajos en marcha, la pantalla no se apaga sola. Es lo más rápido; mejor con el móvil cargando.</string>
+    <string name="rendvoz_desc">Transcribe los primeros 20 s de un audio (el activo o el más reciente) con cada modelo de voz instalado y mide su velocidad en este móvil, con la app en pantalla. Cada transcripción real de más de 2 min también se anota aquí: un trabajo largo suele ir con la pantalla apagada y el móvil caliente, y por eso puede ir más lento que la prueba. El tiempo estimado usa las transcripciones reales cuando las hay.</string>
     <string name="rendvoz_medir">Medir ahora</string>
     <string name="rendvoz_preparando">Preparando el audio de muestra…</string>
     <string name="rendvoz_midiendo">Midiendo %1$s…</string>
@@ -1319,7 +1326,8 @@
     <string name="rendvoz_usar">Usar como predeterminado</string>
     <string name="rendvoz_predeterminado_ok">Modelo predeterminado cambiado</string>
     <string name="rendvoz_historial">Historial de mediciones</string>
-    <string name="rendvoz_fila">%1$s× · %2$d hilos · %3$s</string>
+    <string name="rendvoz_fila">Prueba: %1$s× · %2$d hilos · %3$s</string>
+    <string name="rendvoz_fila_real">Transcripción de %1$s: %2$s× · pantalla apagada el %3$d %% · %4$s</string>
     <string name="rendvoz_borrar">Borrar historial</string>
 
     <string name="generales_grabacion">Grabación por defecto</string>
@@ -1463,10 +1471,11 @@
     <string name="diag_micro_permiso">Falta el permiso del micrófono. Dalo desde Grabar.</string>
     <string name="diag_conexion">Prueba de conexión con servicios</string>
     <string name="diag_conexion_desc">En Modelos de voz, «Probar conexión» en cada servicio.</string>
-    <string name="diag_registro">Registro de errores</string>
+    <string name="diag_registro">Registro de errores y de rendimiento</string>
+    <string name="diag_registro_rendimiento">── Rendimiento (velocidad real de cada trabajo) ──</string>
     <string name="diag_registro_ver">Ver registro</string>
     <string name="diag_registro_exportar">Exportar registro</string>
-    <string name="diag_registro_exportar_desc">Compártelo si quieres informar de un fallo (no incluye audios, textos ni claves).</string>
+    <string name="diag_registro_exportar_desc">Compártelo si quieres informar de un fallo o de un trabajo lento (no incluye audios, textos ni claves).</string>
     <string name="diag_registro_borrar">Borrar registro</string>
     <string name="diag_registro_vacio">El registro está vacío.</string>
     <string name="diag_registro_cabecera">VozClara %1$s · %2$s · Android %3$s</string>

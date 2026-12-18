@@ -25,6 +25,9 @@ object Whisper {
     /** Pide que pare la transcripción en curso lo antes posible (desde cualquier hilo). */
     external fun cancelar(contexto: Long)
     external fun infoSistema(): String
+
+    /** Tope de hilos para las ventanas siguientes de la transcripción en curso de [contexto] (0 = sin tope; corrección 8). */
+    external fun fijarHilosMax(contexto: Long, n: Int)
     /**
      * Activa el VAD de whisper.cpp con el modelo Silero ggml de [ruta] (null = desactivado) para las siguientes
      * llamadas a [transcribir] con `sinContexto = false`. Los tiempos devueltos siguen siendo los del audio entero.

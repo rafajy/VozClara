@@ -17,10 +17,26 @@ object EstimacionTiempo {
 
     fun velocidad(modelo: ModeloWhisper?, mediciones: List<MedicionVoz>): Float? {
         if (modelo == null) return null
-        mediciones.filter { it.modelo == modelo.id && it.velocidad > 0f }.maxByOrNull { it.instante }?.let { return it.velocidad }
+        velocidadMedida(modelo.id, mediciones)?.let { return it }
         if (modelo.xTiempoReal > 0f) return modelo.xTiempoReal
         return PRUDENTE.getOrNull(modelo.velocidad - 1)
     }
+
+    /**
+     * Velocidad medida de [modeloId] (corrección 8): la mediana de las 3 últimas transcripciones **reales** largas si
+     * las hay; si no, la última prueba de «Medir ahora» × [FACTOR_PRUEBA]. La prueba transcribe 20 s con la app en
+     * pantalla y el móvil frío; un trabajo de una hora suele ir con la pantalla apagada y se calienta (en el móvil de
+     * pruebas, Parakeet dio 23,6× en la prueba y ≈1× en una grabación real de 1 h antes de esta corrección).
+     */
+    fun velocidadMedida(modeloId: String, mediciones: List<MedicionVoz>): Float? {
+        val delModelo = mediciones.filter { it.modelo == modeloId && it.velocidad > 0f }
+        val reales = delModelo.filter { it.real }.sortedByDescending { it.instante }.take(3).map { it.velocidad }.sorted()
+        if (reales.isNotEmpty()) return reales[reales.size / 2]
+        return delModelo.filter { !it.real }.maxByOrNull { it.instante }?.velocidad?.times(FACTOR_PRUEBA)
+    }
+
+    /** Parte de la velocidad de la prueba que se supone en un trabajo largo mientras no haya uno real medido. */
+    const val FACTOR_PRUEBA = 0.5f
 
     /** Segundos estimados para transcribir [duracionMs] de audio, o null si no se puede estimar. */
     fun segundos(duracionMs: Long, modelo: ModeloWhisper?, mediciones: List<MedicionVoz>): Long? {

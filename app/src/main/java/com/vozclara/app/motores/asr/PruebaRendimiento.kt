@@ -110,12 +110,13 @@ class PruebaRendimiento @Inject constructor(
 
         /** El más preciso que vaya al menos a [VELOCIDAD_MINIMA]; si ninguno, el más rápido. */
         fun recomendar(mediciones: List<MedicionVoz>, catalogo: List<ModeloWhisper>): ModeloWhisper? {
-            val ultima = mediciones.groupBy { it.modelo }.mapValues { (_, l) -> l.maxBy { it.instante } }
-            val medidos = catalogo.filter { it.id in ultima }
+            // Corrección 8: con la velocidad que se espera en un trabajo largo (las reales si las hay), no la de la prueba.
+            val v = catalogo.associate { it.id to EstimacionTiempo.velocidadMedida(it.id, mediciones) }
+            val medidos = catalogo.filter { v[it.id] != null }
             if (medidos.isEmpty()) return null
-            return medidos.filter { ultima.getValue(it.id).velocidad >= VELOCIDAD_MINIMA }
-                .maxWithOrNull(compareBy<ModeloWhisper> { it.precision }.thenBy { ultima.getValue(it.id).velocidad })
-                ?: medidos.maxBy { ultima.getValue(it.id).velocidad }
+            return medidos.filter { v.getValue(it.id)!! >= VELOCIDAD_MINIMA }
+                .maxWithOrNull(compareBy<ModeloWhisper> { it.precision }.thenBy { v.getValue(it.id)!! })
+                ?: medidos.maxBy { v.getValue(it.id)!! }
         }
     }
 }

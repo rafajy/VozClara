@@ -43,6 +43,7 @@ class MotorParakeetLocal @Inject constructor(
     @ApplicationContext private val contexto: Context,
     private val modelos: GestorModelos,
 ) {
+    /** [hilos]: los de [Cpu.hilosRecomendados] (el reconocedor no puede cambiarlos: con otros, se crea otro). */
     private fun crear(modelo: String, hilosPedidos: Int): OfflineRecognizer {
         val dir = modelos.archivo(modelo)
         return Cpu.enNucleosRapidos(hilosPedidos, "parakeet") { hilos ->
@@ -120,8 +121,14 @@ class MotorParakeetLocal @Inject constructor(
         val t0 = System.nanoTime()
         // La carga va a la vez que la lectura y el VAD del primer tramo; fuera del trabajo, para que una cancelación no
         // pierda el reconocedor a medio crear (se devuelve en el finally).
-        val cargando = ambito.async { runCatching { tomar(opciones.modelo, opciones.hilos) } }
+        // Corrección 8: los hilos se eligen con los núcleos que el sistema deja usar ahora (con la pantalla apagada pueden
+        // ser menos) y se revisan antes de cada trozo con voz.
+        var hilosRec = Cpu.hilosRecomendados(opciones.hilos)
+        val cargando = ambito.async { runCatching { tomar(opciones.modelo, hilosRec) } }
         var rec: OfflineRecognizer? = null
+        var ultimoCambio = System.nanoTime()
+        // El de la carga ya se tomó: en el finally solo se devuelve [rec] (si un cambio de hilos falló, ninguno).
+        var deCarga = false
         try {
             val trozos = withContext(Dispatchers.IO) {
                 Troceado.trozos(audio.desdeMs, audio.hastaMs) { a, b ->
@@ -147,26 +154,43 @@ class MotorParakeetLocal @Inject constructor(
                     siguiente = preparar(k + 1)
                     val r = rec ?: (cargando.await().getOrNull() ?: throw ErrorTranscripcion(MotorWhisperLocal.MODELO_NO_CARGA)).also {
                         rec = it
+                        deCarga = true
                         Log.i(TAG, "Parakeet listo en ${(System.nanoTime() - t0) / 1_000_000} ms")
                     }
+                    val tTramo = System.nanoTime()
                     val completo = withContext(Dispatchers.Default) {
-                        // Las llamadas a decode también desde núcleos rápidos (el hilo que llama trabaja con los del motor).
-                        Cpu.enNucleosRapidos(opciones.hilos, "parakeet tramo") { _ ->
-                            for ((j, t) in tramos.withIndex()) {
-                                if (trabajo?.isActive == false) return@enNucleosRapidos false
-                                val desdeMs = inicio + t.first * 1000L / PreparadorAsr.FRECUENCIA
-                                val hastaMs = inicio + t.second * 1000L / PreparadorAsr.FRECUENCIA
-                                for (s in transcribirTrozo(r, pcm.copyOfRange(t.first, t.second), desdeMs, hastaMs, opciones)) {
-                                    segmentos += s
-                                    alSegmento(s)
-                                    progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
-                                }
-                                progreso(((hastaMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
-                                if (j == tramos.lastIndex) progreso(((fin - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
+                        var actual = r
+                        for ((j, t) in tramos.withIndex()) {
+                            if (trabajo?.isActive == false) return@withContext false
+                            // Corrección 8: si el sistema cambió los núcleos permitidos (pantalla apagada o encendida), el
+                            // reconocedor se rehace con los hilos que caben (como mucho una vez por minuto: cuesta ≈3 s).
+                            val h = Cpu.hilosRecomendados(opciones.hilos)
+                            if (h != hilosRec && System.nanoTime() - ultimoCambio > CAMBIO_MIN_NS) {
+                                Log.i(TAG, "Núcleos permitidos ${Cpu.permitidosAhora()}: hilos $hilosRec → $h")
+                                devolver(actual)
+                                rec = null
+                                actual = tomar(opciones.modelo, h)
+                                rec = actual
+                                hilosRec = h
+                                ultimoCambio = System.nanoTime()
                             }
-                            true
+                            val desdeMs = inicio + t.first * 1000L / PreparadorAsr.FRECUENCIA
+                            val hastaMs = inicio + t.second * 1000L / PreparadorAsr.FRECUENCIA
+                            // Las llamadas a decode también desde núcleos rápidos (el hilo que llama trabaja con los del motor).
+                            val trozo = Cpu.enNucleosRapidos(hilosRec, "parakeet trozo", registrar = false) { _ ->
+                                transcribirTrozo(actual, pcm.copyOfRange(t.first, t.second), desdeMs, hastaMs, opciones)
+                            }
+                            for (s in trozo) {
+                                segmentos += s
+                                alSegmento(s)
+                                progreso(((s.finMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), s.texto)
+                            }
+                            progreso(((hastaMs - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
+                            if (j == tramos.lastIndex) progreso(((fin - audio.desdeMs).toFloat() / total).coerceIn(0f, 1f), null)
                         }
+                        true
                     }
+                    Log.i(TAG, "Tramo de ${(fin - inicio) / 1000} s (${tramos.size} trozos con voz) en ${(System.nanoTime() - tTramo) / 1_000_000} ms con $hilosRec hilos")
                     if (!completo) { cancelado = true; siguiente?.cancel(); break }
                     coroutineContext.ensureActive()
                     alTramo(fin)
@@ -177,7 +201,7 @@ class MotorParakeetLocal @Inject constructor(
             progreso(1f, null)
             return ResultadoAsr(MotorWhisperLocal.ID, opciones.modelo, segmentos)
         } finally {
-            withContext(NonCancellable) { (rec ?: cargando.await().getOrNull())?.let { devolver(it) } }
+            withContext(NonCancellable) { (rec ?: if (deCarga) null else cargando.await().getOrNull())?.let { devolver(it) } }
         }
     }
 
@@ -239,5 +263,6 @@ class MotorParakeetLocal @Inject constructor(
     private companion object {
         const val TAG = "VozClaraParakeet"
         const val REPOSO_MS = 90_000L
+        const val CAMBIO_MIN_NS = 60_000_000_000L
     }
 }

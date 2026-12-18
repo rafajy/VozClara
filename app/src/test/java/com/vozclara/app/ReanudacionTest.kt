@@ -178,9 +178,12 @@ class ReanudacionTest {
         val q8 = c.whisper.first { it.id == "ggml-large-v3-turbo-q8_0" }
         // Sin medición: velocidad 4 del catálogo → 2× tiempo real: 2 h tardan 1 h.
         assertEquals(3_600L, EstimacionTiempo.segundos(2 * 3_600_000L, q8, emptyList()))
-        // Con medición se usa la última de ese modelo.
+        // Con prueba se usa la última de ese modelo, a la mitad (corrección 8: la prueba es en primer plano y en frío).
         val med = listOf(MedicionVoz(q8.id, 1, 1f, 4), MedicionVoz(q8.id, 2, 4f, 4), MedicionVoz("otro", 3, 100f, 4))
-        assertEquals(1_800L, EstimacionTiempo.segundos(2 * 3_600_000L, q8, med))
+        assertEquals(3_600L, EstimacionTiempo.segundos(2 * 3_600_000L, q8, med))
+        // Con una transcripción real, la real (aunque la prueba sea más reciente).
+        val conReal = med + MedicionVoz(q8.id, 0, 1f, 4, real = true)
+        assertEquals(7_200L, EstimacionTiempo.segundos(2 * 3_600_000L, q8, conReal))
         assertNull(EstimacionTiempo.segundos(1_000, null, med))
     }
 }
