@@ -102,7 +102,7 @@
     <string name="ajustes_laboratorio">Laboratorio y cachés</string>
     <string name="ajustes_laboratorio_desc">Funciones experimentales y limpieza</string>
     <string name="ajustes_diagnostico">Diagnóstico y recursos</string>
-    <string name="ajustes_diagnostico_desc">Dispositivo, registro de errores y guía</string>
+    <string name="ajustes_diagnostico_desc">Dispositivo, registro de errores y de rendimiento, y guía</string>
     <string name="ajustes_generales">Ajustes generales</string>
     <string name="ajustes_generales_desc">Modo de uso, grabación y acciones automáticas</string>
     <string name="ajustes_privacidad">Privacidad y bloqueo</string>
@@ -1528,7 +1528,7 @@
     <string name="guia_10_titulo">Modelos y espacio</string>
     <string name="guia_10_texto">Los modelos de voz, hablantes y resumen se descargan una vez (Ajustes › Modelos de voz, de hablantes y de resumen). La prueba de rendimiento te dice cuál va mejor en tu móvil. Ajustes › Almacenamiento muestra qué ocupa espacio y permite liberar cachés y versiones antiguas.</string>
     <string name="guia_11_titulo">Si algo falla</string>
-    <string name="guia_11_texto">La pantalla de trabajos (icono de reloj de arena) muestra lo que está en marcha y los errores con su motivo; en Transcribir y Resumir, «Reintentar» vuelve a probar. Si falta un modelo, la app te lleva a descargarlo. Diagnóstico tiene prueba de micrófono y un registro de errores que puedes exportar (sin audios, textos ni claves).</string>
+    <string name="guia_11_texto">La pantalla de trabajos (icono de reloj de arena) muestra lo que está en marcha y los errores con su motivo; en Transcribir y Resumir, «Reintentar» vuelve a probar. Si falta un modelo, la app te lleva a descargarlo. Diagnóstico tiene prueba de micrófono y un registro de errores y de rendimiento (la velocidad real de cada trabajo) que puedes exportar (sin audios, textos ni claves).</string>
     <string name="diag_guia">Guía de uso</string>
     <string name="diag_guia_desc">Cómo funciona cada pantalla y cada modo.</string>
     <string name="diag_acerca">Acerca de y licencias</string>
