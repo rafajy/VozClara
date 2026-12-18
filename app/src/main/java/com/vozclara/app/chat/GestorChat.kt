@@ -141,10 +141,12 @@ class GestorChat @Inject constructor(
         audioId: Long,
     ): String {
         if (local.ocupado) _enCola.update { it + audioId }
-        return local.generar(
+        suspend fun una() = local.generar(
             modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat, temperatura), alTexto = oyente::escribir,
             alEmpezar = { _enCola.update { it - audioId } },
         ).texto
+        // Bloque 7: si Gemma cargó con menos contexto del previsto (memoria), la pregunta se rehace con el contexto real.
+        return try { una() } catch (e: IllegalStateException) { if (e.message == MotorLlmLocal.NO_CABE) una() else throw e }
     }
 
     private fun peticion(lineas: List<LineaTranscripcion>, anteriores: List<TurnoChat>, pregunta: String, maxEntrada: Int, temperatura: Float?) =

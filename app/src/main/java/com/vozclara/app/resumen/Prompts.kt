@@ -115,7 +115,9 @@ object Prompts {
         appendLine("Estructura: ${t.tipos[p.tipo] ?: t.tipos.getValue(TipoResumen.IDEAS.name)}")
         // Los capítulos son solo una lista: ni extensión ni secciones añadidas.
         if (p.tipo != TipoResumen.CAPITULOS.name) {
-            appendLine("Extensión: unas ${ExtensionResumen.de(p.extension).palabras} palabras como máximo (orientativo).")
+            // Bloque 7: límite firme. En el móvil (c22) un «Medio» de 350 palabras salió con ≈800, y cada palabra de más
+            // es tiempo de escritura (la parte lenta del resumen local).
+            appendLine("Extensión: como máximo unas ${ExtensionResumen.de(p.extension).palabras} palabras en total, contando las secciones añadidas. Sé conciso: sin repetir ideas, sin introducción ni despedida.")
             p.elementos.mapNotNull { t.elementos[it] }.forEach { appendLine(it) }
         }
         appendLine(t.marcas)

@@ -146,6 +146,10 @@ class FlujoAutomatico @Inject constructor(
      * Modelo local con el que se hará el resumen si [pasos] lo incluye y no irá a la nube (para precargarlo mientras se
      * transcribe); null si no.
      */
+    /** Fichas de salida del resumen del flujo (según la extensión de los ajustes), para precargar Gemma (bloque 7). */
+    suspend fun salidaResumenPrevista(): Int =
+        com.vozclara.app.resumen.Prompts.maxSalida(com.vozclara.app.resumen.PeticionResumen(extension = ajustes().resumen.extension))
+
     suspend fun resumenLocalPrevisto(pasos: List<PasoFlujo>): String? {
         if (PasoFlujo.RESUMIR !in pasos) return null
         val a = ajustes()

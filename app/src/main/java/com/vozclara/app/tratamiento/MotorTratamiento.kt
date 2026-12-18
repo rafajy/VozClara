@@ -257,7 +257,7 @@ class MotorTratamiento @Inject constructor(
     }
 
     /**
-     * Mejora de voz por IA por trozos de 10 s con 1 s de contexto a cada lado y fundido de 0,25 s entre trozos (memoria
+     * Mejora de voz por IA por trozos de 5–20 s con 1 s de contexto delante y 0,5 s detrás y fundido de 0,25 s entre trozos (memoria
      * constante en audios largos; el fundido evita chasquidos en las uniones). Mezcla [v][1] del resultado con el original y
      * lo une al tramo con la misma curva de igual ganancia que el DSP en C++. Fuera del tramo (más 1 s) copia tal cual.
      * Los trozos son independientes: se calculan [paralelo] a la vez (uno por núcleo permitido, como mucho [MAX_REDES_IA]), cada uno con su red de 1 hilo, y se escriben en orden.
@@ -271,7 +271,11 @@ class MotorTratamiento @Inject constructor(
         val ra = if (ini == null) 0L else (a - fs).coerceAtLeast(0)
         val rb = if (fin == null) total else (b + fs).coerceAtMost(total)
         val mezcla = v.getOrElse(1) { 1f }.coerceIn(0f, 1f)
-        val nucleo = fs * 10L; val contexto = fs.toLong(); val cf = fs / 4
+        // Bloque 7: trozos de hasta 20 s (antes 10) con 1 s de contexto delante y 0,5 s detrás (antes 1 s a cada lado). Los
+        // modelos son causales: detrás solo hace falta cubrir el fundido de 0,25 s y su pequeña anticipación. Se calcula un
+        // 7,5 % de más en vez de un 20 %. En audios cortos (pre-escucha) los trozos se acortan para que haya uno por red.
+        val nucleo = ((rb - ra) / paralelo.coerceAtLeast(1)).coerceIn(fs * 5L, fs * 20L)
+        val contexto = fs.toLong(); val detras = fs / 2L; val cf = fs / 4
         val f = if (ini == null) 0L else fundido.coerceAtMost((b - a) / 2)
         val inicios = generateSequence(ra) { it + nucleo }.takeWhile { it < rb }.toList()
         val nRedes = paralelo.coerceIn(1, inicios.size.coerceAtLeast(1))
@@ -292,9 +296,10 @@ class MotorTratamiento @Inject constructor(
                     val enCurso = ArrayDeque<Pendiente>()
                     var siguiente = 0
                     fun enviar() {
-                        while (siguiente < inicios.size && enCurso.size < 2 * nRedes) {
+                        // Una red libre de reserva y otra más (antes el doble de redes): con trozos de 20 s, menos memoria.
+                        while (siguiente < inicios.size && enCurso.size < nRedes + 2) {
                             val s = inicios[siguiente++]
-                            val ca = max(0L, s - contexto); val cb = min(total, min(s + nucleo, rb) + contexto)
+                            val ca = max(0L, s - contexto); val cb = min(total, min(s + nucleo, rb) + detras)
                             val x = leerTramas(raf, ca, cb, ch)
                             val futuro = grupo.submit<Array<FloatArray>> {
                                 val red = libres.take()

@@ -56,11 +56,19 @@ class MotorLlmLocal @Inject constructor(
         private set
 
     /**
-     * Contexto (entrada + instrucciones + salida): 16k en móviles con ≥ 11 GB de RAM (la mitad de partes en audios
+     * Contexto máximo (entrada + instrucciones + salida): 16k en móviles con ≥ 11 GB de RAM (la mitad de partes en audios
      * largos y resúmenes más coherentes; Gemma 4 admite 32k) y 8k en el resto. Si el modelo no carga con 16k, se queda
-     * en 8k para el resto de la sesión.
+     * en 8k para el resto de la sesión. Decide el tamaño de los trozos del resumen; el contexto con que se carga de
+     * verdad es el de cada petición ([contextoCargado], bloque 7).
      */
     @Volatile private var tokensContexto: Int = if (ramTotal() >= RAM_CONTEXTO_GRANDE) CONTEXTO_GRANDE else MAX_TOKENS
+
+    /**
+     * Bloque 7: contexto (caché KV) con que está cargado el modelo. LiteRT-LM reserva la caché entera y cada ficha
+     * recorre todo ese tamaño aunque no se llene: en el PC (CPU, Gemma 4 E2B + MTP, mismo prompt de 2.100 fichas) la
+     * escritura iba a 19,9 fichas/s con 16k, 26,6 con 8k y 30,4 con 4k, y la lectura tardaba 17,0 / 11,0 / 9,8 s.
+     */
+    @Volatile private var contextoCargado: Int = 0
 
     /** Tokens de transcripción por petición de resumen. */
     val maxTokensEntrada: Int get() = tokensContexto - 3_000
@@ -79,12 +87,22 @@ class MotorLlmLocal @Inject constructor(
     /** [alEmpezar]: ya tiene el turno (deja de esperar en cola). */
     suspend fun generar(
         modeloId: String, pet: PeticionLlm, alTexto: (String) -> Unit = {}, alCargar: () -> Unit = {}, alEmpezar: () -> Unit = {},
+        /** Bloque 7: true en los resúmenes (salida larga): recarga con menos contexto si el cargado sobra mucho. El chat no. */
+        ajustarContexto: Boolean = false,
     ): RespuestaLlm =
         turno.withLock {
             runCatching { alEmpezar() }
             liberacion?.cancel()
             withContext(Dispatchers.IO) {
-                val m = cargar(modeloId, alCargar)
+                val necesarias = fichasNecesarias(pet)
+                val maximoAntes = tokensContexto
+                val m = cargar(modeloId, necesarias, if (ajustarContexto) pet.maxTokensSalida else 0, alCargar)
+                // Cargó con menos contexto del pedido (falta de memoria con 16k): la petición, pensada para el contexto
+                // grande, no cabe. El resumen se repite con trozos más pequeños (ResumenWorker), como antes del bloque 7.
+                if (necesarias > contextoCargado && contextoCargado < contextoPara(necesarias, maximoAntes)) {
+                    programarLiberacion()
+                    throw IllegalStateException(NO_CABE)
+                }
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(pet.sistema),
                     samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = (pet.temperatura ?: 0.3f).toDouble(), seed = 0),
@@ -134,7 +152,7 @@ class MotorLlmLocal @Inject constructor(
             TAG,
             String.format(
                 java.util.Locale.ROOT, "Velocidad (%s%s): lectura ≈%d fichas en %.1f s (≈%.0f/s) · generación ≈%d fichas en %.1f s (≈%.1f/s)",
-                backend, if (especulativa) " + MTP" else "", entrada, lectura, entrada / lectura.coerceAtLeast(1e-3),
+                backend, (if (especulativa) " + MTP" else "") + ", contexto $contextoCargado", entrada, lectura, entrada / lectura.coerceAtLeast(1e-3),
                 generados, generacion, generados / generacion.coerceAtLeast(1e-3),
             ),
         )
@@ -157,7 +175,7 @@ class MotorLlmLocal @Inject constructor(
      * cuando le quedan unos segundos y sigue un resumen local). Si el turno está ocupado, no hace nada. Se descarga
      * igual que tras un uso (reposo).
      */
-    fun precargar(modeloId: String) {
+    fun precargar(modeloId: String, fichasPrevistas: Int = MAX_TOKENS) {
         ambito.launch {
             if (modeloCargado == modeloId || !modelos.instalado(modeloId)) return@launch
             parakeet.liberar()
@@ -169,7 +187,7 @@ class MotorLlmLocal @Inject constructor(
             if (!turno.tryLock()) return@launch
             try {
                 val t = System.nanoTime()
-                runCatching { cargar(modeloId) {} }
+                runCatching { cargar(modeloId, fichasPrevistas, 0) {} }
                     .onSuccess { Log.i(TAG, "Gemma precargado en ${(System.nanoTime() - t) / 1_000_000} ms") }
                     .onFailure { Log.w(TAG, "Precarga de Gemma fallida", it) }
                 programarLiberacion()
@@ -184,16 +202,22 @@ class MotorLlmLocal @Inject constructor(
 
     private fun cerrar() {
         runCatching { motor?.close() }
-        motor = null; modeloCargado = null; backend = ""; especulativa = false
+        motor = null; modeloCargado = null; backend = ""; especulativa = false; contextoCargado = 0
     }
 
     /** MTP falló al cargar en esta sesión: no se reintenta. */
     @Volatile private var sinMtp = false
 
-    private fun cargar(modeloId: String, alCargar: () -> Unit): Engine {
+    /**
+     * Carga [modeloId] (o reutiliza el cargado) con un contexto para [necesarias] fichas. [salida]: fichas de salida de
+     * la petición; si es larga y el modelo está cargado con el doble de contexto o más, se recarga más pequeño (≈7 s en
+     * la GPU frente a escribir hasta un 50 % más deprisa).
+     */
+    private fun cargar(modeloId: String, necesarias: Int, salida: Int, alCargar: () -> Unit): Engine {
         // Si el usuario cambió «Generación acelerada», se recarga para que el cambio valga ya (no solo tras el reposo).
         val quiereMtp = com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp
-        motor?.takeIf { modeloCargado == modeloId && mtpPedido == quiereMtp }?.let { return it }
+        val objetivo = contextoPara(necesarias, tokensContexto)
+        motor?.takeIf { modeloCargado == modeloId && mtpPedido == quiereMtp && !recargar(contextoCargado, objetivo, necesarias, salida) }?.let { return it }
         // Parakeet guardado y libre: se suelta antes (≈0,7 GB) para dejar sitio a Gemma.
         parakeet.liberar()
         cerrar()
@@ -208,8 +232,9 @@ class MotorLlmLocal @Inject constructor(
             com.vozclara.app.datos.ajustes.Aceleracion.AUTO -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         }
         var ultimo: Throwable? = null
-        // Con 16k, primero se prueba cada aceleración con 16k y después con 8k (antes de pasar a la CPU, mucho más lenta).
-        val tamanos = listOf(tokensContexto, MAX_TOKENS).distinct()
+        // Con más de 8k, primero se prueba cada aceleración con ese tamaño y después con 8k (antes de pasar a la CPU).
+        // Revisión c23: también con 4k/6k, si la GPU no lo admite, se prueba 8k antes de pasar a la CPU.
+        val tamanos = listOf(objetivo, MAX_TOKENS).distinct()
         // Bloque 4: decodificación especulativa con el drafter MTP del modelo; si no carga con ella, sin ella.
         val conMtp = if (com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp) listOf(true, false) else listOf(false)
         for ((nombre, b) in intentos) {
@@ -229,7 +254,9 @@ class MotorLlmLocal @Inject constructor(
                 com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(4, "gemma") { e.initialize() }
                 motor = e; modeloCargado = modeloId; backend = nombre; especulativa = mtp; mtpPedido = quiereMtp
                 if (mtp) mtpCargo = true
-                tokensContexto = tam
+                contextoCargado = tam
+                // Si no cargó con el tamaño pedido (memoria), el máximo baja a ese tamaño para el resto de la sesión.
+                if (tam < objetivo && objetivo > MAX_TOKENS) tokensContexto = minOf(tokensContexto, tam)
                 Log.i(TAG, "Gemma cargado con $nombre ($tam tokens${if (mtp) ", MTP" else ""})")
                 return e
             } catch (t: Throwable) {
@@ -257,6 +284,42 @@ class MotorLlmLocal @Inject constructor(
         /** Memoria libre mínima para precargar Gemma mientras se transcribe (el modelo ocupa ≈2,5 GB). */
         private const val RAM_LIBRE_PRECARGA = 4L shl 30
         const val FALTA_MODELO = "falta_modelo"
+        const val NO_CABE = "no_cabe"
+
+        /** Tamaños de contexto con que se carga (pocos, para no recargar en cada petición). */
+        val TAMANOS_CONTEXTO = listOf(4_096, 6_144, 8_192, 12_288, CONTEXTO_GRANDE)
+
+        /** Fichas de plantilla del chat (turnos, sistema) además del texto. */
+        private const val MARGEN_PLANTILLA = 256
+
+        /**
+         * Fichas para leer [pet] y escribir su salida: ≈3,5 caracteres por ficha (Gemma da ≈4 en español) más un 10 % de
+         * margen (turnos cortos con muchas marcas [mm:ss] y cifras gastan más fichas por carácter).
+         */
+        fun fichasNecesarias(pet: PeticionLlm): Int =
+            ((pet.sistema.length + pet.usuario.length) * 2L + 6).div(7).times(11).div(10).toInt() + pet.maxTokensSalida + MARGEN_PLANTILLA
+
+        /** Menor tamaño de [TAMANOS_CONTEXTO] que da cabida a [necesarias] sin pasar de [maximo] (o [maximo]). */
+        fun contextoPara(necesarias: Int, maximo: Int): Int = TAMANOS_CONTEXTO.firstOrNull { it in necesarias..maximo } ?: maximo
+
+        /**
+         * Fichas que se prevé que necesite el resumen de [duracionMs] de audio, para precargar con ese contexto: ≈5 por
+         * segundo de habla (≈150 palabras/min con marcas y nombres, estimadas a 3,5 caracteres por ficha) más la salida
+         * del resumen del flujo ([salida]; «Medio» = 1.650) y las instrucciones. Con silencios largos sobra, y no pasa nada: solo se recarga si
+         * el contexto cargado dobla el necesario.
+         */
+        fun fichasPrevistasResumen(duracionMs: Long, salida: Int = 1_650): Int =
+            (duracionMs.coerceAtLeast(0) / 1000 * 5).coerceAtMost(Int.MAX_VALUE / 2L).toInt() + salida + 700
+
+        /** Fichas de salida a partir de las que compensa recargar con menos contexto. */
+        const val SALIDA_LARGA = 512
+
+        /**
+         * true si hay que recargar: no cabe en el contexto cargado, o la salida es larga y el cargado es el doble del
+         * necesario o más (con poca diferencia, los ≈7 s de recarga no compensan).
+         */
+        fun recargar(cargado: Int, objetivo: Int, necesarias: Int, salida: Int): Boolean =
+            cargado < minOf(necesarias, objetivo) || (salida >= SALIDA_LARGA && cargado >= 2 * objetivo)
         const val NO_CARGA = "no_carga"
 
         fun textoDe(m: Message): String = m.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }

@@ -2,7 +2,7 @@
 
 Límite: 30 (16 planificadas + 4 de reserva; el usuario levantó el de 20 el 2026-12-17). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=22
+CONTADOR=23
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -28,3 +28,4 @@ CONTADOR=22
 | 20 | 2026-12-17 14:22 | 16 | Bloque 4: velocidad (Parakeet, núcleos, IA en paralelo, Gemma MTP) — RESERVA: Bloque 4 de velocidad pedido por el usuario (límite de 20 levantado) | VozClara_c20_fase16.apk | sí | OK |
 | 21 | 2026-12-17 20:14 | 16 | Bloque 5: correcciones de c20 y más velocidad (decodificación, Parakeet, IA, precarga) — RESERVA: Correcciones de la revisión de c20 y bloque 5 de velocidad pedidos por el usuario | VozClara_c21_fase16.apk | sí | OK |
 | 22 | 2026-12-17 21:07 | 16 | Bloque 6: decodificación en paralelo, WAV directo y hablantes más rápidos — RESERVA: Bloque 6 de velocidad pedido por el usuario (decodificación AAC en paralelo) | VozClara_c22_fase16.apk | sí | OK |
+| 23 | 2026-12-17 22:30 | 16 | Bloque 7: IA de ruido en banda completa y Gemma con contexto a medida — RESERVA: Bloque 7 pedido por el usuario: mejorar la IA de ruido y la velocidad de escritura del resumen | VozClara_c23_fase16.apk | sí | OK |

@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: terminada (16 de 16) · 22 compilaciones de 30 (el usuario levantó el límite de 20 el 2026-12-17): quedan 8
+Fase actual: terminada (16 de 16) · 23 compilaciones de 30 (el usuario levantó el límite de 20 el 2026-12-17): quedan 7
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -28,7 +28,10 @@ Fase actual: terminada (16 de 16) · 22 compilaciones de 30 (el usuario levantó
 
 ## Avisos para el usuario
 
-- **Tras c22 (en el código, entran en la próxima compilación):** correcciones de la revisión de la decodificación en paralelo para los casos que no se probaron en el móvil: empezar a mitad del archivo (recorte al importar, analizar un ámbito) con respaldo en serie sin repetir ni saltar tramas, archivos más largos que su cabecera sin acumular todo en memoria, no decodificar más de lo pedido en ámbitos cortos, uniones que corrigen desfases de pocas tramas. Pendiente de probar en el móvil: recorte al importar y análisis de un ámbito con AAC y Opus.
+- **Tras c23 (en el código, entran en la próxima compilación):** correcciones de la revisión: el chat ya no recarga Gemma con menos contexto tras un resumen (solo los resúmenes lo piden); si la GPU no admite 4k/6k se prueba 8k antes de pasar a la CPU; el chat repite la pregunta si Gemma cargó con menos contexto por memoria; 10 % de margen en la estimación de fichas; la precarga usa la extensión de resumen de los ajustes; tramas exactas de la banda alta en audios de 22.050 Hz. Pendiente de ver en el móvil: una carga de 6k en la GPU (resumen «Medio» de `largo_10min`, línea «Gemma cargado con GPU (6144…»).
+- **Bloque 7 (compilación 23, release):** instalada encima sin perder datos (el móvil ya tiene Android 17). Probado: el resumen de `largo_10min` cargó Gemma con contexto de **4k** (antes 16k): lectura 3,4 s (antes 7,0) y escritura 16,8–17,6 fichas/s (antes 14,0); la IA del tratamiento tardó 61,4 s en 10 min (antes 66,5) y ahora conserva los agudos por encima de 8 kHz con los modelos de 16 kHz. En `largo_10min` quedó **una operación «Mejora de voz por IA» más** en la cadena (de la prueba) y 2 resúmenes nuevos: quítala en Tratar › registro si no la quieres. Banco de pruebas medido: compartir los pesos entre 4 redes daría un ≈14 % más en la IA (propuesto como bloque 8, ANALISIS §9). Pendiente de probar en el móvil (no cupo): recorte al importar y análisis de un ámbito con AAC y Opus.
+
+- **Tras c22 (ya incluidas en c23):** correcciones de la revisión de la decodificación en paralelo para los casos que no se probaron en el móvil: empezar a mitad del archivo (recorte al importar, analizar un ámbito) con respaldo en serie sin repetir ni saltar tramas, archivos más largos que su cabecera sin acumular todo en memoria, no decodificar más de lo pedido en ámbitos cortos, uniones que corrigen desfases de pocas tramas. Pendiente de probar en el móvil: recorte al importar y análisis de un ámbito con AAC y Opus.
 
 - **Tras c21 (en el código, entran en la próxima compilación):** MTP no recarga Gemma en cada uso si falla y carga sin él; Parakeet guardado se suelta antes de cargar Gemma y al borrar el modelo; la IA del tratamiento quita los trozos en cola si sale por un error; la precarga de Gemma también se pide al terminar la transcripción. Siguiente mejora propuesta: decodificar AAC/MP3 por tramos en paralelo y leer los WAV propios sin MediaCodec (ANALISIS §7).
 

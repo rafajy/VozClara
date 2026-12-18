@@ -252,3 +252,65 @@ Descartado: Parakeet con varias transcripciones a la vez (PC: 4 hilos en serie R
 | Tratar → hablantes terminados | ≈3 min 24 s | **≈2 min 18 s** |
 
 El cuello de botella que queda en el tratamiento es la IA (DPDFNet, RTF 0,11) y en el resumen la generación (≈14 fichas/s).
+
+---
+
+## 9. Bloque 7 · IA de ruido y escritura del resumen (2026-12-17, compilación 23)
+
+### Resumen (Gemma 4 E2B): contexto a medida
+LiteRT-LM reserva la caché KV entera (`maxNumTokens`) y cada ficha la recorre aunque no se llene. Medido en el PC (CPU,
+4 hilos, LiteRT-LM 0.21.0 de Python, mismo prompt que «Hacerlo todo» con `largo_10min`: 2.081 fichas de entrada, MTP):
+
+| Contexto | Lectura | Escritura |
+|---|---|---|
+| 16k (lo que usaba el móvil de 12 GB desde c17) | 17,0 s | 19,9 fichas/s |
+| 8k | 11,0 s | 26,6 fichas/s |
+| 6k | 9,8 s | 31,9 fichas/s |
+| 4k | 9,8 s | 30,4 fichas/s |
+
+Cambio: cada petición carga Gemma con el menor de 4k/6k/8k/12k/16k en el que cabe (entrada estimada a 3,5 car./ficha +
+salida + 256); la precarga usa el previsto por la duración del audio; se recarga más pequeño solo si la salida es larga
+(≥ 512) y el cargado dobla el necesario (recargar cuesta ≈7 s en la GPU). El troceado de audios largos sigue usando 16k.
+Además, la extensión pedida es un límite firme (en c22 un «Medio» de 350 palabras salió con ≈800).
+
+Otras pruebas (PC): **sin razonamiento oculto** (no hay canal de pensamiento con `thinkingConfig` nulo); MTP acepta el
+64 % de lo propuesto (≈2,9 fichas por ronda); **codicioso** (top-k 1) da lo mismo; **tolerancia 0,5** de MTP: +14 %, pero
+cambia el texto (lo alargó al doble): descartada. LiteRT-LM **0.21.0** ya está en Maven (la app usa 0.20.1): sin notas de
+versión publicadas; se medirá antes de cambiar.
+
+### IA de ruido (DPDFNet / GTCRN)
+- **Calidad: banda completa.** Con audio de 48 kHz, los modelos de 16 kHz devolvían todo lo de encima de ≈7,8 kHz a cero
+  (sonido apagado). Ahora se suma la banda alta del original, atenuada con la menor de dos ganancias: la que el modelo
+  aplicó entre 4 y 8 kHz y una de Wiener con el piso de ruido de la propia banda alta. PC (voz de espeak a 48 kHz + ruido
+  blanco): sibilantes de −20,8 a −5,4 dB, sin más ruido en esa banda; con una voz sin agudos no añade siseo.
+- **Velocidad: trozos.** De 10 s con 1 s de contexto a cada lado (20 % de cálculo extra) a hasta 20 s con 1 s delante y
+  0,5 s detrás (7,5 %); además las uniones se parecen más a una sola pasada (44,7 dB frente a 37,9 dB).
+- **Por qué 8 redes solo rinden ≈2× una (c21–c22):** DPDFNet es trama a trama (100 llamadas por segundo de audio, 575
+  operaciones por llamada) y cada trama lee los ≈10 MB de pesos: con 8 redes, del orden de 30 GB/s. En el PC no se nota
+  (128 MB de eDRAM). Banco de pruebas nativo (`pruebas/bench_ia`) para medirlo en el móvil: 1–8 redes, pesos por sesión o
+  compartidos, fp32 / int8 dinámico / int8 solo pesos. Calidad medida en el PC frente a fp32: int8 dinámico 20–23 dB de
+  diferencia (audible a veces), int8 solo pesos (MatMulNBits) 50 dB (inaudible) pero 3× más lento en x86.
+
+### Medido en el móvil (c23, Android 17)
+
+| Qué | c22 | c23 |
+|---|---|---|
+| Resumen de `largo_10min` (2 tipos): contexto | 16k | **4k** |
+| Lectura (≈2.400 fichas) | 7,0 s (343/s) | **3,4 s (714/s)** |
+| Escritura | 14,0 fichas/s | **16,8–17,6 fichas/s** |
+| IA del tratamiento (10 min, 8 redes) | 66,5 s | **61,4 s** |
+
+Banco de pruebas de DPDFNet 16 kHz en el móvil (`pruebas/bench_ia`, RTF conjunto, menor es mejor):
+
+| Redes | fp32, pesos por sesión (como sherpa) | fp32, pesos compartidos | int8 dinámico | int8 solo pesos |
+|---|---|---|---|---|
+| 1 | 0,242 | — | 0,208 | 0,580 |
+| 2 | 0,181 | 0,124 | — | — |
+| 4 | 0,128 | **0,081** | 0,089 | 0,149 |
+| 6 | 0,093 | 0,083 | 0,115 | — |
+| 8 | 0,094 (lo de ahora) | 0,091 | 0,149 | 0,128 |
+
+Confirmado: el móvil está limitado por la memoria (2 redes rinden 1,34× una). **Siguiente mejora propuesta (bloque 8):**
+ejecutar DPDFNet con ONNX Runtime directamente desde `:nativo` (como la segmentación de hablantes) con **pesos compartidos
+entre 4 redes** (`CreateSessionWithPrepackedWeightsContainer`), con la STFT/ISTFT de sherpa (ventana Vorbis, desplazamiento
+de 2 ventanas, límite de atenuación con 4 tramas de retardo): ≈14 % menos que hoy y la mitad de núcleos. int8 no compensa.

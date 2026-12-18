@@ -179,7 +179,7 @@ class ResumenWorker @AssistedInject constructor(
     ): String {
         if (local.ocupado) informarEtapa(texto(R.string.resumen_etapa_esperando))
         fun resumidor(limite: Int) = Resumidor(textos, limite, guardados, modeloId) { pet: PeticionLlm, alTexto ->
-            local.generar(modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }).texto
+            local.generar(modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }, ajustarContexto = true).texto
         }
         val id = inputData.getLong(CLAVE_RESUMEN, -1)
         // El tamaño de los trozos depende del contexto con que cargue Gemma, que solo se sabe al cargarlo: si no pudo

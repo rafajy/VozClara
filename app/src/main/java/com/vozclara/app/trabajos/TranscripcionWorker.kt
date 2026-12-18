@@ -87,12 +87,14 @@ class TranscripcionWorker @AssistedInject constructor(
     /** Modelo local del resumen que sigue en el flujo (para precargarlo); null si no hay. */
     @Volatile private var resumenPrevisto: String? = null
     @Volatile private var precargaPedida = false
+    /** Bloque 7: fichas que se prevé que necesite el resumen (Gemma se precarga con ese contexto). */
+    @Volatile private var fichasPrevistas = com.vozclara.app.motores.llm.MotorLlmLocal.MAX_TOKENS
 
     private fun quizaPrecargar(restanteS: Long?) {
         val m = resumenPrevisto ?: return
         if (precargaPedida || restanteS == null || restanteS > PRECARGA_LLM_S) return
         precargaPedida = true
-        llm.precargar(m)
+        llm.precargar(m, fichasPrevistas)
     }
     private var ultimaActualizacion = 0L
 
@@ -216,6 +218,9 @@ class TranscripcionWorker @AssistedInject constructor(
                 // Bloque 5: si el flujo sigue con un resumen local, Gemma se carga (≈10 s) cuando quedan unos 20 s de
                 // transcripción, en la GPU y a la vez, en lugar de después.
                 // Con hablantes después, la precarga espera al final de esa etapa (si no, Gemma se descargaría por reposo).
+                fichasPrevistas = com.vozclara.app.motores.llm.MotorLlmLocal.fichasPrevistasResumen(
+                    hasta - desde, runCatching { flujo.salidaResumenPrevista() }.getOrDefault(1_650),
+                )
                 resumenPrevisto = try {
                     inputData.getString(ColaTrabajos.CLAVE_FLUJO)?.let { flujo.resumenLocalPrevisto(FlujoAutomatico.decodificar(it)) }
                 } catch (e: CancellationException) {

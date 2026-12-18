@@ -25,21 +25,46 @@ enum class ModeloMejora(val idCatalogo: String?) {
     }
 }
 
-/** Una red de mejora de voz cargada; procesa trozos mono a la frecuencia del audio. Llamar a [close] al terminar. */
-class RedMejora(private val red: OfflineSpeechDenoiser, val modelo: ModeloMejora) : AutoCloseable {
+/**
+ * Una red de mejora de voz cargada; procesa trozos mono a la frecuencia del audio. Llamar a [close] al terminar.
+ * [suelo]: ganancia mínima de la banda alta en [BandaCompleta] (la del límite de atenuación; 0 = sin límite).
+ */
+class RedMejora(private val red: OfflineSpeechDenoiser, val modelo: ModeloMejora, private val suelo: Float = 0f) : AutoCloseable {
     /**
      * Devuelve [x] mejorado, con la misma longitud y frecuencia [fs] y sin desfase (comprobado en el PC con sherpa-onnx
      * 2.0.4: retardo 0). La red recorta el final al último marco completo, así que se rellena con 0,1 s de ceros.
+     * Bloque 7: si [fs] es mayor que la del modelo (48 kHz con un modelo de 16 kHz), la bajada se hace aquí, sin desfase,
+     * y la banda alta del original se conserva con [BandaCompleta] (antes se perdía todo lo que había sobre ≈7,8 kHz).
      */
     fun procesar(x: FloatArray, fs: Int): FloatArray {
+        val fm = red.sampleRate
+        if (fm <= 0 || fs <= fm) return procesarDirecto(x, fs)
+        val x16 = remuestrear(x, fs, fm)
+        val e16 = correr(x16, fm)
+        val mejorada = remuestrear(e16, fm, fs)
+        val baja = remuestrear(x16, fm, fs)
+        val alta = FloatArray(x.size) { x[it] - baja.getOrElse(it) { 0f } }
+        return BandaCompleta.reconstruir(x, baja, mejorada, BandaCompleta.ganancias(x16, e16, alta, fs, fm, suelo), fs, fm)
+    }
+
+    /** Como antes del bloque 7: sherpa remuestrea a la frecuencia del modelo y la salida se lleva a [fs]. */
+    private fun procesarDirecto(x: FloatArray, fs: Int): FloatArray {
         val relleno = x.copyOf(x.size + fs / 10)
         val r = red.run(relleno, fs)
         var y = r.samples
-        if (r.sampleRate != fs) {
-            Remuestreador(r.sampleRate, fs).use { rs -> y = rs.procesar(y) + rs.terminar() }
-        }
+        if (r.sampleRate != fs) y = remuestrear(y, r.sampleRate, fs)
         return FloatArray(x.size) { y.getOrElse(it) { 0f } }
     }
+
+    /** [x] (ya a la frecuencia del modelo [fm]) mejorado, con la misma longitud. */
+    private fun correr(x: FloatArray, fm: Int): FloatArray {
+        val r = red.run(x.copyOf(x.size + fm / 10), fm)
+        val y = r.samples
+        return FloatArray(x.size) { y.getOrElse(it) { 0f } }
+    }
+
+    private fun remuestrear(x: FloatArray, de: Int, a: Int): FloatArray =
+        Remuestreador(de, a).use { rs -> rs.procesar(x) + rs.terminar() }
 
     override fun close() = red.release()
 }
@@ -84,7 +109,9 @@ class MotorMejoraVoz @Inject constructor(
             )
             else -> OfflineSpeechDenoiserModelConfig(gtcrn = OfflineSpeechDenoiserGtcrnModelConfig(archivoGtcrn().path), numThreads = hilos)
         }
-        return RedMejora(OfflineSpeechDenoiser(null, OfflineSpeechDenoiserConfig(config)), m)
+        // El límite de atenuación de DPDFNet vale también para la banda alta que se añade (bloque 7).
+        val suelo = if (m == ModeloMejora.LIGERO || limiteDb <= 0f) 0f else Math.pow(10.0, -limiteDb / 20.0).toFloat()
+        return RedMejora(OfflineSpeechDenoiser(null, OfflineSpeechDenoiserConfig(config)), m, suelo)
     }
 
     companion object {
