@@ -61,6 +61,8 @@ class ResumenWorker @AssistedInject constructor(
     private val idNotificacion = 6000 + (id.hashCode() and 0x3ff)
     private var nombreAudio = ""
     private var ultimaEscritura = 0L
+    /** Llamadas al modelo en este resumen (registro de rendimiento). */
+    @Volatile private var llamadas = 0
     private var progresoActual = 0f
     private var etapaActual = ""
     private var hayRespaldo = false
@@ -97,7 +99,10 @@ class ResumenWorker @AssistedInject constructor(
             val textos = Prompts.leer(applicationContext)
             var motor = ""
             var modelo = ""
-            val md = if (p.local != null) {
+            // Corrección 10: el resumen entero también va al registro de rendimiento (cada llamada al modelo, aparte).
+            val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(applicationContext, "Resumen completo")
+            llamadas = 0
+            val md = try { if (p.local != null) {
                 motor = Resumen.MOTOR_LOCAL; modelo = p.local
                 resumirLocal(textos, p, p.local, lineas, propia)
             } else {
@@ -105,7 +110,15 @@ class ResumenWorker @AssistedInject constructor(
                     hayRespaldo = p.respaldoLocal?.let { modelos.instalado(it) } == true
                     // Si un proveedor falla por cupo o clave, el resumen se rehace con el siguiente y con su tamaño de trozo.
                     val (res, pv) = Condiciones.conTurnoResumen { nube.conCadena(p.nube, p.modelosNube, ::avisarCambio) { pv ->
-                        Resumidor(textos, pv.maxEntrada, guardados, "${pv.proveedor.id}/${pv.modelo}") { pet, alTexto -> pv.generar(pet).texto.also(alTexto) }
+                        Resumidor(textos, pv.maxEntrada, guardados, "${pv.proveedor.id}/${pv.modelo}") { pet, alTexto ->
+                            val n = ++llamadas
+                            val m = com.vozclara.app.comun.RegistroRendimiento.empezar(applicationContext, "Resumen · llamada $n")
+                            val t = try { pv.generar(pet).texto } catch (e: Throwable) {
+                                m.terminar(0, 0, "${pv.proveedor.id}/${pv.modelo} · error: ${e.javaClass.simpleName}"); throw e
+                            }
+                            m.terminar(0, 0, "${pv.proveedor.id}/${pv.modelo} · entrada ${pet.sistema.length + pet.usuario.length} caracteres · salida ${t.length} caracteres")
+                            t.also(alTexto)
+                        }
                             .resumir(p, lineas, propia, ::informar) { escribir(r.id, it) }
                     } }
                     motor = pv.proveedor.id; modelo = pv.modelo
@@ -116,7 +129,16 @@ class ResumenWorker @AssistedInject constructor(
                     motor = Resumen.MOTOR_LOCAL; modelo = respaldo
                     resumirLocal(textos, p, respaldo, lineas, propia)
                 }
+            } } catch (e: Throwable) {
+                medida.terminar(0, 0, "${modelo.ifBlank { "?" }} · ${lineas.size} líneas · $llamadas llamadas · " +
+                    if (e is CancellationException) "parado" else "error: ${e.javaClass.simpleName}")
+                throw e
             }
+            medida.terminar(
+                audio.duracionMs, 0,
+                "${if (motor == Resumen.MOTOR_LOCAL) "local" else motor} · $modelo · ${lineas.size} líneas, ${lineas.sumOf { it.texto.length }} caracteres · " +
+                    "$llamadas ${if (llamadas == 1) "llamada" else "llamadas"} al modelo · ${md.length} caracteres de resumen",
+            )
             if (md.isBlank()) throw ErrorResumen(texto(R.string.resumen_error_vacio))
             resumenes.terminar(r.id, md.trim(), motor, modelo, System.currentTimeMillis() - inicio)
             // Regenerar: el anterior se quita solo ahora que el nuevo está listo.
@@ -179,7 +201,10 @@ class ResumenWorker @AssistedInject constructor(
     ): String {
         if (local.ocupado) informarEtapa(texto(R.string.resumen_etapa_esperando))
         fun resumidor(limite: Int) = Resumidor(textos, limite, guardados, modeloId) { pet: PeticionLlm, alTexto ->
-            local.generar(modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }, ajustarContexto = true).texto
+            local.generar(
+                modeloId, pet, alTexto, alCargar = { informarEtapa(texto(R.string.resumen_etapa_cargando)) }, ajustarContexto = true,
+                etapa = "Resumen · llamada ${++llamadas}",
+            ).texto
         }
         val id = inputData.getLong(CLAVE_RESUMEN, -1)
         // El tamaño de los trozos depende del contexto con que cargue Gemma, que solo se sabe al cargarlo: si no pudo

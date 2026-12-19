@@ -68,7 +68,7 @@ class CapturaViewModel @Inject constructor(
 
     /** Proveedores con streaming (Avanzado) y modelos descargados (para elegir el del vivo). */
     val proveedoresVivo: List<Proveedor> get() = nube.catalogo.transcripcion.filter { it.vivo && it.vivoModelos.isNotEmpty() }
-    val modelosInstalados: StateFlow<List<ModeloWhisper>> = modelos.estados.map { modelos.instaladosWhisper() }
+    val modelosInstalados: StateFlow<List<ModeloWhisper>> = modelos.estados.map { modelos.instaladosVivo() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private fun contextoNube(n: com.vozclara.app.motores.nube.AjustesNube, guardadas: Set<String>, usos: Map<String, com.vozclara.app.motores.nube.EstadoUso>) =
@@ -89,7 +89,7 @@ class CapturaViewModel @Inject constructor(
         viewModelScope.launch {
             val ctx = contextoNube(a.nube, nube.claves.guardadas.value, nube.contador.estados())
             val e = SelectorVivo.elegir(modo.value, a.grabacion, modelos.catalogo, modelos::instalado, ctx)
-            val vivo = SelectorVivo.config(e, a.grabacion, modo.value, a.transcripcion.vocabulario, Cpu.nucleosGrandes(), etiquetaVivo(e))
+            val vivo = SelectorVivo.config(e, a.grabacion, modo.value, a.transcripcion.vocabulario, Cpu.nucleosGrandes(), etiquetaVivo(e), modelos.catalogo, modelos::instalado)
             ServicioGrabacion.iniciar(contexto, config.copy(vivo = vivo))
         }
     }

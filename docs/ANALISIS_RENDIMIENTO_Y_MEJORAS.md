@@ -409,3 +409,24 @@ ocupados (antes 6,5), rápidos a 2,5 GHz (antes 1,8), 167 trozos de una pasada y
 
 **Pendiente observado:** al desmarcar una operación del registro, la cadena se recalcula entera desde el original (no se
 guardan los pasos intermedios): con varias IA sobre 1 h, ≈6,5 min por cada una.
+
+## 12. Corrección 10 · whisper, modelos nuevos y vivo en streaming (2026-12-19, compilación 26)
+
+Banco de pruebas en el PC (4 hilos; 2 en el vivo): 80 frases de FLEURS es_419 seguidas (1041 s; 993 s de voz), WER normalizado.
+
+| Modelo | Velocidad | WER | Decisión |
+|---|---|---|---|
+| whisper Base q5_1 (antes) | 14,2× | 13,5 % | solo Avanzado |
+| whisper Base q8_0 | 16,3× | 12,7 % | **Rápido** |
+| whisper Small q5_1 (antes) | 4,0× | 6,2 % | solo Avanzado |
+| whisper Small q8_0 | 6,3× | 6,0 % | nuevo |
+| Parakeet TDT v3 int8 | 19,3× | 3,1 % (4,2 % con ruido) | sigue siendo el principal |
+| FastConformer es CTC int8 | 58× | 6,6 % (11,0 % con ruido) | **nuevo, ultrarrápido** |
+| FastConformer es transductor int8 | 40× | 6,0 % | no está archivo a archivo |
+| Parakeet Ultra / Redux | 14× | 3,0 / 4,8 % | descartados |
+| Canary 180M / Moonshine es / Qwen3-ASR / Cohere | 4–10× | 4,1–6,9 % | descartados |
+| **Kroko es streaming** (vivo) | 26× (≤ 55 ms/bloque) | 5,3 % | **nuevo motor del vivo** |
+| Kroko + repaso de cada frase con Parakeet | ≈1,6 s por frase | 4,4 % | si Parakeet está descargado |
+| Nemotron 3.5 streaming (es) | 3,8× | 6,2 % | descartado |
+
+En el PC q8_0 gana poco (x86 tiene núcleos para q5); en ARM la diferencia es mucho mayor: en el móvil turbo q8_0 tardó 45 s frente a 105 s con q5_0 (2,3×). Se espera algo parecido para Base y Small (el usuario midió Base q5_1 a 4,0× y Small q5_1 a 2,0×); se mide en la prueba de c26.

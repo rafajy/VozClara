@@ -21,7 +21,10 @@ data class ModeloWhisper(
     val ramMb: Int,
     val predeterminado: Boolean = false,
     val soloAvanzado: Boolean = false,
-    /** Motor que lo usa: `whisper` (whisper.cpp) o `parakeet` (sherpa-onnx, bloque 4). */
+    /**
+     * Motor que lo usa: `whisper` (whisper.cpp), `parakeet` (transductor NeMo de sherpa-onnx, bloque 4), `nemo_ctc` (CTC
+     * de NeMo en sherpa-onnx, corrección 10) o `streaming` (transductor en streaming de sherpa-onnx, solo en vivo).
+     */
     val motor: String = MOTOR_WHISPER,
     /** Modelos de varios archivos (Parakeet): se descargan a la carpeta `<id>/`; [url] y [sha256] van vacíos. */
     val archivos: List<ArchivoModelo> = emptyList(),
@@ -31,11 +34,15 @@ data class ModeloWhisper(
     val xTiempoReal: Float = 0f,
 ) {
     val esWhisper: Boolean get() = motor == MOTOR_WHISPER
+    /** Modelo de sherpa-onnx para transcribir archivos (lo usa [com.vozclara.app.motores.asr.MotorParakeetLocal]). */
+    val esSherpa: Boolean get() = motor == MOTOR_PARAKEET || motor == MOTOR_NEMO_CTC
     val multiarchivo: Boolean get() = archivos.isNotEmpty()
 
     companion object {
         const val MOTOR_WHISPER = "whisper"
         const val MOTOR_PARAKEET = "parakeet"
+        const val MOTOR_NEMO_CTC = "nemo_ctc"
+        const val MOTOR_STREAMING = "streaming"
     }
 }
 
@@ -52,8 +59,10 @@ data class Catalogo(
     val mejora: List<ModeloWhisper> = emptyList(),
     /** Modelos de lenguaje (Gemma, `.litertlm`) para resumir y chatear en el móvil (fase 12). */
     val llm: List<ModeloWhisper> = emptyList(),
+    /** Modelos solo para la transcripción en vivo, en streaming (Kroko, corrección 10). */
+    val vivo: List<ModeloWhisper> = emptyList(),
 ) {
-    val todos: List<ModeloWhisper> get() = whisper + hablantes + mejora + llm
+    val todos: List<ModeloWhisper> get() = whisper + hablantes + mejora + llm + vivo
 }
 
 /** Lee `assets/catalogo_modelos.json` (URL, tamaño y SHA-256 verificados de cada modelo). */

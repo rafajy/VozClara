@@ -1,7 +1,18 @@
 {
-  "version": 1,
-  "verificado": "2026-12-17",
+  "version": 2,
+  "verificado": "2026-12-19",
   "whisper": [
+    {
+      "id": "ggml-base-q8_0",
+      "nombre": "Whisper Base (q8_0)",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin",
+      "bytes": 81768585,
+      "sha256": "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9",
+      "precision": 2,
+      "velocidad": 5,
+      "ramMb": 450
+    },
     {
       "id": "ggml-base-q5_1",
       "nombre": "Whisper Base (q5_1)",
@@ -11,7 +22,19 @@
       "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
       "precision": 2,
       "velocidad": 5,
-      "ramMb": 400
+      "ramMb": 400,
+      "soloAvanzado": true
+    },
+    {
+      "id": "ggml-small-q8_0",
+      "nombre": "Whisper Small (q8_0)",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin",
+      "bytes": 264464607,
+      "sha256": "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
+      "precision": 3,
+      "velocidad": 4,
+      "ramMb": 800
     },
     {
       "id": "ggml-small-q5_1",
@@ -22,7 +45,8 @@
       "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
       "precision": 3,
       "velocidad": 4,
-      "ramMb": 700
+      "ramMb": 700,
+      "soloAvanzado": true
     },
     {
       "id": "ggml-large-v3-turbo-q5_0",
@@ -88,6 +112,34 @@
         }
       ],
       "xTiempoReal": 8.0
+    },
+    {
+      "id": "fastconformer-ctc-es-int8",
+      "nombre": "FastConformer español (ultrarrápido)",
+      "calidad": "RAPIDO",
+      "motor": "nemo_ctc",
+      "url": "",
+      "bytes": 131663316,
+      "sha256": "",
+      "precision": 3,
+      "velocidad": 5,
+      "ramMb": 400,
+      "soloAvanzado": false,
+      "archivos": [
+        {
+          "nombre": "model.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-fast-conformer-ctc-es-1424-int8/resolve/main/model.int8.onnx",
+          "bytes": 131652445,
+          "sha256": "9539b206ba7cb46231e24eb1f1d7269370bfd45209c549d70e2bfd0e9f3b021a"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-fast-conformer-ctc-es-1424-int8/resolve/main/tokens.txt",
+          "bytes": 10871,
+          "sha256": "6191b4853e3654f053c42f6fd184ca53b402987aefdd6ff6baa68034d803ee85"
+        }
+      ],
+      "xTiempoReal": 20.0
     },
     {
       "id": "ggml-large-v3-q5_0",
@@ -163,6 +215,47 @@
       "precision": 4,
       "velocidad": 3,
       "ramMb": 3000
+    }
+  ],
+  "vivo": [
+    {
+      "id": "kroko-es-streaming",
+      "nombre": "Kroko español (tiempo real)",
+      "calidad": "RAPIDO",
+      "motor": "streaming",
+      "url": "",
+      "bytes": 155838792,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 5,
+      "ramMb": 350,
+      "predeterminado": true,
+      "archivos": [
+        {
+          "nombre": "encoder.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/main/encoder.onnx",
+          "bytes": 154878102,
+          "sha256": "2d9f5ef87d1a5257f8a6687e21501c56f3aa2fcbfcfab9364dcc4ce4e06ae81b"
+        },
+        {
+          "nombre": "decoder.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/main/decoder.onnx",
+          "bytes": 617488,
+          "sha256": "d4ce176b94b25f7acc88717bc3f704fcf5d6e131aaac2e0cabab3885541181ee"
+        },
+        {
+          "nombre": "joiner.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/main/joiner.onnx",
+          "bytes": 336817,
+          "sha256": "dae35df88d676e320fcdb99217328e66dcf722bf11b0f2459e14ddb5b982ded5"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/main/tokens.txt",
+          "bytes": 6385,
+          "sha256": "1be5e0a58e05d06d327df4c6b7b5e4f8aba01da6981eb016fcaceafc6a56680f"
+        }
+      ]
     }
   ]
 }

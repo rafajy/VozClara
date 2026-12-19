@@ -111,6 +111,9 @@ fun OpcionesVivo(
                         listOf<Pair<String?, String>>(null to stringResource(R.string.vivo_modelo_auto)) + modelos.map { it.id to it.nombre },
                         a.vivoModelo?.takeIf { id -> modelos.any { it.id == id } }, habilitadas,
                     ) { m -> alCambiar { it.copy(vivoModelo = m) } }
+                    if (modelos.any { it.motor == ModeloWhisper.MOTOR_STREAMING }) {
+                        FilaInterruptor(stringResource(R.string.vivo_repaso), a.vivoRepaso, habilitadas) { v -> alCambiar { it.copy(vivoRepaso = v) } }
+                    }
                 }
                 if (a.vivoMotor == MotorElegido.NUBE) {
                     FilaChips(

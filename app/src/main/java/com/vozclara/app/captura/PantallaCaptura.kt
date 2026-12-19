@@ -198,8 +198,9 @@ private fun TarjetaGrabadora(
     alMarcar: () -> Unit,
 ) {
     val activa = estado.fase == FaseGrabacion.GRABANDO || estado.fase == FaseGrabacion.PAUSADA
+    // Corrección 10: más compacta (cronómetro, onda y botones más bajos) para dejar sitio al texto en vivo.
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val etiqueta = stringResource(
                 when (estado.fase) {
                     FaseGrabacion.INACTIVA -> R.string.grabar_listo
@@ -216,12 +217,12 @@ private fun TarjetaGrabadora(
             )
             Text(
                 Formato.cronometro(estado.transcurridoMs),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displaySmall,
                 modifier = Modifier.semantics { contentDescription = Formato.duracion(estado.transcurridoMs) },
             )
-            Spacer(Modifier.height(8.dp))
-            OndaEnVivo(estado.historial, Modifier.fillMaxWidth().height(88.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
+            OndaEnVivo(estado.historial, Modifier.fillMaxWidth().height(56.dp))
+            Spacer(Modifier.height(4.dp))
             MedidorNivel(estado.nivelDb, activa)
             AnimatedVisibility(estado.saturado) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Assertive }) {
@@ -230,15 +231,15 @@ private fun TarjetaGrabadora(
                     Text(stringResource(R.string.grabar_saturacion), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                FilledTonalIconButton(onClick = alMarcar, enabled = activa, modifier = Modifier.size(60.dp)) {
+                FilledTonalIconButton(onClick = alMarcar, enabled = activa, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Rounded.Bookmark, contentDescription = stringResource(R.string.accion_marcar))
                 }
                 FilledIconButton(
                     onClick = alGrabarParar,
                     enabled = estado.fase != FaseGrabacion.GUARDANDO,
-                    modifier = Modifier.size(88.dp),
+                    modifier = Modifier.size(72.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = if (activa) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         contentColor = if (activa) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
@@ -247,10 +248,10 @@ private fun TarjetaGrabadora(
                     Icon(
                         if (activa) Icons.Rounded.Stop else Icons.Rounded.Mic,
                         contentDescription = stringResource(if (activa) R.string.cd_parar_grabacion else R.string.cd_empezar_grabacion),
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(36.dp),
                     )
                 }
-                FilledTonalIconButton(onClick = alPausar, enabled = activa, modifier = Modifier.size(60.dp)) {
+                FilledTonalIconButton(onClick = alPausar, enabled = activa, modifier = Modifier.size(56.dp)) {
                     val pausada = estado.fase == FaseGrabacion.PAUSADA
                     Icon(
                         if (pausada) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,

@@ -71,6 +71,8 @@ class ModelosVozViewModel @Inject constructor(
     val ajustes = global.ajustes
     val modoUso = global.modoUso
     val catalogo get() = gestor.catalogo.whisper
+    /** Modelos en streaming para el texto en vivo (corrección 10). */
+    val vivo get() = gestor.catalogo.vivo
     /** Modelos de mejora de voz por IA descargables (fase 11). */
     val mejora get() = gestor.catalogo.mejora
 
@@ -145,9 +147,30 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 alPredeterminado = { vm.hacerPredeterminado(m) },
             )
         }
+        if (!soloHablantes && vm.vivo.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.modelos_vivo_titulo),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.modelos_vivo_desc),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            items(vm.vivo, key = { it.id }) { m ->
+                TarjetaModelo(
+                    m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
+                    alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m }, alPredeterminado = {},
+                    detalle = stringResource(R.string.modelo_vivo_detalle, Formato.tamano(contexto, m.bytes)),
+                )
+            }
+        }
         if (!soloHablantes) item {
-            // El vivo usa whisper.cpp: Parakeet no se ofrece aquí.
-            val instalados = modelos.filter { it.esWhisper && estados[it.id] is EstadoModelo.Descargado }
+            // El vivo usa los modelos en streaming y whisper.cpp: Parakeet y el FastConformer no se ofrecen aquí.
+            val instalados = (vm.vivo + modelos.filter { it.esWhisper }).filter { estados[it.id] is EstadoModelo.Descargado }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 FilaChips(
                     stringResource(R.string.ajustes_modelo_vivo),

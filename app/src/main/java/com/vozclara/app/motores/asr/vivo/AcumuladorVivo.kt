@@ -52,15 +52,16 @@ class AcumuladorVivo {
             is EventoVivo.Parcial -> { provisional = e.texto.trim(); return true }
             is EventoVivo.Final -> {
                 val t = e.texto.trim()
-                provisional = ""
-                turnoAbierto = false
+                val i = if (e.id != null) ids.indexOf(e.id) else -1
+                // Sustituir uno ya confirmado (versión con formato, repaso con Parakeet) no toca el provisional del
+                // turno siguiente, que ya puede haber empezado (corrección 10: si no, el texto en curso parpadeaba).
+                if (i < 0) { provisional = ""; turnoAbierto = false }
                 if (t.isEmpty()) return true
                 val fin = e.finMs?.plus(desplazamientoMs) ?: ahoraMs
                 val inicio = e.inicioMs?.plus(desplazamientoMs) ?: (segmentos.lastOrNull()?.finMs ?: 0L).coerceAtMost(fin)
                 val palabras = e.palabras.map { it.copy(inicioMs = it.inicioMs + desplazamientoMs, finMs = it.finMs + desplazamientoMs) }
                 val confianza = if (palabras.isEmpty()) 1f else palabras.map { it.prob }.average().toFloat()
                 val nuevo = SegmentoAsr(inicio, fin, t, confianza, palabras)
-                val i = if (e.id != null) ids.indexOf(e.id) else -1
                 if (i >= 0) { segmentos[i] = nuevo; return true }
                 confirmar(nuevo, e.id)
                 return true

@@ -33,10 +33,11 @@ sealed interface EleccionVivo {
  */
 object SelectorVivo {
     fun elegir(modo: ModoUso, g: AjustesGrabacion, catalogo: Catalogo, instalado: (String) -> Boolean, nube: ContextoNube): EleccionVivo {
-        // El vivo usa whisper.cpp: Parakeet (otro motor) no entra.
-        val instalados = catalogo.whisper.filter { it.esWhisper && instalado(it.id) }
+        // Modelos en streaming (Kroko, corrección 10) primero; si no hay, whisper.cpp. Parakeet no sirve para el vivo.
+        val streaming = catalogo.vivo.filter { instalado(it.id) }
+        val instalados = streaming + catalogo.whisper.filter { it.esWhisper && instalado(it.id) }
         val elegido = g.vivoModelo?.let { id -> instalados.firstOrNull { it.id == id } }
-        val local = elegido ?: instalados.maxWithOrNull(compareBy({ it.velocidad }, { it.precision }))
+        val local = elegido ?: streaming.firstOrNull() ?: instalados.maxWithOrNull(compareBy({ it.velocidad }, { it.precision }))
         val proveedores = proveedores(modo, g, nube)
         val motor = if (modo == ModoUso.SIMPLE) MotorElegido.AUTOMATICO else g.vivoMotor
         val enNube = proveedores.firstOrNull()?.let { EleccionVivo.Nube(it, it.vivoModelos.first()) }
@@ -65,11 +66,27 @@ object SelectorVivo {
     }
 
     /** Configuración final para el servicio de grabación. */
-    fun config(e: EleccionVivo, g: AjustesGrabacion, modo: ModoUso, vocabulario: String, hilos: Int, etiqueta: String): ConfigVivo? = when (e) {
-        is EleccionVivo.Local -> ConfigVivo(MotorWhisperLocal.ID, e.modelo.id, latencia(g, modo), vocabulario, hilos, etiqueta)
+    fun config(
+        e: EleccionVivo, g: AjustesGrabacion, modo: ModoUso, vocabulario: String, hilos: Int, etiqueta: String,
+        catalogo: Catalogo? = null, instalado: (String) -> Boolean = { false },
+    ): ConfigVivo? = when (e) {
+        is EleccionVivo.Local -> if (e.modelo.motor == ModeloWhisper.MOTOR_STREAMING) {
+            ConfigVivo(
+                MotorVivoSherpa.ID, e.modelo.id, latencia(g, modo), vocabulario, hilos, etiqueta,
+                // El interruptor del repaso solo se ve en Avanzado: en Simple y Medio, siempre activo.
+                repaso(if (modo == ModoUso.AVANZADO) g else g.copy(vivoRepaso = true), catalogo, instalado),
+            )
+        } else {
+            ConfigVivo(MotorWhisperLocal.ID, e.modelo.id, latencia(g, modo), vocabulario, hilos, etiqueta)
+        }
         is EleccionVivo.Nube -> ConfigVivo(e.proveedor.id, e.modelo, latencia(g, modo), vocabulario, hilos, etiqueta)
         is EleccionVivo.NoDisponible -> null
     }
+
+    /** Parakeet descargado para repasar las frases del modelo en streaming (el FastConformer acierta menos que Kroko). */
+    fun repaso(g: AjustesGrabacion, catalogo: Catalogo?, instalado: (String) -> Boolean): String? =
+        if (!g.vivoRepaso || catalogo == null) null
+        else catalogo.whisper.filter { it.motor == ModeloWhisper.MOTOR_PARAKEET && instalado(it.id) }.maxByOrNull { it.precision }?.id
 
     private fun latencia(g: AjustesGrabacion, modo: ModoUso) = if (modo == ModoUso.AVANZADO) g.vivoLatencia else LatenciaVivo.NORMAL
 }

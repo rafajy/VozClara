@@ -55,6 +55,8 @@ data class AjustesGrabacion(
     val vivoLatencia: com.vozclara.app.motores.asr.vivo.LatenciaVivo = com.vozclara.app.motores.asr.vivo.LatenciaVivo.NORMAL,
     /** Proveedor de streaming exacto (Avanzado); null = el primero disponible. */
     val vivoProveedor: String? = null,
+    /** Con el modelo en streaming, repasar cada frase con Parakeet si está descargado (corrección 10). */
+    val vivoRepaso: Boolean = true,
 ) {
     companion object {
         const val UMBRAL_SILENCIO_DEFECTO = -50f

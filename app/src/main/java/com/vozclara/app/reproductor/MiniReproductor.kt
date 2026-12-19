@@ -125,22 +125,17 @@ private fun ContenidoMini(e: EstadoReproductor, control: ControlReproductor, alA
                     arrastre = null
                 },
             )
+            // Corrección 10: nombre y botones en una sola fila (antes, dos): la barra ocupa ≈100 dp en vez de ≈150.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .padding(start = 16.dp, end = 16.dp),
+                    .padding(start = 12.dp, end = 4.dp, bottom = 2.dp),
             ) {
                 InfoAudio(e, textoTiempo, Modifier.weight(1f)) { alAbrirTexto(e.audioId) }
+                BotonesMini(e, control)
             }
-            Row(
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-            ) { BotonesMini(e, control) }
         }
     }
 }
@@ -163,7 +158,7 @@ private fun InfoAudio(e: EstadoReproductor, textoTiempo: String, modifier: Modif
             )
             InsigniaVersion(e.version, Modifier.padding(start = 8.dp))
         }
-        Text(textoTiempo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(textoTiempo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -232,7 +227,7 @@ fun InsigniaVersion(version: VersionAudio, modifier: Modifier = Modifier) {
     }
 }
 
-/** Barra de progreso fina (4 dp) con zona táctil ampliada (48 dp): tocar o arrastrar cambia la posición. */
+/** Barra de progreso fina (4 dp) con zona táctil de 48 dp (de lado a lado): tocar o arrastrar cambia la posición. */
 @Composable
 private fun BarraProgreso(
     fraccion: Float,

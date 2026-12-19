@@ -102,15 +102,19 @@ fun BarraSuperior(
     if (mostrarAtras) {
         // Pantallas secundarias: flecha + logo + 4 acciones no dejan sitio al título en una fila,
         // así que el título y el chip de modo van en una segunda fila (barra mediana).
+        // Corrección 10: más baja (96 dp en vez de 112; plegada, 56 en vez de 64). Con 88 la fila del título quedaba
+        // justa con letra grande del sistema.
         MediumTopAppBar(
             scrollBehavior = scrollBehavior,
+            collapsedHeight = 56.dp,
+            expandedHeight = 96.dp,
             colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             navigationIcon = iconoNavegacion,
             title = { LimitarEscalaTexto(ESCALA_MAX_BARRA) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         titulo,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -124,13 +128,16 @@ fun BarraSuperior(
             actions = acciones,
         )
     } else {
+        // Corrección 10: en Simple (sin chip de modo), 56 dp en vez de 64. En Medio y Avanzado el chip va debajo del
+        // título y se queda en 64: a su lado (prueba de c26) no dejaba sitio al título («…» entre el logo y 4 acciones).
         TopAppBar(
             scrollBehavior = scrollBehavior,
+            expandedHeight = if (modo == ModoUso.SIMPLE) 56.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
             colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             navigationIcon = iconoNavegacion,
             title = { LimitarEscalaTexto(ESCALA_MAX_BARRA) {
                 Column {
-                    Text(titulo, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(titulo, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (modo != ModoUso.SIMPLE) ChipModo(modo)
                 }
             } },

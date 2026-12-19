@@ -105,6 +105,9 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     /** Modelos Whisper instalados (el texto en vivo y la medición del vivo solo usan whisper.cpp). */
     fun instaladosWhisper(): List<ModeloWhisper> = instalados().filter { it.esWhisper }
 
+    /** Modelos locales que sirven para el vivo: los de streaming (Kroko, corrección 10) y los de whisper. */
+    fun instaladosVivo(): List<ModeloWhisper> = catalogo.vivo.filter { instalado(it.id) } + instaladosWhisper()
+
     /** Ocupación en disco de los modelos instalados y parciales. */
     fun bytesOcupados(): Long = carpeta().walkTopDown().filter { it.isFile }.sumOf { it.length() }
 

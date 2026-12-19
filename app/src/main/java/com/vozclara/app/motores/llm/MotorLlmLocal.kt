@@ -89,20 +89,33 @@ class MotorLlmLocal @Inject constructor(
         modeloId: String, pet: PeticionLlm, alTexto: (String) -> Unit = {}, alCargar: () -> Unit = {}, alEmpezar: () -> Unit = {},
         /** Bloque 7: true en los resúmenes (salida larga): recarga con menos contexto si el cargado sobra mucho. El chat no. */
         ajustarContexto: Boolean = false,
+        /** Corrección 10: nombre de la etapa para el registro de rendimiento («Resumen · parte 2»); vacío = sin línea (chat). */
+        etapa: String = "",
     ): RespuestaLlm =
         turno.withLock {
             runCatching { alEmpezar() }
             liberacion?.cancel()
             withContext(Dispatchers.IO) {
+                val medida = etapa.takeIf { it.isNotBlank() }?.let { com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, it) }
                 val necesarias = fichasNecesarias(pet)
                 val maximoAntes = tokensContexto
-                val m = cargar(modeloId, necesarias, if (ajustarContexto) pet.maxTokensSalida else 0, alCargar)
+                val tCarga = System.nanoTime()
+                val yaCargado = modeloCargado == modeloId
+                val m = try {
+                    cargar(modeloId, necesarias, if (ajustarContexto) pet.maxTokensSalida else 0, alCargar)
+                } catch (e: Throwable) {
+                    medida?.terminar(0, 0, "$modeloId · no cargó: ${e.javaClass.simpleName}"); throw e
+                }
+                val carga = if (yaCargado && modeloCargado == modeloId && System.nanoTime() - tCarga < 50_000_000L) null else (System.nanoTime() - tCarga) / 1e9
                 // Cargó con menos contexto del pedido (falta de memoria con 16k): la petición, pensada para el contexto
                 // grande, no cabe. El resumen se repite con trozos más pequeños (ResumenWorker), como antes del bloque 7.
                 if (necesarias > contextoCargado && contextoCargado < contextoPara(necesarias, maximoAntes)) {
                     programarLiberacion()
+                    medida?.terminar(0, 0, "$modeloId · $backend · contexto $contextoCargado: no cabe, se repite con trozos más pequeños")
                     throw IllegalStateException(NO_CABE)
                 }
+                // Medida.terminar solo escribe la primera vez: este finally cierra los caminos no previstos (createConversation…).
+                try {
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(pet.sistema),
                     samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = (pet.temperatura ?: 0.3f).toDouble(), seed = 0),
@@ -128,35 +141,43 @@ class MotorLlmLocal @Inject constructor(
                         override fun onError(throwable: Throwable) { fin.complete(throwable) }
                     })
                     fin.await()?.let { throw it }
-                    registrarVelocidad(pet, synchronized(texto) { texto.toString() }, t0, tPrimero, System.nanoTime())
+                    val nota = registrarVelocidad(pet, synchronized(texto) { texto.toString() }, t0, tPrimero, System.nanoTime())
+                    medida?.terminar(0, 0, "$modeloId · " + (carga?.let { "carga %.1f s · ".format(java.util.Locale.ROOT, it) } ?: "ya cargado · ") + nota)
                 } catch (e: kotlinx.coroutines.CancellationException) {
+                    medida?.terminar(0, 0, "$modeloId · cancelado")
                     withContext(NonCancellable) {
                         runCatching { conv.cancelProcess() }
                         if (withTimeoutOrNull(10_000) { fin.await() } == null && !fin.isCompleted) Log.w(TAG, "Gemma no confirmó la cancelación")
                     }
+                    throw e
+                } catch (e: Throwable) {
+                    medida?.terminar(0, 0, "$modeloId · error: ${e.javaClass.simpleName}")
                     throw e
                 } finally {
                     withContext(NonCancellable) { if (fin.isCompleted) runCatching { conv.close() } }
                     programarLiberacion()
                 }
                 RespuestaLlm(ApisLlm.quitarRazonamiento(synchronized(texto) { texto.toString() }).trim())
+                } finally {
+                    medida?.terminar(0, 0, "$modeloId · interrumpido")
+                }
             }
         }
 
-    private fun registrarVelocidad(pet: PeticionLlm, salida: String, t0: Long, t1: Long, t2: Long) = runCatching {
-        if (t1 == 0L) return@runCatching
+    /** Escribe la velocidad en logcat y la devuelve como texto para el registro de rendimiento. */
+    private fun registrarVelocidad(pet: PeticionLlm, salida: String, t0: Long, t1: Long, t2: Long): String = runCatching {
+        if (t1 == 0L) return@runCatching "$backend · sin texto generado"
         val entrada = (pet.sistema.length + pet.usuario.length) / CARACTERES_POR_TOKEN
         val generados = (salida.length / CARACTERES_POR_TOKEN).coerceAtLeast(1)
         val lectura = (t1 - t0) / 1e9; val generacion = (t2 - t1) / 1e9
-        Log.i(
-            TAG,
-            String.format(
-                java.util.Locale.ROOT, "Velocidad (%s%s): lectura ≈%d fichas en %.1f s (≈%.0f/s) · generación ≈%d fichas en %.1f s (≈%.1f/s)",
-                backend, (if (especulativa) " + MTP" else "") + ", contexto $contextoCargado", entrada, lectura, entrada / lectura.coerceAtLeast(1e-3),
-                generados, generacion, generados / generacion.coerceAtLeast(1e-3),
-            ),
+        val texto = String.format(
+            java.util.Locale.ROOT, "%s%s · lectura ≈%d fichas en %.1f s (≈%.0f/s) · escritura ≈%d fichas en %.1f s (≈%.1f/s)",
+            backend, (if (especulativa) " + MTP" else "") + " · contexto $contextoCargado", entrada, lectura, entrada / lectura.coerceAtLeast(1e-3),
+            generados, generacion, generados / generacion.coerceAtLeast(1e-3),
         )
-    }
+        Log.i(TAG, "Velocidad: $texto")
+        texto
+    }.getOrDefault("")
 
     /** Sin peticiones durante [REPOSO_MS], el modelo se descarga (no retiene ≈2,5 GB mientras se transcribe). */
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)

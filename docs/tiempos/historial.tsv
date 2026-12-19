@@ -276,3 +276,10 @@
 16	correccion8	5	Instalación y prueba de humo	movil	3	0.5
 16	correccion8	6	Comprobación de las correcciones en el móvil	movil	25	21.3
 16	correccion8	7	Revisión e informe	revision	5	6.0
+16	correccion9	2.1	IA estéreo: una pasada sobre la mezcla y máscara por canal (C++)	dev	40	9.6
+16	correccion9	2.3	Integrar, comparar en el PC con sherpa y medir	dev	30	1.4
+16	correccion9	3	Verificación interna (compilar, tests, lint)	dev	10	1.7
+16	correccion9	4	Compilación del APK	dev	5	3.8
+16	correccion9	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion9	6	Comprobación de las correcciones en el móvil	movil	15	8.7
+16	correccion9	7	Revisión e informe	revision	5	8.1

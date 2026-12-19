@@ -17,7 +17,7 @@ enum class LatenciaVivo {
 /** Motor elegido para la transcripción en vivo (lo resuelve [SelectorVivo] antes de grabar). */
 @Serializable
 data class ConfigVivo(
-    /** `whisper_local` o el id del proveedor de nube. */
+    /** `whisper_local`, `sherpa_streaming` o el id del proveedor de nube. */
     val motor: String,
     /** Modelo local o de streaming del proveedor. */
     val modelo: String,
@@ -26,6 +26,8 @@ data class ConfigVivo(
     val hilos: Int = 4,
     /** Nombre legible para la interfaz («Local · Rápido», «Deepgram»). */
     val etiqueta: String = "",
+    /** Modelo de archivos (Parakeet) con el que se repasa cada frase del modelo en streaming; null = sin repaso. */
+    val repaso: String? = null,
 )
 
 /** Lo que el motor en vivo cuenta a la sesión (se llama desde hilos del motor). */

@@ -2,6 +2,7 @@ package com.vozclara.app.motores.asr
 
 import android.content.Context
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
@@ -10,6 +11,7 @@ import com.vozclara.app.motores.asr.vivo.VadEnergia
 import com.vozclara.app.motores.asr.vivo.VadSilero
 import com.vozclara.app.motores.audio.PreparadorAsr
 import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.app.motores.modelos.ModeloWhisper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -47,22 +49,22 @@ class MotorParakeetLocal @Inject constructor(
     private fun crear(modelo: String, hilosPedidos: Int): OfflineRecognizer {
         val dir = modelos.archivo(modelo)
         return Cpu.enNucleosRapidos(hilosPedidos, "parakeet") { hilos ->
-            OfflineRecognizer(
-                null,
-                OfflineRecognizerConfig(
-                    modelConfig = OfflineModelConfig(
-                        transducer = OfflineTransducerModelConfig(
-                            encoder = File(dir, "encoder.int8.onnx").path,
-                            decoder = File(dir, "decoder.int8.onnx").path,
-                            joiner = File(dir, "joiner.int8.onnx").path,
-                        ),
-                        tokens = File(dir, "tokens.txt").path,
-                        numThreads = hilos,
-                        modelType = "nemo_transducer",
-                    ),
-                    decodingMethod = "greedy_search",
+            // Corrección 10: también el FastConformer español (CTC de NeMo, un solo archivo).
+            val modelConfig = if (modelos.modelo(modelo)?.motor == ModeloWhisper.MOTOR_NEMO_CTC) OfflineModelConfig(
+                nemo = OfflineNemoEncDecCtcModelConfig(model = File(dir, "model.int8.onnx").path),
+                tokens = File(dir, "tokens.txt").path,
+                numThreads = hilos,
+            ) else OfflineModelConfig(
+                transducer = OfflineTransducerModelConfig(
+                    encoder = File(dir, "encoder.int8.onnx").path,
+                    decoder = File(dir, "decoder.int8.onnx").path,
+                    joiner = File(dir, "joiner.int8.onnx").path,
                 ),
+                tokens = File(dir, "tokens.txt").path,
+                numThreads = hilos,
+                modelType = "nemo_transducer",
             )
+            OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig, decodingMethod = "greedy_search"))
         }
     }
 
@@ -222,6 +224,7 @@ class MotorParakeetLocal @Inject constructor(
     }
 
     private fun transcribirTrozo(rec: OfflineRecognizer, x: FloatArray, desdeMs: Long, hastaMs: Long, o: OpcionesAsr): List<SegmentoAsr> {
+        val ctc = modelos.modelo(o.modelo)?.motor == ModeloWhisper.MOTOR_NEMO_CTC
         val s = rec.createStream()
         val r = try {
             s.acceptWaveform(x, PreparadorAsr.FRECUENCIA)
@@ -235,6 +238,8 @@ class MotorParakeetLocal @Inject constructor(
         return TextoParakeet.segmentos(palabras).mapNotNull { ps ->
             var t = TextoAsr.unir(ps)
             if (!o.numerosEnCifras) t = TextoAsr.numerosALetras(t)
+            // El FastConformer (corrección 10) no pone mayúscula al empezar la frase (Parakeet sí: no se toca).
+            if (ctc && t.firstOrNull()?.isLowerCase() == true) t = t.replaceFirstChar { it.titlecase() }
             if (t.isBlank()) null else SegmentoAsr(ps.first().inicioMs, ps.last().finMs, t, 1f, ps)
         }
     }

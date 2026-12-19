@@ -143,6 +143,11 @@ class ServicioGrabacion : Service() {
     private fun crearVivo(c: ConfigVivo, frecuencia: Int): SesionVivo? {
         val motor = if (c.motor == MotorWhisperLocal.ID) {
             MotorVivoLocal(assets, modelos.archivo(c.modelo), c)
+        } else if (c.motor == com.vozclara.app.motores.asr.vivo.MotorVivoSherpa.ID) {
+            val repaso = c.repaso?.takeIf { modelos.instalado(it) }?.let { id ->
+                com.vozclara.app.motores.asr.vivo.RepasoVivo(modelos.archivo(id), modelos.modelo(id)?.motor.orEmpty())
+            }
+            com.vozclara.app.motores.asr.vivo.MotorVivoSherpa(modelos.archivo(c.modelo), c, repaso)
         } else {
             val p = nube.proveedor(c.motor) ?: return null
             val cred = nube.credenciales(p) ?: return null
@@ -236,7 +241,7 @@ class ServicioGrabacion : Service() {
                         control.publicarVivo { it.copy(terminando = true) }
                         val texto = runCatching { vivo.terminar(ESPERA_VIVO_MS) }.getOrDefault(emptyList())
                         val v = config.vivo
-                        if (v.motor != MotorWhisperLocal.ID && vivo.audioEnviadoMs > 0) runCatching { nube.contador.registrar(v.motor, 1, vivo.audioEnviadoMs) }
+                        if (nube.proveedor(v.motor) != null && vivo.audioEnviadoMs > 0) runCatching { nube.contador.registrar(v.motor, 1, vivo.audioEnviadoMs) }
                         if (texto.isNotEmpty()) runCatching { guardarVivo(g.audioId, v, texto, duracion) }
                     }
                     control.marcarGuardada(g)

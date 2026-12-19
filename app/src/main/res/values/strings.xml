@@ -3,6 +3,7 @@
     <!-- app_name se genera desde app-config/app.properties (resValue). -->
 
     <!-- Destinos -->
+    <string name="destino_inicio">Inicio</string>
     <string name="destino_grabar">Grabar</string>
     <string name="destino_tratar">Tratar</string>
     <string name="destino_transcribir">Transcribir</string>
@@ -633,7 +634,7 @@
     <string name="vivo_sin_nada">Necesitas un modelo de voz descargado o la clave de un servicio en la nube. Se grabará sin texto en vivo.</string>
     <string name="vivo_motor">Transcripción en vivo</string>
     <string name="vivo_modelo">Modelo para el vivo</string>
-    <string name="vivo_modelo_auto">El más rápido</string>
+    <string name="vivo_modelo_auto">Automático (recomendado)</string>
     <string name="vivo_proveedor">Servicio de streaming</string>
     <string name="vivo_proveedor_auto">El primero disponible</string>
     <string name="vivo_latencia">Latencia</string>
@@ -653,7 +654,11 @@
     <string name="vivo_error_modelo">no se pudo cargar el modelo</string>
     <string name="vivo_error_motor">fallo del motor de transcripción</string>
     <string name="ajustes_modelo_vivo">Modelo para transcripción en vivo</string>
-    <string name="ajustes_modelo_vivo_detalle">Conviene uno rápido: el texto aparece antes y gasta menos batería.</string>
+    <string name="ajustes_modelo_vivo_detalle">Lo mejor es Kroko (tiempo real): el texto sale palabra a palabra, acierta más que Whisper y gasta menos batería. Si tienes Parakeet descargado, repasa cada frase al terminarla.</string>
+    <string name="modelos_vivo_titulo">Modelo para el texto en vivo</string>
+    <string name="modelos_vivo_desc">Hecho para transcribir mientras se graba: el texto aparece palabra a palabra, con puntuación y mayúsculas. Solo para el vivo; los archivos se transcriben con los modelos de arriba.</string>
+    <string name="modelo_vivo_detalle">Tiempo real, español · %1$s · licencia CC-BY-SA (Kroko ASR, Banafo)</string>
+    <string name="vivo_repaso">Repasar cada frase con Parakeet (si está descargado): menos errores, el texto se corrige al acabar cada frase</string>
     <string name="transcripcion_tipo_vivo">En vivo (preliminar)</string>
     <string name="vivo_retraso">El móvil no da abasto: se ha saltado alguna frase. Prueba un modelo más rápido o la latencia «Más precisa».</string>
     <string name="texto_origen_con_tipo">%1$s · %2$s</string>

@@ -1,5 +1,7 @@
 package com.vozclara.app
 
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -13,8 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -180,27 +182,34 @@ fun AppVozClara(
                         reproductor.activar(id)
                         nav.irADestino(RutaTexto)
                     }
-                    NavigationBar {
-                        Destino.entries.forEach { d ->
-                            val seleccionado = destino.es(d.ruta)
-                            NavigationBarItem(
-                                selected = seleccionado,
-                                onClick = { nav.irADestino(d.ruta) },
-                                icon = {
-                                    Icon(
-                                        if (seleccionado) d.iconoSeleccionado else d.icono,
-                                        // Seleccionado: la etiqueta visible ya lo nombra (evita doble lectura en TalkBack).
-                                        contentDescription = if (seleccionado) null else stringResource(d.etiqueta),
-                                    )
-                                },
-                                label = {
-                                    // Hueco de ~65 dp: la etiqueta no crece («Transcribir» ya casi lo llena al 100 %).
+                    // Corrección 10: barra corta (64 dp en vez de 80) y la casita (Inicio) delante de los 6 destinos.
+                    // La etiqueta solo se ve en el seleccionado (como antes): 7 huecos de ≈58 dp no dan para todas.
+                    @Composable
+                    fun Elemento(seleccionado: Boolean, iconoSel: androidx.compose.ui.graphics.vector.ImageVector,
+                                 icono: androidx.compose.ui.graphics.vector.ImageVector, etiqueta: String, alPulsar: () -> Unit) {
+                        ShortNavigationBarItem(
+                            selected = seleccionado,
+                            onClick = alPulsar,
+                            icon = {
+                                // Seleccionado: la etiqueta visible ya lo nombra (evita doble lectura en TalkBack).
+                                Icon(if (seleccionado) iconoSel else icono, contentDescription = if (seleccionado) null else etiqueta)
+                            },
+                            label = if (seleccionado) {
+                                {
                                     com.vozclara.app.comun.ui.LimitarEscalaTexto(1f) {
-                                        Text(stringResource(d.etiqueta), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        Text(etiqueta, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
-                                },
-                                alwaysShowLabel = false,
-                            )
+                                }
+                            } else null,
+                        )
+                    }
+                    ShortNavigationBar {
+                        Elemento(
+                            destino.es(RutaInicio), androidx.compose.material.icons.Icons.Rounded.Home, androidx.compose.material.icons.Icons.Outlined.Home,
+                            stringResource(R.string.destino_inicio),
+                        ) { nav.irAInicio() }
+                        Destino.entries.forEach { d ->
+                            Elemento(destino.es(d.ruta), d.iconoSeleccionado, d.icono, stringResource(d.etiqueta)) { nav.irADestino(d.ruta) }
                         }
                     }
                 }

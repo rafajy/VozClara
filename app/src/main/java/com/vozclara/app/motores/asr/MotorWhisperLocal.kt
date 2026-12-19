@@ -79,7 +79,7 @@ class MotorWhisperLocal @Inject constructor(
         alRepetirTramo: () -> Unit, alTramo: (Long) -> Unit,
     ): ResultadoAsr {
         // Bloque 4: los modelos Parakeet van por su motor (sherpa-onnx), con el mismo turno y puntos de control.
-        if (modelos.modelo(opciones.modelo)?.motor == com.vozclara.app.motores.modelos.ModeloWhisper.MOTOR_PARAKEET) {
+        if (modelos.modelo(opciones.modelo)?.esSherpa == true) {
             return parakeet.transcribir(audio, opciones, progreso, alSegmento, alTramo)
         }
         val archivo = modelos.archivo(opciones.modelo)
