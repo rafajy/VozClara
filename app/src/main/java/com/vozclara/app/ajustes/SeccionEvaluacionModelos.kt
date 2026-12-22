@@ -2,12 +2,30 @@ package com.vozclara.app.ajustes
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.Replay5
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
+import android.media.MediaPlayer
+import android.media.AudioAttributes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -78,11 +96,64 @@ class EvaluacionViewModel @Inject constructor(
     fun deGrabacion(): List<ModeloWhisper> = modelos.instalados()
     /** Modelos en vivo descargados: los de streaming y whisper. */
     fun deVivo(): List<ModeloWhisper> = modelos.instaladosVivo()
-    fun empezar(p: PeticionLab) = lab.empezar(p)
+    fun empezar(p: PeticionLab) { soltarReproductor(); lab.empezar(p) }
     fun parar() = lab.parar()
     fun registro(): String = lab.leerRegistro()
     fun borrarRegistro() = lab.borrarRegistro()
+    fun reevaluar(referencia: String) = lab.reevaluar(referencia.trim())
+
+    // c29: escuchar el trozo de la última evaluación (MediaPlayer propio: no toca el reproductor global ni su cola).
+    private var reproductor: MediaPlayer? = null
+    private var sondeo: Job? = null
+    private val _sonido = MutableStateFlow(EstadoSonido(duracionMs = duracionTrozo()))
+    /** Duración del WAV del trozo (16 kHz, 16 bits, mono) sin abrir el reproductor: para no mostrar «0:00 / 0:00». */
+    private fun duracionTrozo(): Long = ((lab.archivoTrozo().length() - 44).coerceAtLeast(0) / 32)
+    val sonido: StateFlow<EstadoSonido> = _sonido.asStateFlow()
+    fun hayTrozo(): Boolean = lab.archivoTrozo().length() > 44
+
+    private fun preparado(): MediaPlayer? = reproductor ?: runCatching {
+        MediaPlayer().apply {
+            setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            setDataSource(lab.archivoTrozo().path)
+            prepare()
+            setOnCompletionListener { _sonido.value = _sonido.value.copy(sonando = false, posicionMs = 0); runCatching { seekTo(0) } }
+        }
+    }.getOrNull()?.also { reproductor = it; _sonido.value = _sonido.value.copy(duracionMs = it.duration.toLong()) }
+
+    fun alternar() {
+        val r = preparado() ?: return
+        if (r.isPlaying) { r.pause(); _sonido.value = _sonido.value.copy(sonando = false); return }
+        r.start()
+        _sonido.value = _sonido.value.copy(sonando = true)
+        sondeo?.cancel()
+        sondeo = viewModelScope.launch {
+            while (true) {
+                val p = reproductor ?: break
+                _sonido.value = _sonido.value.copy(posicionMs = runCatching { p.currentPosition.toLong() }.getOrDefault(0L))
+                if (!_sonido.value.sonando) break
+                delay(200)
+            }
+        }
+    }
+
+    fun ir(ms: Long) {
+        val r = preparado() ?: return
+        val destino = ms.coerceIn(0L, _sonido.value.duracionMs)
+        r.seekTo(destino.toInt())
+        _sonido.value = _sonido.value.copy(posicionMs = destino)
+    }
+
+    /** Tras una evaluación nueva el trozo cambia: se suelta el reproductor para cargar el nuevo. */
+    fun soltarReproductor() {
+        sondeo?.cancel()
+        reproductor?.release(); reproductor = null
+        _sonido.value = EstadoSonido(duracionMs = duracionTrozo())
+    }
+
+    override fun onCleared() { soltarReproductor() }
 }
+
+data class EstadoSonido(val sonando: Boolean = false, val posicionMs: Long = 0, val duracionMs: Long = 0)
 
 /**
  * Ajustes › Laboratorio de modelos (corrección 11): elegir una grabación, la duración y los modelos (de grabación y en
@@ -92,6 +163,7 @@ class EvaluacionViewModel @Inject constructor(
 @Composable
 fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
     val estado by vm.estado.collectAsStateWithLifecycle()
+    val sonido by vm.sonido.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     var grabaciones by remember { mutableStateOf<List<Audio>>(emptyList()) }
     LaunchedEffect(Unit) { grabaciones = vm.grabaciones() }
@@ -112,6 +184,8 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
     // que «Evaluar» no hacía nada).
     LaunchedEffect(estado.enCurso) {
         if (estado.enCurso) lista.animateScrollToItem((lista.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+        // Al terminar, el trozo es otro: se vuelve a leer su duración (el reproductor se abre al pulsar ▶).
+        else if (!vm.sonido.value.sonando) vm.soltarReproductor()
     }
     LaunchedEffect(estado.resultados.size) {
         if (estado.resultados.isNotEmpty()) lista.animateScrollToItem((lista.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
@@ -162,10 +236,15 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
             FilaInterruptorEval(stringResource(R.string.eval_repaso), stringResource(R.string.eval_repaso_desc), repaso) { repaso = it }
         }
         item(key = "trozo") {
-            if (estado.ventana.isNotEmpty()) Column(Modifier.padding(16.dp)) {
+            if (estado.ventana.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CabeceraEval(stringResource(R.string.eval_resultados))
                 Text(stringResource(R.string.eval_ventana, estado.ventana), style = MaterialTheme.typography.bodyMedium)
                 estado.referencia?.let { Text(stringResource(R.string.eval_referencia, it), style = MaterialTheme.typography.bodySmall) }
+                // c29: escuchar el trozo y corregir el texto de referencia para volver a calcular la precisión de todos.
+                if (!estado.enCurso && estado.resultados.isNotEmpty()) {
+                    if (vm.hayTrozo()) ReproductorTrozo(sonido, vm::alternar, vm::ir)
+                    EditorReferencia(estado, vm::reevaluar)
+                }
             }
         }
         items(estado.resultados, key = { "r_${it.modelo}_${it.tipo}" }) { r -> TarjetaResultado(r) }
@@ -199,6 +278,53 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
         },
         alParar = vm::parar,
     )
+    }
+}
+
+@Composable
+private fun ReproductorTrozo(s: EstadoSonido, alAlternar: () -> Unit, alIr: (Long) -> Unit) {
+    Text(stringResource(R.string.eval_escuchar), style = MaterialTheme.typography.labelLarge)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = alAlternar, modifier = Modifier.size(48.dp)) {
+            Icon(if (s.sonando) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(if (s.sonando) R.string.eval_pausar_trozo else R.string.eval_escuchar_trozo))
+        }
+        IconButton(onClick = { alIr(s.posicionMs - 5_000) }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Rounded.Replay5, contentDescription = stringResource(R.string.eval_atras_5))
+        }
+        Slider(
+            value = if (s.duracionMs > 0) s.posicionMs.toFloat() / s.duracionMs else 0f,
+            onValueChange = { alIr((it * s.duracionMs).toLong()) },
+            modifier = Modifier.weight(1f),
+        )
+        Text("${Formato.duracion(s.posicionMs)} / ${Formato.duracion(s.duracionMs)}", style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+@Composable
+private fun EditorReferencia(estado: EstadoLab, alReevaluar: (String) -> Unit) {
+    // Se reinicia con cada evaluación nueva o reevaluación (clave: el texto vigente).
+    var texto by rememberSaveable(estado.textoReferencia, estado.ventana) { mutableStateOf(estado.textoReferencia.orEmpty()) }
+    Text(stringResource(R.string.eval_referencia_editable, estado.referencia ?: "—"), style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(R.string.eval_referencia_ayuda), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(
+        value = texto, onValueChange = { texto = it },
+        label = { Text(stringResource(R.string.eval_texto_referencia)) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+        textStyle = MaterialTheme.typography.bodyMedium,
+    )
+    if (estado.referenciaOriginal != null && estado.textoReferencia != estado.referenciaOriginal)
+        Text(stringResource(R.string.eval_referencia_corregida), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { alReevaluar(texto) }, enabled = texto.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.eval_reevaluar))
+        }
+        estado.referenciaOriginal?.let { orig ->
+            TextButton(onClick = { texto = orig }, enabled = texto != orig, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.eval_restaurar_referencia))
+            }
+        }
     }
 }
 

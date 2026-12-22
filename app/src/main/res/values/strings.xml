@@ -1650,4 +1650,14 @@
     <string name="eval_terminada">Evaluación terminada: %1$d resultados (abajo).</string>
     <string name="eval_elige">Elige una grabación y al menos un modelo.</string>
     <string name="eval_error_memoria">no hay memoria suficiente para esta grabación</string>
+    <string name="eval_escuchar">Escuchar el trozo evaluado</string>
+    <string name="eval_escuchar_trozo">Escuchar el trozo</string>
+    <string name="eval_pausar_trozo">Pausar el trozo</string>
+    <string name="eval_atras_5">Retroceder 5 segundos</string>
+    <string name="eval_referencia_editable">Texto de referencia (%1$s)</string>
+    <string name="eval_referencia_ayuda">Escucha el trozo y corrige este texto para que sea exactamente lo que se dice. Al reevaluar se recalcula el error de todos los modelos frente a él, también el del modelo de referencia.</string>
+    <string name="eval_texto_referencia">Lo que se dice en el trozo</string>
+    <string name="eval_referencia_corregida">Referencia corregida a mano: los errores de abajo se calculan frente a ella.</string>
+    <string name="eval_reevaluar">Reevaluar precisión</string>
+    <string name="eval_restaurar_referencia">Volver al texto del modelo</string>
 </resources>

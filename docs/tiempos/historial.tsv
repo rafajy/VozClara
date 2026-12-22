@@ -301,3 +301,10 @@
 16	correccion11	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion11	6	Comprobación de las correcciones en el móvil	movil	25	12.2
 16	correccion11	7	Revisión e informe	revision	5	10.8
+16	correccion12	2.1	Laboratorio: diagnosticar por qué Evaluar no hace nada y corregir	dev	25	1.7
+16	correccion12	2.2	Incluir arreglos tras c27 (Moonshine, memoria, revisión)	dev	5	0.0
+16	correccion12	3	Verificación interna (compilar, tests, lint)	dev	10	2.2
+16	correccion12	4	Compilación del APK	dev	5	4.6
+16	correccion12	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion12	6	Comprobación de las correcciones en el móvil	movil	12	4.9
+16	correccion12	7	Revisión e informe	revision	5	1.0

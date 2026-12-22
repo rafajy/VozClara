@@ -76,6 +76,7 @@ data class PeticionLab(
 )
 
 /** Resultado de un modelo. */
+@Serializable
 data class ResultadoLab(
     val modelo: String,
     val nombre: String,
@@ -98,6 +99,7 @@ data class ResultadoLab(
     val palabrasNuevas: List<String> = emptyList(),
 )
 
+@Serializable
 data class EstadoLab(
     val enCurso: Boolean = false,
     val paso: String = "",
@@ -109,7 +111,21 @@ data class EstadoLab(
     val resultados: List<ResultadoLab> = emptyList(),
     /** Fallo de la evaluación entera (no de un modelo): se muestra siempre, aunque no se haya llegado a elegir el trozo. */
     val error: String? = null,
+    /** c29: texto de la referencia tal como lo dio el modelo, y el que se usa ahora (corregido por el usuario o no). */
+    val referenciaOriginal: String? = null,
+    val textoReferencia: String? = null,
+    /** Id del modelo de referencia (su tarjeta también recibe error si se corrige el texto). */
+    val referenciaId: String? = null,
 )
+
+/**
+ * Recalcula el error de todos los resultados sin fallo frente a [referencia] (corregida por el usuario): también el del
+ * modelo de referencia, que deja de ser «perfecto» por definición.
+ */
+fun reevaluarResultados(resultados: List<ResultadoLab>, referencia: String): List<ResultadoLab> = resultados.map { r ->
+    if (r.error != null) r
+    else r.copy(wer = LogicaLaboratorio.wer(referencia, r.texto), palabrasNuevas = LogicaLaboratorio.palabrasNuevas(referencia, r.texto).take(20))
+}
 
 /**
  * Laboratorio de modelos (corrección 11): toma un trozo al azar con voz continua de una grabación ([LogicaLaboratorio])
@@ -129,6 +145,44 @@ class LaboratorioModelos @Inject constructor(
     private val _estado = MutableStateFlow(EstadoLab())
     val estado: StateFlow<EstadoLab> = _estado.asStateFlow()
     private var trabajo: Job? = null
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    /** Trozo de la última evaluación (WAV 16 kHz mono) para escucharlo y corregir la referencia. */
+    fun archivoTrozo(): File = File(contexto.filesDir, TROZO)
+    private fun archivoUltima(): File = File(contexto.filesDir, ULTIMA)
+
+    init {
+        // La última evaluación sobrevive al cierre de la app (para escuchar el trozo y corregir la referencia otro día).
+        runCatching { json.decodeFromString(EstadoLab.serializer(), archivoUltima().readText()) }.getOrNull()
+            ?.let { _estado.value = it.copy(enCurso = false, paso = "") }
+    }
+
+    private fun guardarUltima() {
+        runCatching { archivoUltima().writeText(json.encodeToString(EstadoLab.serializer(), _estado.value.copy(enCurso = false, paso = ""))) }
+    }
+
+    /** Recalcula la precisión de todos los modelos con el texto de referencia corregido y lo apunta en el registro. */
+    fun reevaluar(referencia: String) {
+        val e = _estado.value
+        if (e.enCurso || e.resultados.isEmpty() || referencia.isBlank()) return
+        val nuevos = reevaluarResultados(e.resultados, referencia)
+        _estado.value = e.copy(resultados = nuevos, textoReferencia = referencia, error = null)
+        guardarUltima()
+        alcance.launch(Dispatchers.IO) {
+            val corregida = referencia != e.referenciaOriginal
+            escribirDetalle(buildString {
+                append("\n=== ${fecha()} · reevaluación de ${e.ventana} con la referencia ")
+                append(if (corregida) "corregida a mano" else "original").append('\n')
+                if (corregida) append("  referencia: «").append(referencia).append("»\n")
+                nuevos.filter { it.error == null }.sortedBy { it.wer ?: 1f }.forEach { r ->
+                    append("  ").append(r.nombre).append(" (").append(r.tipo).append("): WER ")
+                    append("%.1f %%".format(Locale.ROOT, (r.wer ?: 0f) * 100))
+                    if (r.palabrasNuevas.isNotEmpty()) append(" · distintas: ").append(r.palabrasNuevas.joinToString(", "))
+                    append('\n')
+                }
+            })
+        }
+    }
 
     fun archivoRegistro(): File = File(contexto.filesDir, REGISTRO)
     fun leerRegistro(): String = runCatching { archivoRegistro().takeIf { it.exists() }?.readText() }.getOrNull().orEmpty()
@@ -149,6 +203,7 @@ class LaboratorioModelos @Inject constructor(
                 val texto = if (e is OutOfMemoryError) contexto.getString(R.string.eval_error_memoria) else textoError(e.message)
                 runCatching { escribirDetalle("\n=== ${fecha()} · fallo de la evaluación (${p.audio.nombre}): ${e.javaClass.simpleName}: ${e.message}\n") }
                 _estado.update { it.copy(enCurso = false, paso = "", error = texto) }
+                guardarUltima()
             }
         }
     }
@@ -182,6 +237,7 @@ class LaboratorioModelos @Inject constructor(
         }
         val textoVentana = "${p.audio.nombre} · ${hora(desde)}–${hora(hasta)}"
         _estado.update { it.copy(ventana = textoVentana) }
+        withContext(Dispatchers.IO) { guardarTrozo(wav, desde, hasta) }
         val tareas = p.grabacion.flatMap { id ->
             val m = modelos.modelo(id)
             if (p.compararKleidiai && m?.esWhisper == true) listOf(id to true, id to false) else listOf(id to null)
@@ -218,7 +274,23 @@ class LaboratorioModelos @Inject constructor(
             anotar(conWer, esRef, referencia?.id)
             _estado.update { it.copy(resultados = resultados.toList(), referencia = referencia?.nombre) }
         }
-        _estado.update { it.copy(enCurso = false, paso = "", progreso = 1f) }
+        _estado.update {
+            it.copy(enCurso = false, paso = "", progreso = 1f, referenciaOriginal = refTexto, textoReferencia = refTexto, referenciaId = referencia?.id)
+        }
+        guardarUltima()
+    }
+
+    /** Copia el trozo evaluado del PCM 16 kHz a un WAV propio (como mucho 5 min: ≈9,6 MB). */
+    private fun guardarTrozo(wav: File, desdeMs: Long, hastaMs: Long) {
+        val pcm = PreparadorAsr.leer(wav, desdeMs, hastaMs)
+        val bytes = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (v in pcm) bytes.putShort((v * 32767f).toInt().coerceIn(-32768, 32767).toShort())
+        val tmp = File(contexto.filesDir, "$TROZO.tmp")
+        tmp.outputStream().use { o ->
+            o.write(com.vozclara.app.motores.audio.EscritorWav.cabeceraWav(PreparadorAsr.FRECUENCIA, 1, 16, pcm.size * 2L))
+            o.write(bytes.array())
+        }
+        tmp.renameTo(archivoTrozo())
     }
 
     // Las partes se unen aquí con « · »: Android quita los espacios del principio y del final de los textos de recursos.
@@ -399,6 +471,8 @@ class LaboratorioModelos @Inject constructor(
         const val MAX_SILENCIO_MS = 2_000
         private const val FIN_MAX_MS = 30_000L
         const val PREPARANDO = "…"
+        private const val TROZO = "laboratorio_trozo.wav"
+        private const val ULTIMA = "laboratorio_ultima.json"
         /** Etapa de las mediciones del laboratorio: no cuentan como transcripciones reales en Rendimiento de voz. */
         const val ETAPA_GRABACION = "Laboratorio · grabación"
         private const val ERROR_MICROFONO = "sin_microfono"

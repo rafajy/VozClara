@@ -175,6 +175,22 @@ class Correccion11Test {
         assertTrue(LogicaLaboratorio.vozPorMarco(pcm, marco).contentEquals(LogicaLaboratorio.vozDesdeDb(trozos.toDoubleArray())))
     }
 
+    @Test fun reevaluarConLaReferenciaCorregidaIncluyeALaReferencia() {
+        val ref = com.vozclara.app.motores.laboratorio.ResultadoLab("parakeet-ultra-int8", "Ultra", "grabación", 0, 1f, 6f, null, "hola que tal", "")
+        val otro = ref.copy(modelo = "ggml-base-q8_0", texto = "hola qué tal estás", wer = 0.33f)
+        val fallo = ref.copy(modelo = "x", texto = "", error = "el modelo no carga")
+        val r = com.vozclara.app.motores.laboratorio.reevaluarResultados(listOf(ref, otro, fallo), "Hola, ¿qué tal estás?")
+        assertEquals(0.25f, r[0].wer!!, 1e-6f)          // a la referencia le faltaba «estás»
+        assertEquals(0f, r[1].wer!!, 1e-6f)
+        assertNull(r[2].wer)                             // los fallos no se puntúan
+        assertTrue(r[0].palabrasNuevas.isEmpty())
+        // La última evaluación se guarda en JSON y se recupera igual.
+        val e = com.vozclara.app.motores.laboratorio.EstadoLab(ventana = "a · 0:10–0:40", resultados = r, referenciaOriginal = "hola que tal",
+            textoReferencia = "Hola, ¿qué tal estás?", referenciaId = "parakeet-ultra-int8")
+        val js = Json.encodeToString(com.vozclara.app.motores.laboratorio.EstadoLab.serializer(), e)
+        assertEquals(e, Json.decodeFromString(com.vozclara.app.motores.laboratorio.EstadoLab.serializer(), js))
+    }
+
     @Test fun werNormalizaMayusculasTildesYPuntuacion() {
         assertEquals(0f, LogicaLaboratorio.wer("Hola, ¿qué tal?", "hola que tal"), 1e-6f)
         assertEquals(1f / 3, LogicaLaboratorio.wer("uno dos tres", "uno tres"), 1e-6f)
