@@ -55,16 +55,19 @@ class MotorWhisperLocal @Inject constructor(
     ): ResultadoAsr = exclusivo.withLock {
         // Corrección 8: cada transcripción local deja su velocidad real (con la pantalla, los núcleos y el calor) en el
         // registro de rendimiento y, si es larga, en «Rendimiento de voz»: la estimación de tiempo usa la real.
-        val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, "Transcribir")
+        val medida = com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, opciones.etapa)
         var resultado: ResultadoAsr? = null
         try {
             transcribirMedido(audio, opciones, progreso, alSegmento, alRepetirTramo, alTramo).also { resultado = it }
         } finally {
             val audioMs = audio.hastaMs - audio.desdeMs
             val r = resultado
-            val nota = opciones.modelo + when { r == null -> ", fallo o parada"; r.cancelado -> ", cancelada"; else -> "" }
+            val nota = opciones.modelo + (if (opciones.kleidiai == false) ", sin KleidiAI" else "") +
+                when { r == null -> ", fallo o parada"; r.cancelado -> ", cancelada"; else -> "" }
             val v = medida.terminar(if (r != null && !r.cancelado) audioMs else 0L, Cpu.hilosRecomendados(opciones.hilos), nota)
-            if (r != null && !r.cancelado && audioMs >= com.vozclara.app.datos.ajustes.MedicionVoz.MIN_REAL_MS && v > 0f) {
+            // Las pruebas del laboratorio (con o sin KleidiAI) no son transcripciones reales: no cambian las estimaciones.
+            if (r != null && !r.cancelado && audioMs >= com.vozclara.app.datos.ajustes.MedicionVoz.MIN_REAL_MS && v > 0f &&
+                opciones.etapa != com.vozclara.app.motores.laboratorio.LaboratorioModelos.ETAPA_GRABACION) {
                 val m = com.vozclara.app.datos.ajustes.MedicionVoz(
                     opciones.modelo, System.currentTimeMillis(), v, opciones.hilos, real = true,
                     pantallaApagada = medida.fraccionApagada, audioS = (audioMs / 1000).toInt(),
@@ -85,7 +88,7 @@ class MotorWhisperLocal @Inject constructor(
         val archivo = modelos.archivo(opciones.modelo)
         if (!modelos.instalado(opciones.modelo)) throw ErrorTranscripcion(MODELO_NO_INSTALADO)
         // La carga no se interrumpe: si se cancela mientras tanto, se libera el contexto en cuanto existe.
-        val ctx = withContext(NonCancellable + Dispatchers.IO) { Whisper.cargar(archivo.path) }
+        val ctx = withContext(NonCancellable + Dispatchers.IO) { com.vozclara.app.motores.asr.cargarWhisper(archivo.path, opciones.kleidiai) }
         if (ctx == 0L) throw ErrorTranscripcion(MODELO_NO_CARGA)
         if (!coroutineContext.isActive) {
             withContext(NonCancellable + Dispatchers.IO) { Whisper.liberar(ctx) }

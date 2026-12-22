@@ -1,5 +1,9 @@
 package com.vozclara.app.ajustes
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -121,69 +125,82 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
     val ocupado = remember(estados) { vm.ocupado() }
     val modelos = vm.catalogo.filter { !it.soloAvanzado || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado }
 
+    // Corrección 11: pestañas (grabaciones, vivo, mejora, nube), filtro «solo descargados» y fichas plegables.
+    var pestana by rememberSaveable { mutableStateOf(0) }
+    var soloDescargados by rememberSaveable { mutableStateOf(false) }
+    fun filtrar(l: List<ModeloWhisper>) = l.filter { !soloDescargados || estados[it.id] !is EstadoModelo.NoDescargado }
+    val grabacion = filtrar(modelos)
+    val vivoLista = filtrar(vm.vivo.filter { !it.soloAvanzado || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado })
+    val mejoraLista = filtrar(vm.mejora)
+    @Composable
+    fun ficha(m: ModeloWhisper, predeterminado: Boolean, conPredeterminado: Boolean, detalle: String? = null) = TarjetaModelo(
+        m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = predeterminado, esHuella = !conPredeterminado,
+        alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m },
+        alPredeterminado = { vm.hacerPredeterminado(m) }, detalle = detalle ?: com.vozclara.app.comun.TextosModelo.detalle(m),
+        plegable = true, notas = com.vozclara.app.comun.TextosModelo.notas(m),
+    )
+
     LazyColumn(Modifier.fillMaxWidth()) {
         if (!soloHablantes) item {
-            Text(
-                stringResource(R.string.modelos_local_titulo),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
-            )
             Text(
                 stringResource(R.string.modelos_local_desc, Formato.tamano(contexto, ocupado)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = pestana, edgePadding = 8.dp) {
+                listOf(R.string.modelos_pestana_grabacion, R.string.modelos_pestana_vivo, R.string.modelos_pestana_mejora, R.string.modelos_pestana_nube)
+                    .forEachIndexed { k, t ->
+                        androidx.compose.material3.Tab(selected = pestana == k, onClick = { pestana = k }, text = { Text(stringResource(t)) },
+                            modifier = Modifier.heightIn(min = 48.dp))
+                    }
+            }
+            if (pestana < 3) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                androidx.compose.material3.FilterChip(
+                    selected = soloDescargados, onClick = { soloDescargados = !soloDescargados },
+                    label = { Text(stringResource(R.string.selector_modelo_solo_disponibles)) }, modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
         }
-        if (!soloHablantes) items(modelos, key = { it.id }) { m ->
-            TarjetaModelo(
-                m = m,
-                estado = estados[m.id] ?: EstadoModelo.NoDescargado,
-                esPredeterminado = m.id == predeterminado,
-                alDescargar = { vm.descargar(m.id) },
-                alCancelar = { vm.cancelar(m.id) },
-                alBorrar = { borrar = m },
-                alPredeterminado = { vm.hacerPredeterminado(m) },
-            )
-        }
-        if (!soloHablantes && vm.vivo.isNotEmpty()) {
+        if (!soloHablantes && pestana == 0) {
             item {
-                Text(
-                    stringResource(R.string.modelos_vivo_titulo),
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.modelos_vivo_desc),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                Text(stringResource(R.string.modelos_grabacion_desc), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
-            items(vm.vivo, key = { it.id }) { m ->
-                TarjetaModelo(
-                    m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
-                    alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m }, alPredeterminado = {},
-                    detalle = stringResource(R.string.modelo_vivo_detalle, Formato.tamano(contexto, m.bytes)),
-                )
+            items(grabacion, key = { it.id }) { m -> ficha(m, m.id == predeterminado, true) }
+        }
+        if (!soloHablantes && pestana == 1) {
+            item {
+                Text(stringResource(R.string.modelos_vivo_desc), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                // El vivo usa los modelos en streaming y whisper.cpp: Parakeet y los demás de archivos no se ofrecen aquí.
+                val instalados = (vm.vivo + modelos.filter { it.esWhisper }).filter { estados[it.id] is EstadoModelo.Descargado }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    com.vozclara.app.comun.CampoSelectorModelo(
+                        stringResource(R.string.ajustes_modelo_vivo),
+                        listOf(com.vozclara.app.comun.OpcionModelo(null, stringResource(R.string.vivo_modelo_auto))) +
+                            instalados.map { com.vozclara.app.comun.TextosModelo.opcion(it, true) },
+                        ajustes?.grabacion?.vivoModelo?.takeIf { id -> instalados.any { it.id == id } },
+                    ) { vm.cambiarModeloVivo(it) }
+                    Text(
+                        stringResource(R.string.ajustes_modelo_vivo_detalle),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            items(vivoLista, key = { "vivo_" + it.id }) { m -> ficha(m, false, false) }
+        }
+        if (!soloHablantes && pestana == 2) {
+            item {
+                Text(stringResource(R.string.modelos_mejora_desc), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
+            items(mejoraLista, key = { "mejora_${it.id}" }) { m ->
+                ficha(m, false, false, stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes)))
             }
         }
-        if (!soloHablantes) item {
-            // El vivo usa los modelos en streaming y whisper.cpp: Parakeet y el FastConformer no se ofrecen aquí.
-            val instalados = (vm.vivo + modelos.filter { it.esWhisper }).filter { estados[it.id] is EstadoModelo.Descargado }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                FilaChips(
-                    stringResource(R.string.ajustes_modelo_vivo),
-                    listOf<Pair<String?, String>>(null to stringResource(R.string.vivo_modelo_auto)) + instalados.map { it.id to it.nombre },
-                    ajustes?.grabacion?.vivoModelo?.takeIf { id -> instalados.any { it.id == id } }, true,
-                ) { vm.cambiarModeloVivo(it) }
-                Text(
-                    stringResource(R.string.ajustes_modelo_vivo_detalle),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        vm.huella?.let { h ->
+        if (soloHablantes) vm.huella?.let { h ->
             item {
                 Text(
                     stringResource(R.string.modelos_hablantes_titulo),
@@ -225,27 +242,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 }
             }
         }
-        if (!soloHablantes && vm.mejora.isNotEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.modelos_mejora_titulo),
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.modelos_mejora_desc),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            items(vm.mejora, key = { "mejora_${it.id}" }) { m ->
-                TarjetaModelo(
-                    m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
-                    alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m }, alPredeterminado = {},
-                )
-            }
-        }
-        if (!soloHablantes) ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
+        if (!soloHablantes && pestana == 3) ListaNube(nubeVm, nube, modo, configurados, usos) { asistente = true }
     }
     borrarVoz?.let { v ->
         AlertDialog(
@@ -275,12 +272,51 @@ internal fun TarjetaModelo(
     alDescargar: () -> Unit, alCancelar: () -> Unit, alBorrar: () -> Unit, alPredeterminado: () -> Unit,
     /** Texto de detalle propio (modelos de resumen); null = el de Whisper o el de huella. */
     detalle: String? = null,
+    /** Corrección 11: plegada solo muestra nombre, detalle y estado; al tocarla, avisos y botones. */
+    plegable: Boolean = false,
+    notas: List<String> = emptyList(),
 ) {
     val contexto = LocalContext.current
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(m.nombre, style = MaterialTheme.typography.titleMedium)
-            Text(
+    var abierta by rememberSaveable(m.id) { mutableStateOf(!plegable) }
+    val ocupada = estado is EstadoModelo.Descargando || estado is EstadoModelo.EnCola || estado == EstadoModelo.Verificando || estado is EstadoModelo.Error
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (plegable) 4.dp else 6.dp)) {
+        Column(Modifier.padding(if (plegable) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (plegable) {
+                val desc = stringResource(if (abierta) R.string.modelo_cerrar_ficha else R.string.modelo_abrir_ficha, m.nombre)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(onClickLabel = desc) { abierta = !abierta },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.nombre, style = MaterialTheme.typography.titleMedium)
+                        Text(detalle.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        notas.firstOrNull()?.takeIf { !abierta }?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall,
+                                color = if ("aviso_inventa" in m.notas) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary)
+                        }
+                    }
+                    when {
+                        estado == EstadoModelo.Descargado -> Text(
+                            stringResource(if (esPredeterminado) R.string.modelo_estado_predeterminado else R.string.modelo_estado_descargado),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        estado is EstadoModelo.Descargando -> Text("${(estado.fraccion * 100).toInt()} %", style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp))
+                        else -> Unit
+                    }
+                    androidx.compose.material3.Icon(
+                        if (abierta) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                    )
+                }
+                if (!abierta && !ocupada) return@Column
+                notas.takeIf { abierta }?.forEach {
+                    Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else Text(m.nombre, style = MaterialTheme.typography.titleMedium)
+            if (!plegable) Text(
                 detalle ?: if (esHuella) stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes))
                 else stringResource(
                     R.string.modelo_detalle, stringResource(nombreCalidad(m.calidad)), Formato.tamano(contexto, m.bytes),
@@ -304,7 +340,7 @@ internal fun TarjetaModelo(
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 else -> Unit
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (abierta || !plegable) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (estado) {
                     EstadoModelo.Descargado -> {
                         if (!esHuella) Row(

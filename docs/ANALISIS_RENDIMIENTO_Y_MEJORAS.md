@@ -430,3 +430,42 @@ Banco de pruebas en el PC (4 hilos; 2 en el vivo): 80 frases de FLEURS es_419 se
 | Nemotron 3.5 streaming (es) | 3,8× | 6,2 % | descartado |
 
 En el PC q8_0 gana poco (x86 tiene núcleos para q5); en ARM la diferencia es mucho mayor: en el móvil turbo q8_0 tardó 45 s frente a 105 s con q5_0 (2,3×). Se espera algo parecido para Base y Small (el usuario midió Base q5_1 a 4,0× y Small q5_1 a 2,0×); se mide en la prueba de c26.
+
+## 13. Corrección 11 · modelos nuevos, laboratorio y KleidiAI (2026-12-22, compilación 27)
+
+### Medido en el PC (FLEURS es, 80 frases, 4 hilos)
+
+| Modelo | Uso | Velocidad | Error (WER) |
+|---|---|---|---|
+| Parakeet TDT 0.6B v3 | grabación | 19,3× | 3,1 % |
+| Parakeet Ultra | grabación (Preciso) | 14× | 3,0 % |
+| Parakeet Redux | grabación | 14× | 4,8 % |
+| Nemotron Unified 0.6B | grabación | 5,4× | 3,5 % |
+| FastConformer transductor es | grabación | 29–40× | 6,0 % (9,7 % con ruido) |
+| FastConformer CTC es | grabación (Avanzado) | 58× | 6,6 % |
+| Canary 180M Flash | grabación | 9,6× | 5,1 % |
+| Moonshine Base es | grabación | 3,7–5,7× | 4,4 % |
+| Qwen3-ASR 0.6B | grabación (Avanzado) | 4,0× | 6,9 % |
+| Omnilingual 300M CTC v2 | grabación (Avanzado) | 4,7× | 10,3 % (17,7 % con ruido) |
+| Whisper Base q8_0 | grabación | 21,2× | 12,7 % |
+| Whisper Small q8_0 | grabación | 5,6× | 6,0 % |
+| Kroko streaming | vivo (recomendado) | 26× | 5,3 % |
+| Nemotron 3.5 Streaming | vivo | 3,8× | 6,2 % |
+| Moonshine Tiny streaming es | vivo | 3,1× | 9,1 % |
+| Moonshine Small streaming es | vivo (Avanzado) | 1,9× | 9,4 % |
+| Vosk pequeño es 0.42 | vivo | 20× | 13,3 % |
+| Vosk es 0.42 | vivo (Avanzado) | 5,1× | 5,8 % |
+
+Whisper: el codificador es casi todo el tiempo; `no_context` y `best_of` no aceleran.
+
+### Medido en el móvil (c27, Laboratorio, «largo_10min», trozo de 1 min)
+
+| Modelo | Velocidad |
+|---|---|
+| FastConformer CTC | 24,7× |
+| Parakeet v3 | 10,6× |
+| Whisper Base q8_0 (con / sin KleidiAI) | 6,0× / 6,1× |
+| Whisper Small q5_1 (con / sin KleidiAI) | 2,3× / 2,4× |
+
+KleidiAI no mejora whisper en el Dimensity 8400: sus núcleos solo cubren las multiplicaciones de pesos Q4_0/Q8_0, y el tiempo del codificador está en la atención y la convolución. Para acelerar de verdad una transcripción hay que usar Parakeet, Parakeet Ultra o FastConformer transductor, no whisper.
+

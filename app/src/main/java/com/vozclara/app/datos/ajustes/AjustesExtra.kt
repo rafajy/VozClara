@@ -42,6 +42,8 @@ data class AjustesRendimiento(
      * texto en calidad, varias palabras por paso. Si el modelo no la admite, se carga sin ella.
      */
     val mtp: Boolean = true,
+    /** Corrección 11: núcleos KleidiAI de ARM en whisper (q8_0 y f16; eligen i8mm/dotprod/SME en tiempo de ejecución). */
+    val kleidiai: Boolean = true,
     /** Procesar (tratar, transcribir, resumir) solo con el móvil cargando. */
     val soloCargando: Boolean = false,
     val nubeSoloWifi: Boolean = false,

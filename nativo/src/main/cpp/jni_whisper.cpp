@@ -232,3 +232,10 @@ Java_com_vozclara_nativo_Whisper_transcribir(JNIEnv *env, jobject, jlong h, jflo
     if (r != 0) LOGW("whisper_full devolvió %d", r);
     return r == 0 ? 0 : -4;
 }
+
+// Corrección 11: KleidiAI sí/no para las siguientes cargas (las sesiones ya cargadas no cambian).
+extern bool vozclara_sin_kleidiai;
+extern "C" JNIEXPORT void JNICALL
+Java_com_vozclara_nativo_Whisper_usarKleidiai(JNIEnv *, jobject, jboolean usar) {
+    vozclara_sin_kleidiai = usar != JNI_TRUE;
+}

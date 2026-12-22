@@ -1369,6 +1369,8 @@ static bool whisper_backend_supports_buffers(const std::vector<ggml_backend_t> &
 
 using buft_list_t = std::vector<std::pair<ggml_backend_dev_t, ggml_backend_buffer_type_t>>;
 
+bool vozclara_sin_kleidiai = false;
+
 static buft_list_t make_buft_list(whisper_context_params & params) {
     // Prio order: GPU -> CPU Extra -> CPU
     buft_list_t buft_list;
@@ -1396,12 +1398,15 @@ static buft_list_t make_buft_list(whisper_context_params & params) {
     // CPU Extra
     auto * cpu_dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
     auto * cpu_reg = ggml_backend_dev_backend_reg(cpu_dev);
+    // VozClara (corrección 11): KleidiAI se puede saltar en cada carga para compararlo en el laboratorio.
     auto get_extra_bufts_fn = (ggml_backend_dev_get_extra_bufts_t)
         ggml_backend_reg_get_proc_address(cpu_reg, "ggml_backend_dev_get_extra_bufts");
     if (get_extra_bufts_fn) {
         ggml_backend_buffer_type_t * extra_bufts = get_extra_bufts_fn(cpu_dev);
         while (extra_bufts && *extra_bufts) {
-            buft_list.emplace_back(cpu_dev, *extra_bufts);
+            if (!(vozclara_sin_kleidiai && strstr(ggml_backend_buft_name(*extra_bufts), "KLEIDIAI"))) {
+                buft_list.emplace_back(cpu_dev, *extra_bufts);
+            }
             ++extra_bufts;
         }
     }

@@ -42,11 +42,11 @@ class SelectorMotoresTest {
 
     @Test fun medioSigueLaCalidad() {
         val a = AjustesTranscripcion(calidad = CalidadAsr.PRECISO, quitarMuletillas = true)
-        assertEquals(Eleccion.FaltaModelo("ggml-large-v3-q5_0"), elegir(ModoUso.MEDIO, a, "ggml-large-v3-turbo-q5_0"))
-        val e = elegir(ModoUso.MEDIO, a, "ggml-large-v3-q5_0") as Eleccion.Local
+        assertEquals(Eleccion.FaltaModelo("parakeet-ultra-int8"), elegir(ModoUso.MEDIO, a, "ggml-large-v3-turbo-q5_0"))
+        val e = elegir(ModoUso.MEDIO, a, "parakeet-ultra-int8") as Eleccion.Local
         assertEquals(5, e.opciones.haz)
         assertTrue(e.opciones.quitarMuletillas)
-        assertEquals(Eleccion.NubeNoDisponible(MotivoSinNube.SIN_CLAVES), elegir(ModoUso.MEDIO, a.copy(motor = MotorElegido.NUBE), "ggml-large-v3-q5_0"))
+        assertEquals(Eleccion.NubeNoDisponible(MotivoSinNube.SIN_CLAVES), elegir(ModoUso.MEDIO, a.copy(motor = MotorElegido.NUBE), "parakeet-ultra-int8"))
     }
 
     @Test fun avanzadoUsaModeloYParametrosExactos() {

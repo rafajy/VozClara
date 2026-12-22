@@ -119,6 +119,12 @@ dependencies {
     implementation(libs.litertlm.android)
     // sherpa-onnx (VAD; hablantes y mejora de voz en fases 08 y 11). AAR de GitHub releases: scripts/descargar_sherpa.sh.
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+    // Corrección 11: modelos en vivo Vosk (Kaldi) y Moonshine en streaming (AAR recortada: scripts/preparar_moonshine.sh),
+    // y paquetes .tar.bz2 de modelos.
+    implementation(libs.vosk.android) { exclude(group = "net.java.dev.jna") }
+    implementation(libs.jna) { artifact { type = "aar" } }
+    implementation(files("libs/moonshine-voice-0.1.6-vozclara.aar"))
+    implementation(libs.commons.compress)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -11,6 +11,7 @@ while [ $# -gt 0 ]; do case "$1" in --release) RELEASE=1 ;; --reserva) RESERVA="
 CONT=$(grep -oE '^CONTADOR=[0-9]+' "$REG" | cut -d= -f2)
 if [ "$CONT" -ge "$LIMITE" ]; then echo "❌ Límite de $LIMITE compilaciones alcanzado. No se compila." >&2; exit 2; fi
 scripts/descargar_sherpa.sh || { echo "❌ No se pudo descargar sherpa-onnx." >&2; exit 1; }
+scripts/preparar_moonshine.sh || { echo "❌ No se pudo preparar Moonshine." >&2; exit 1; }
 if [ "$RELEASE" = 1 ]; then scripts/crear_firma.sh || { echo "❌ No se pudo crear la firma." >&2; exit 1; }; fi
 TAREAS="assembleDebug"; [ "$RELEASE" = 1 ] && TAREAS="assembleDebug assembleRelease"
 echo "▶ Compilando APK (fase $FASE)…"

@@ -32,6 +32,10 @@ data class OpcionesAsr(
     val usarTratado: Boolean = true,
     /** Saltar los silencios con el VAD de whisper.cpp (solo en local; el vivo tiene su propio VAD). */
     val vad: Boolean = true,
+    /** Corrección 11 (laboratorio): núcleos KleidiAI en whisper sí/no; null = el ajuste de rendimiento. No se guarda. */
+    @kotlinx.serialization.Transient val kleidiai: Boolean? = null,
+    /** Corrección 11: etapa con la que se anota en el registro de rendimiento. No se guarda. */
+    @kotlinx.serialization.Transient val etapa: String = "Transcribir",
 )
 
 @Serializable

@@ -83,7 +83,7 @@ class PruebaRendimiento @Inject constructor(
                     }
                     return@withLock
                 }
-                val ctx = Whisper.cargar(modelos.archivo(m.id).path)
+                val ctx = com.vozclara.app.motores.asr.cargarWhisper(modelos.archivo(m.id).path)
                 if (ctx != 0L) try {
                     val t = System.nanoTime()
                     // Haz 3: lo mismo que «Equilibrado», para que la medida se parezca a una transcripción normal.

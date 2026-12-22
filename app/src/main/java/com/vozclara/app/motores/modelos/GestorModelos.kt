@@ -77,6 +77,8 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     /** Archivo del modelo; en los de varios archivos (Parakeet), su carpeta. */
     fun archivo(id: String): File = if (modelo(id)?.multiarchivo == true) File(carpeta(), id) else File(carpeta(), "$id.${extension(id)}")
     fun parcial(id: String): File = File(carpeta(), "$id.${extension(id)}.parcial")
+    /** Carpeta temporal donde se descomprime un paquete antes de darlo por instalado. */
+    fun descomprimiendo(id: String): File = File(carpeta(), "$id.tmp")
     /** Un archivo de un modelo de varios archivos y su descarga parcial. */
     fun archivoDe(id: String, nombre: String): File = File(archivo(id), nombre)
     fun parcialDe(id: String, nombre: String): File = File(archivo(id), "$nombre.parcial")
@@ -84,6 +86,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     /** Bytes ya descargados (también los parciales), para reanudar y mostrar el progreso. */
     fun bytesDescargados(id: String): Long {
         val m = modelo(id) ?: return 0L
+        if (m.paquete != null) return if (instalado(id)) m.bytes else parcial(id).length()
         if (!m.multiarchivo) return parcial(id).length()
         return m.archivos.sumOf { a -> archivoDe(id, a.nombre).takeIf { it.isFile && it.length() == a.bytes }?.length() ?: parcialDe(id, a.nombre).length() }
     }
@@ -95,6 +98,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     /** Un modelo está instalado si su archivo existe y mide lo que dice el catálogo. */
     fun instalado(id: String): Boolean {
         val m = modelo(id) ?: return false
+        if (m.paquete != null) return File(archivo(id), MARCA_PAQUETE).isFile
         if (m.multiarchivo) return m.archivos.all { a -> archivoDe(id, a.nombre).let { it.isFile && it.length() == a.bytes } }
         val f = archivo(id)
         return f.isFile && f.length() == m.bytes
@@ -129,7 +133,7 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
 
     suspend fun borrar(id: String) = withContext(Dispatchers.IO) {
         cancelar(id)
-        archivo(id).deleteRecursively(); parcial(id).delete()
+        archivo(id).deleteRecursively(); parcial(id).delete(); descomprimiendo(id).deleteRecursively()
         refrescar()
     }
 
@@ -154,6 +158,8 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     companion object {
         const val ETIQUETA = "descarga_modelo"
         const val VAD_WHISPER = "vad/ggml-silero-v6.2.0.bin"
+        /** Archivo que marca un paquete descomprimido entero (corrección 11). */
+        const val MARCA_PAQUETE = ".instalado"
         fun etiquetaDe(id: String) = "modelo:$id"
         fun nombreTrabajo(id: String) = "descarga_$id"
     }

@@ -25,6 +25,11 @@ object Whisper {
     /** Pide que pare la transcripción en curso lo antes posible (desde cualquier hilo). */
     external fun cancelar(contexto: Long)
     external fun infoSistema(): String
+    /**
+     * Corrección 11: núcleos KleidiAI de ARM (i8mm/dotprod/SME elegidos en tiempo de ejecución) para q8_0 y f16 en las
+     * cargas siguientes. Ajustes › Configuración de rendimiento y el laboratorio de modelos lo cambian.
+     */
+    external fun usarKleidiai(usar: Boolean)
 
     /** Tope de hilos para las ventanas siguientes de la transcripción en curso de [contexto] (0 = sin tope; corrección 8). */
     external fun fijarHilosMax(contexto: Long, n: Int)

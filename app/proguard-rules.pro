@@ -26,3 +26,16 @@
     public static int v(...);
     public static int d(...);
 }
+
+# Corrección 11: Vosk usa JNA (reflexión sobre sus clases y las de Vosk).
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+# commons-compress: solo se usan bzip2 y tar; el resto de formatos tiene dependencias opcionales que no se incluyen.
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**

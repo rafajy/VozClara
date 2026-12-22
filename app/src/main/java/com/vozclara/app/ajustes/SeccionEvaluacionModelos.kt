@@ -1,0 +1,258 @@
+package com.vozclara.app.ajustes
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vozclara.app.R
+import com.vozclara.app.comun.CampoSelectorModelo
+import com.vozclara.app.comun.Formato
+import com.vozclara.app.comun.OpcionModelo
+import com.vozclara.app.comun.TextosModelo
+import com.vozclara.app.datos.bd.Audio
+import com.vozclara.app.datos.bd.GestionDao
+import com.vozclara.app.motores.laboratorio.LaboratorioModelos
+import com.vozclara.app.motores.laboratorio.ModoVivoLab
+import com.vozclara.app.motores.laboratorio.PeticionLab
+import com.vozclara.app.motores.laboratorio.ResultadoLab
+import com.vozclara.app.motores.modelos.GestorModelos
+import com.vozclara.app.motores.modelos.ModeloWhisper
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
+import javax.inject.Inject
+
+@HiltViewModel
+class EvaluacionViewModel @Inject constructor(
+    private val lab: LaboratorioModelos,
+    private val modelos: GestorModelos,
+    private val gestion: GestionDao,
+) : ViewModel() {
+    val estado = lab.estado
+    suspend fun grabaciones(): List<Audio> = gestion.recientes(100)
+    /** Modelos para transcribir grabaciones descargados (whisper y sherpa-onnx). */
+    fun deGrabacion(): List<ModeloWhisper> = modelos.instalados()
+    /** Modelos en vivo descargados: los de streaming y whisper. */
+    fun deVivo(): List<ModeloWhisper> = modelos.instaladosVivo()
+    fun empezar(p: PeticionLab) = lab.empezar(p)
+    fun parar() = lab.parar()
+    fun registro(): String = lab.leerRegistro()
+    fun borrarRegistro() = lab.borrarRegistro()
+}
+
+/**
+ * Ajustes › Laboratorio de modelos (corrección 11): elegir una grabación, la duración y los modelos (de grabación y en
+ * vivo), y evaluarlos con un trozo al azar con voz continua. Muestra velocidad, error frente a la referencia, retraso del
+ * vivo y temperaturas; todo queda en el registro (que se puede ver y compartir).
+ */
+@Composable
+fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
+    var grabaciones by remember { mutableStateOf<List<Audio>>(emptyList()) }
+    LaunchedEffect(Unit) { grabaciones = vm.grabaciones() }
+    val deGrabacion = remember { vm.deGrabacion() }
+    val deVivo = remember { vm.deVivo() }
+    var audioId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var duracion by rememberSaveable { mutableStateOf(60) }
+    val elegidosGrab = remember { mutableStateListOf<String>().apply { addAll(deGrabacion.map { it.id }.filter { !it.startsWith("ggml-large") }) } }
+    val elegidosVivo = remember { mutableStateListOf<String>().apply { addAll(deVivo.filter { it.esVivo }.map { it.id }) } }
+    var modoVivo by rememberSaveable { mutableStateOf(ModoVivoLab.DIRECTO) }
+    var repaso by rememberSaveable { mutableStateOf(true) }
+    var kleidiai by rememberSaveable { mutableStateOf(false) }
+    var verRegistro by rememberSaveable { mutableStateOf(false) }
+    var textoRegistro by remember { mutableStateOf("") }
+    val audio = grabaciones.firstOrNull { it.id == audioId } ?: grabaciones.firstOrNull()
+
+    LazyColumn(Modifier.fillMaxWidth()) {
+        item {
+            Text(stringResource(R.string.eval_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp))
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (grabaciones.isEmpty()) Text(stringResource(R.string.eval_sin_grabaciones), color = MaterialTheme.colorScheme.error)
+                else CampoSelectorModelo(
+                    stringResource(R.string.eval_grabacion),
+                    grabaciones.map { OpcionModelo(it.id.toString(), it.nombre, Formato.duracion(it.duracionMs)) },
+                    audio?.id?.toString(),
+                ) { id -> audioId = id?.toLongOrNull() }
+                Text(stringResource(R.string.eval_duracion), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LaboratorioModelos.DURACIONES_S.forEach { s ->
+                        FilterChip(selected = duracion == s, onClick = { duracion = s },
+                            label = { Text(if (s < 60) stringResource(R.string.eval_segundos, s) else stringResource(R.string.eval_minutos, s / 60)) },
+                            modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                }
+            }
+            CabeceraEval(stringResource(R.string.eval_modelos_grabacion))
+            if (deGrabacion.isEmpty()) Text(stringResource(R.string.eval_sin_modelos), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        items(deGrabacion, key = { "g_" + it.id }) { m -> FilaCasilla(m, m.id in elegidosGrab) { if (it) elegidosGrab += m.id else elegidosGrab -= m.id } }
+        item {
+            FilaInterruptorEval(stringResource(R.string.eval_kleidiai), stringResource(R.string.eval_kleidiai_desc), kleidiai) { kleidiai = it }
+            CabeceraEval(stringResource(R.string.eval_modelos_vivo))
+            if (deVivo.isEmpty()) Text(stringResource(R.string.eval_sin_modelos), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        items(deVivo, key = { "v_" + it.id }) { m -> FilaCasilla(m, m.id in elegidosVivo) { if (it) elegidosVivo += m.id else elegidosVivo -= m.id } }
+        item {
+            Text(stringResource(R.string.eval_simulacion), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+            listOf(ModoVivoLab.DIRECTO to R.string.eval_sim_directo, ModoVivoLab.ALTAVOZ to R.string.eval_sim_altavoz).forEach { (v, t) ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(modoVivo == v, role = Role.RadioButton) { modoVivo = v }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = modoVivo == v, onClick = null)
+                    Text(stringResource(t), modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            FilaInterruptorEval(stringResource(R.string.eval_repaso), stringResource(R.string.eval_repaso_desc), repaso) { repaso = it }
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (estado.enCurso) OutlinedButton(onClick = vm::parar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_parar)) }
+                else Button(
+                    onClick = {
+                        val a = audio ?: return@Button
+                        vm.empezar(PeticionLab(a, duracion, elegidosGrab.toList(), elegidosVivo.toList(), modoVivo, repaso, kleidiai))
+                    },
+                    enabled = audio != null && (elegidosGrab.isNotEmpty() || elegidosVivo.isNotEmpty()),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.eval_empezar)) }
+            }
+            if (estado.enCurso || estado.ventana.isNotEmpty()) {
+                Column(Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    if (estado.ventana.isNotEmpty()) Text(stringResource(R.string.eval_ventana, estado.ventana), style = MaterialTheme.typography.bodyMedium)
+                    estado.referencia?.let { Text(stringResource(R.string.eval_referencia, it), style = MaterialTheme.typography.bodySmall) }
+                    if (estado.enCurso) {
+                        Text(stringResource(R.string.eval_evaluando, estado.paso), style = MaterialTheme.typography.bodySmall)
+                        LinearProgressIndicator(progress = { estado.progreso }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    } else if (estado.paso.isNotEmpty()) Text(estado.paso, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        items(estado.resultados, key = { "r_${it.modelo}_${it.tipo}" }) { r -> TarjetaResultado(r) }
+        item {
+            CabeceraEval(stringResource(R.string.eval_registro))
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { verRegistro = !verRegistro; textoRegistro = vm.registro() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(if (verRegistro) R.string.eval_ocultar_registro else R.string.eval_ver_registro))
+                }
+                OutlinedButton(onClick = {
+                    val t = vm.registro().takeLast(200_000)
+                    runCatching {
+                        contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_compartir)) }
+                TextButton(onClick = { vm.borrarRegistro(); textoRegistro = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.borrar)) }
+            }
+            if (verRegistro) Text(
+                textoRegistro.takeLast(40_000).ifEmpty { stringResource(R.string.eval_registro_vacio) },
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CabeceraEval(t: String) = Text(
+    t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+)
+
+@Composable
+private fun FilaCasilla(m: ModeloWhisper, marcado: Boolean, alCambiar: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(marcado, role = Role.Checkbox, onValueChange = alCambiar).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = marcado, onCheckedChange = null)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(m.nombre, style = MaterialTheme.typography.bodyLarge)
+            Text(TextosModelo.detalle(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FilaInterruptorEval(titulo: String, desc: String, valor: Boolean, alCambiar: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(valor, role = Role.Switch, onValueChange = alCambiar).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = valor, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun TarjetaResultado(r: ResultadoLab) {
+    var abierta by rememberSaveable(r.modelo + r.tipo) { mutableStateOf(false) }
+    val l = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(r.nombre, style = MaterialTheme.typography.titleMedium)
+            Text(r.tipo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val partes = buildList {
+                r.error?.let { add(stringResource(R.string.eval_error_motor, it)) }
+                if (r.velocidad > 0f) add(stringResource(R.string.eval_velocidad, "%.1f".format(l, r.velocidad)))
+                add(stringResource(R.string.eval_tiempo, "%.1f".format(l, r.segundos)))
+                r.wer?.let { add(stringResource(R.string.eval_wer, "%.1f".format(l, it * 100))) }
+                r.retrasoMs?.let { add(stringResource(R.string.eval_retraso, "%.1f".format(l, it / 1000f))) }
+                r.repasadas?.let { add(stringResource(R.string.eval_repasadas, it, r.frases ?: 0)) }
+                r.descartadoMs?.takeIf { it > 0 }?.let { add(stringResource(R.string.eval_descartado, "%.1f".format(l, it / 1000f))) }
+            }
+            Text(partes.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                color = if (r.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (r.temperaturas.isNotBlank()) Text(r.temperaturas.removePrefix(" · "), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (r.palabrasNuevas.isNotEmpty()) Text(stringResource(R.string.eval_palabras_nuevas, r.palabrasNuevas.joinToString(", ")),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            TextButton(onClick = { abierta = !abierta }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(if (abierta) R.string.eval_ocultar_texto else R.string.eval_ver_texto))
+            }
+            if (abierta) Text(r.texto.ifBlank { "—" }, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}

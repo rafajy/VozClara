@@ -23,6 +23,11 @@ set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 # NEON + producto escalar (dotprod) + fp16: todos los SoC arm64 de gama media/alta desde 2018.
 # i8mm no se activa: daría SIGILL en SoC anteriores a 2021 (ver docs/DECISIONES.md).
 set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+# Corrección 11: núcleos KleidiAI de ARM (v1.32.0, copia en ./kleidiai sin pruebas ni documentación). Eligen en tiempo
+# de ejecución i8mm/dotprod/SME según el procesador (sin riesgo de SIGILL) para q8_0 y f16. Se pueden desactivar en
+# cada carga (Whisper.usarKleidiai) para comparar en el laboratorio.
+set(GGML_CPU_KLEIDIAI ON CACHE BOOL "" FORCE)
+set(FETCHCONTENT_SOURCE_DIR_KLEIDIAI "${CMAKE_CURRENT_SOURCE_DIR}/kleidiai" CACHE PATH "" FORCE)
 add_subdirectory(whisper EXCLUDE_FROM_ALL)
 
 # ---- Librería de VozClara ----

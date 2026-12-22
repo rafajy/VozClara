@@ -395,28 +395,31 @@ private fun OpcionesAvanzadas(vm: ResumenViewModel, a: AjustesResumen, e: Estado
         MotorResumenElegido.NUBE.name -> {
             val provs = vm.proveedores()
             if (provs.isNotEmpty()) {
-                Titulo(R.string.resumen_proveedor)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = a.proveedor == null, onClick = { vm.cambiar { it.copy(proveedor = null) } }, label = { Text(stringResource(R.string.resumen_motor_auto)) })
-                    provs.forEach { p -> FilterChip(selected = a.proveedor == p.id, onClick = { vm.cambiar { it.copy(proveedor = p.id) } }, label = { Text(p.nombre) }) }
-                }
+                // Corrección 11: campos con hoja en vez de filas de chips.
+                com.vozclara.app.comun.CampoSelectorModelo(
+                    stringResource(R.string.resumen_proveedor),
+                    listOf(com.vozclara.app.comun.OpcionModelo(null, stringResource(R.string.resumen_motor_auto))) +
+                        provs.map { com.vozclara.app.comun.OpcionModelo(it.id, it.nombre) },
+                    a.proveedor, modifier = Modifier.padding(vertical = 4.dp),
+                ) { id -> vm.cambiar { it.copy(proveedor = id) } }
                 provs.firstOrNull { it.id == a.proveedor }?.let { p ->
-                    Titulo(R.string.resumen_modelo)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        p.modelos.forEach { m -> FilterChip(selected = vm.modeloElegido(p) == m, onClick = { vm.elegirModeloNube(p, m) }, label = { Text(m) }) }
-                    }
+                    com.vozclara.app.comun.CampoSelectorModelo(
+                        stringResource(R.string.resumen_modelo),
+                        p.modelos.map { com.vozclara.app.comun.OpcionModelo(it, it) },
+                        vm.modeloElegido(p), modifier = Modifier.padding(vertical = 4.dp),
+                    ) { m -> if (m != null) vm.elegirModeloNube(p, m) }
                 }
             }
         }
         else -> {
-            Titulo(R.string.resumen_modelo_local)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                vm.modelosLocales.forEach { m ->
-                    val sel = (a.modeloLocal ?: vm.modelosLocales.firstOrNull { it.predeterminado }?.id) == m.id
-                    FilterChip(selected = sel, onClick = { vm.cambiar { it.copy(modeloLocal = m.id) } }, enabled = vm.instalado(m.id) || sel,
-                        label = { Text(m.nombre) })
-                }
-            }
+            val contexto = androidx.compose.ui.platform.LocalContext.current
+            com.vozclara.app.comun.CampoSelectorModelo(
+                stringResource(R.string.resumen_modelo_local),
+                vm.modelosLocales.map { m ->
+                    com.vozclara.app.comun.OpcionModelo(m.id, m.nombre, com.vozclara.app.comun.Formato.tamano(contexto, m.bytes), disponible = vm.instalado(m.id))
+                },
+                a.modeloLocal ?: vm.modelosLocales.firstOrNull { it.predeterminado }?.id, modifier = Modifier.padding(vertical = 4.dp),
+            ) { id -> if (id != null && vm.instalado(id)) vm.cambiar { it.copy(modeloLocal = id) } }
         }
     }
     Titulo(R.string.resumen_temperatura)

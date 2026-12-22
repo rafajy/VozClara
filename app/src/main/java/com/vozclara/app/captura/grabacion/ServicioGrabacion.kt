@@ -130,7 +130,10 @@ class ServicioGrabacion : Service() {
         control.publicar {
             it.copy(fase = FaseGrabacion.GRABANDO, simulada = config.archivoSimulado != null, vivo = config.vivo?.let { v -> EstadoVivo(v.etiqueta) })
         }
-        if (vivo == null && config.vivo != null) control.publicarVivo { it.copy(preparando = false, error = ERROR_SIN_CLAVE) }
+        if (vivo == null && config.vivo != null) control.publicarVivo {
+            val local = config.vivo.motor == MotorWhisperLocal.ID || config.vivo.motor == com.vozclara.app.motores.asr.vivo.MotorVivoSherpa.ID
+            it.copy(preparando = false, error = if (local) MotorWhisperLocal.MODELO_NO_CARGA else ERROR_SIN_CLAVE)
+        }
         vivo?.arrancar()
         actualizarMosaico()
         hilo = Thread({ bucle(config, fuente, escritor, carpeta, nombreArchivo, inicio, vivo) }, "VozClara-grabacion").apply {
@@ -144,10 +147,7 @@ class ServicioGrabacion : Service() {
         val motor = if (c.motor == MotorWhisperLocal.ID) {
             MotorVivoLocal(assets, modelos.archivo(c.modelo), c)
         } else if (c.motor == com.vozclara.app.motores.asr.vivo.MotorVivoSherpa.ID) {
-            val repaso = c.repaso?.takeIf { modelos.instalado(it) }?.let { id ->
-                com.vozclara.app.motores.asr.vivo.RepasoVivo(modelos.archivo(id), modelos.modelo(id)?.motor.orEmpty())
-            }
-            com.vozclara.app.motores.asr.vivo.MotorVivoSherpa(modelos.archivo(c.modelo), c, repaso)
+            com.vozclara.app.motores.asr.vivo.FabricaVivo.crear(modelos, c) ?: return null
         } else {
             val p = nube.proveedor(c.motor) ?: return null
             val cred = nube.credenciales(p) ?: return null

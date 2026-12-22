@@ -14,3 +14,4 @@ docs/tiempos/latidos.log
 
 # sherpa-onnx (58 MB): se descarga con scripts/descargar_sherpa.sh
 app/libs/sherpa-onnx-*.aar
+app/libs/moonshine-voice-*.aar

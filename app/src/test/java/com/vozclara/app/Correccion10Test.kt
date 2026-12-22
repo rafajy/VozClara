@@ -23,7 +23,7 @@ import java.io.File
 /** Corrección 10: whisper q8_0, FastConformer español y Kroko en streaming para el vivo. */
 class Correccion10Test {
     private val c = CatalogoModelos.desdeTexto(File("src/main/assets/catalogo_modelos.json").readText())
-    private val kroko = c.vivo.single()
+    private val kroko = c.vivo.single { it.id == "kroko-es-streaming" }
     private val parakeet = c.whisper.first { it.motor == ModeloWhisper.MOTOR_PARAKEET }
 
     @Test fun catalogoTraeLosModelosNuevosVerificados() {
@@ -68,7 +68,7 @@ class Correccion10Test {
         assertNull(SelectorVivo.config(e, AjustesGrabacion(), ModoUso.SIMPLE, "", 4, "", c) { it in setOf(kroko.id, fc) }!!.repaso)
         // El interruptor solo se ve (y se respeta) en Avanzado; en Simple el repaso va siempre.
         assertNull(SelectorVivo.config(e, AjustesGrabacion(vivoRepaso = false), ModoUso.AVANZADO, "", 4, "", c) { true }!!.repaso)
-        assertEquals(parakeet.id, SelectorVivo.config(e, AjustesGrabacion(vivoRepaso = false), ModoUso.SIMPLE, "", 4, "", c) { true }!!.repaso)
+        assertEquals("parakeet-ultra-int8", SelectorVivo.config(e, AjustesGrabacion(vivoRepaso = false), ModoUso.SIMPLE, "", 4, "", c) { true }!!.repaso)
 
         // Elegido whisper a mano en Avanzado: whisper, sin repaso.
         val g = AjustesGrabacion(vivoModelo = "ggml-base-q8_0", vivoMotor = MotorElegido.LOCAL)

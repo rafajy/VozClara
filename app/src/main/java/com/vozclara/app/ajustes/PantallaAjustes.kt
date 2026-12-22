@@ -124,6 +124,7 @@ fun PantallaSeccionAjustes(
         SeccionAjustes.MODELOS_RESUMEN -> SeccionModelosResumen()
         SeccionAjustes.RENDIMIENTO_CONFIG -> SeccionRendimientoConfig(a, vm)
         SeccionAjustes.RENDIMIENTO_VOZ -> SeccionRendimientoVoz(a)
+        SeccionAjustes.EVALUACION_MODELOS -> SeccionEvaluacionModelos()
         SeccionAjustes.LABORATORIO -> SeccionLaboratorio(a, vm::cambiarAislarVoz, vm::cambiarSimulacion, vm::crearDatosPrueba, vm::quitarSimulados, vm::medirVivo)
         SeccionAjustes.DIAGNOSTICO -> SeccionDiagnostico(alModelosVoz = { alSeccion(SeccionAjustes.MODELOS_VOZ) })
         SeccionAjustes.PRIVACIDAD -> SeccionPrivacidad(a)

@@ -94,6 +94,24 @@ object TextoParakeet {
     }
 
     /**
+     * Corrección 11: palabras de un texto sin tiempos (Canary, Moonshine, Qwen3) repartidas en [desdeMs, hastaMs] en
+     * proporción a su longitud (más una base por palabra, para que las cortas no queden en 0 ms).
+     */
+    fun palabrasRepartidas(texto: String, desdeMs: Long, hastaMs: Long): List<PalabraAsr> {
+        val ps = texto.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (ps.isEmpty()) return emptyList()
+        val pesos = ps.map { it.length + 2 }
+        val total = pesos.sum().toDouble()
+        val dur = (hastaMs - desdeMs).coerceAtLeast(ps.size.toLong())
+        var acum = 0
+        return ps.mapIndexed { k, p ->
+            val ini = desdeMs + (dur * acum / total).toLong()
+            acum += pesos[k]
+            PalabraAsr(" $p", ini, desdeMs + (dur * acum / total).toLong(), 1f)
+        }
+    }
+
+    /**
      * Agrupa palabras en segmentos (frases): se corta tras un signo de fin de frase si el segmento ya dura
      * [minMs], ante una pausa de más de [pausaMs], tras una coma si pasa de [comaMs] y, como mucho, cada [maxMs].
      */

@@ -87,7 +87,7 @@ class TextoAsrTest {
         val c = CatalogoModelos.desdeTexto(File("src/main/assets/catalogo_modelos.json").readText())
         assertEquals("ggml-large-v3-turbo-q8_0", CatalogoModelos.predeterminado(c).id)
         assertEquals("ggml-large-v3-turbo-q8_0", CatalogoModelos.paraCalidad(c, CalidadAsr.EQUILIBRADO)!!.id)
-        assertEquals("ggml-large-v3-q5_0", CatalogoModelos.paraCalidad(c, CalidadAsr.PRECISO)!!.id)
+        assertEquals("parakeet-ultra-int8", CatalogoModelos.paraCalidad(c, CalidadAsr.PRECISO)!!.id)
         assertTrue(CalidadAsr.entries.all { CatalogoModelos.paraCalidad(c, it) != null })
         // Los de varios archivos (Parakeet) llevan URL y SHA-256 por archivo.
         assertTrue(c.whisper.all { m ->

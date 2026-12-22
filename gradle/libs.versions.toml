@@ -1,5 +1,8 @@
 # Catálogo de versiones de VozClara. Últimas estables verificadas en Google Maven / Maven Central (2026-12-15).
 [versions]
+vosk = "0.3.75"
+jna = "5.18.1"
+commonsCompress = "1.28.0"
 agp = "9.5.3"
 kotlin = "2.5.0"
 ksp = "2.3.15"
@@ -24,6 +27,9 @@ okhttp = "5.5.1"
 litertlm = "0.20.1"
 
 [libraries]
+vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

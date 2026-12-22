@@ -2,6 +2,7 @@ package com.vozclara.app.ajustes
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
@@ -26,6 +27,8 @@ enum class SeccionAjustes(@StringRes val titulo: Int, @StringRes val descripcion
     MODELOS_HABLANTES(R.string.ajustes_modelos_hablantes, R.string.ajustes_modelos_hablantes_desc, Icons.Rounded.Groups),
     RENDIMIENTO_CONFIG(R.string.ajustes_rendimiento_config, R.string.ajustes_rendimiento_config_desc, Icons.Rounded.Memory),
     RENDIMIENTO_VOZ(R.string.ajustes_rendimiento_voz, R.string.ajustes_rendimiento_voz_desc, Icons.Rounded.Speed),
+    /** Corrección 11: comparar modelos de grabación y de vivo con un trozo al azar de una grabación. */
+    EVALUACION_MODELOS(R.string.ajustes_evaluacion, R.string.ajustes_evaluacion_desc, Icons.Rounded.Analytics),
     LABORATORIO(R.string.ajustes_laboratorio, R.string.ajustes_laboratorio_desc, Icons.Rounded.Science),
     DIAGNOSTICO(R.string.ajustes_diagnostico, R.string.ajustes_diagnostico_desc, Icons.Rounded.MonitorHeart),
     GENERALES(R.string.ajustes_generales, R.string.ajustes_generales_desc, Icons.Rounded.Tune),

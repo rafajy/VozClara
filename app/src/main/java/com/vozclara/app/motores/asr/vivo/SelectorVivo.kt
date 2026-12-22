@@ -37,7 +37,11 @@ object SelectorVivo {
         val streaming = catalogo.vivo.filter { instalado(it.id) }
         val instalados = streaming + catalogo.whisper.filter { it.esWhisper && instalado(it.id) }
         val elegido = g.vivoModelo?.let { id -> instalados.firstOrNull { it.id == id } }
-        val local = elegido ?: streaming.firstOrNull() ?: instalados.maxWithOrNull(compareBy({ it.velocidad }, { it.precision }))
+        // Sin elección: el recomendado (Kroko); si no, el más rápido de los que no son solo de Avanzado, y el más preciso.
+        val automatico = streaming.maxWithOrNull(compareBy<ModeloWhisper>(
+            { "vivo_recomendado" in it.notas }, { !it.soloAvanzado }, { it.velocidad }, { -(if (it.wer > 0f) it.wer else 99f) },
+        ))
+        val local = elegido ?: automatico ?: instalados.maxWithOrNull(compareBy({ it.velocidad }, { it.precision }))
         val proveedores = proveedores(modo, g, nube)
         val motor = if (modo == ModoUso.SIMPLE) MotorElegido.AUTOMATICO else g.vivoMotor
         val enNube = proveedores.firstOrNull()?.let { EleccionVivo.Nube(it, it.vivoModelos.first()) }
@@ -70,7 +74,7 @@ object SelectorVivo {
         e: EleccionVivo, g: AjustesGrabacion, modo: ModoUso, vocabulario: String, hilos: Int, etiqueta: String,
         catalogo: Catalogo? = null, instalado: (String) -> Boolean = { false },
     ): ConfigVivo? = when (e) {
-        is EleccionVivo.Local -> if (e.modelo.motor == ModeloWhisper.MOTOR_STREAMING) {
+        is EleccionVivo.Local -> if (e.modelo.esVivo) {
             ConfigVivo(
                 MotorVivoSherpa.ID, e.modelo.id, latencia(g, modo), vocabulario, hilos, etiqueta,
                 // El interruptor del repaso solo se ve en Avanzado: en Simple y Medio, siempre activo.
@@ -86,7 +90,9 @@ object SelectorVivo {
     /** Parakeet descargado para repasar las frases del modelo en streaming (el FastConformer acierta menos que Kroko). */
     fun repaso(g: AjustesGrabacion, catalogo: Catalogo?, instalado: (String) -> Boolean): String? =
         if (!g.vivoRepaso || catalogo == null) null
-        else catalogo.whisper.filter { it.motor == ModeloWhisper.MOTOR_PARAKEET && instalado(it.id) }.maxByOrNull { it.precision }?.id
+        // Corrección 11: entre los rápidos (Nemotron Unified es preciso pero tarda demasiado por frase).
+        else catalogo.whisper.filter { it.motor == ModeloWhisper.MOTOR_PARAKEET && it.velocidad >= 4 && instalado(it.id) }
+            .maxWithOrNull(compareBy({ it.precision }, { -it.wer }))?.id
 
     private fun latencia(g: AjustesGrabacion, modo: ModoUso) = if (modo == ModoUso.AVANZADO) g.vivoLatencia else LatenciaVivo.NORMAL
 }

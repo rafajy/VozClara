@@ -66,7 +66,7 @@ class MotorVivoLocal(
         detector = try { VadSilero(assets) } catch (e: Throwable) {
             Log.w(TAG, "Silero VAD no disponible; se usa VAD por energía", e); VadEnergia()
         }
-        val c = Whisper.cargar(archivoModelo.path)
+        val c = com.vozclara.app.motores.asr.cargarWhisper(archivoModelo.path)
         if (c == 0L) { detector?.liberar(); detector = null; throw IllegalStateException(MotorWhisperLocal.MODELO_NO_CARGA) }
         ctx = c
         hiloAsr = Thread({ bucleAsr() }, "VozClara-vivo-asr").apply { start() }

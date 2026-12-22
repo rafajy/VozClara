@@ -36,7 +36,7 @@ class MedidorVivo @Inject constructor(
         fun anotar(s: String) { Log.d(TAG, "Medida: $s"); lineas += s }
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         val t0 = System.currentTimeMillis()
-        val ctx = Whisper.cargar(modelos.archivo(modelo.id).path)
+        val ctx = com.vozclara.app.motores.asr.cargarWhisper(modelos.archivo(modelo.id).path)
         if (ctx == 0L) return@withContext "No se pudo cargar ${modelo.id}"
         anotar("${modelo.id}: carga ${System.currentTimeMillis() - t0} ms · ${Whisper.infoSistema().take(160)}")
         try {

@@ -169,6 +169,7 @@ internal fun SeccionRendimientoConfig(a: Ajustes, vm: AjustesViewModel) {
             r.aceleracion,
         ) { v -> vm.cambiarRendimiento { it.copy(aceleracion = v) } }
         FilaInterruptor(stringResource(R.string.rend_mtp), stringResource(R.string.rend_mtp_desc), r.mtp) { v -> vm.cambiarRendimiento { it.copy(mtp = v) } }
+        FilaInterruptor(stringResource(R.string.rend_kleidiai), stringResource(R.string.rend_kleidiai_desc), r.kleidiai) { v -> vm.cambiarRendimiento { it.copy(kleidiai = v) } }
         Cabecera(stringResource(R.string.rend_largos))
         Text(
             stringResource(R.string.rend_largos_desc),

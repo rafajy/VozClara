@@ -53,8 +53,9 @@ class AjustesTest {
     }
 
     @Test
-    fun hayDoceSeccionesDeAjustes() {
-        assertEquals(12, SeccionAjustes.entries.size)
+    fun hayTreceSeccionesDeAjustes() {
+        // Corrección 11: + Laboratorio de modelos.
+        assertEquals(13, SeccionAjustes.entries.size)
         assertEquals(SeccionAjustes.APARIENCIA, SeccionAjustes.desde("NO_EXISTE"))
     }
 

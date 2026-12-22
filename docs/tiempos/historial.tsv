@@ -283,3 +283,13 @@
 16	correccion9	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion9	6	Comprobación de las correcciones en el móvil	movil	15	8.7
 16	correccion9	7	Revisión e informe	revision	5	8.1
+16	correccion10	2.1	Whisper: medir en el PC y acelerar	dev	35	57.4
+16	correccion10	2.3	Tiempo real: modelos en streaming y VAD + modelo rápido	dev	50	3.6
+16	correccion10	2.4	Hablantes, ruido y resumen: probar modelos	dev	30	0.6
+16	correccion10	2.5	Registro del resumen, casita y barras más bajas	dev	25	3.6
+16	correccion10	2.6	Pruebas, catálogo y documentación	dev	20	2.4
+16	correccion10	3	Verificación interna (compilar, tests, lint)	dev	10	2.9
+16	correccion10	4	Compilación del APK	dev	5	5.1
+16	correccion10	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion10	6	Comprobación de las correcciones en el móvil	movil	25	12.3
+16	correccion10	7	Revisión e informe	revision	5	8.6

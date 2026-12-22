@@ -42,6 +42,9 @@ class DescargaModeloWorker @AssistedInject constructor(
         val modelo = gestor.modelo(id) ?: return@withContext Result.failure()
         if (gestor.instalado(id)) return@withContext Result.success()
         runCatching { setForeground(info(modelo, 0L)) }
+        if (modelo.paquete != null) return@withContext try { descargarPaquete(modelo, modelo.paquete) } catch (e: IOException) {
+            if (runAttemptCount < 5) Result.retry() else fallo(modelo, applicationContext.getString(R.string.modelo_error_red))
+        }
         if (modelo.multiarchivo) return@withContext try { descargarVarios(modelo) } catch (e: IOException) {
             if (runAttemptCount < 5) Result.retry() else fallo(modelo, applicationContext.getString(R.string.modelo_error_red))
         }
@@ -88,6 +91,7 @@ class DescargaModeloWorker @AssistedInject constructor(
         for (a in m.archivos) {
             val destino = File(dir, a.nombre)
             if (destino.isFile && destino.length() == a.bytes) { previos += a.bytes; continue }
+            destino.parentFile?.mkdirs()
             val parcial = gestor.parcialDe(m.id, a.nombre)
             descargar(m, parcial, a.url, a.bytes, previos)
             setProgress(workDataOf(CLAVE_VERIFICANDO to true, CLAVE_LEIDOS to previos + a.bytes))
@@ -104,6 +108,47 @@ class DescargaModeloWorker @AssistedInject constructor(
         }
         gestor.refrescar()
         if (!gestor.instalado(m.id)) return fallo(m, applicationContext.getString(R.string.modelo_error_guardar))
+        Notificaciones.avisar(applicationContext, idAviso, applicationContext.getString(R.string.modelo_descargado_titulo),
+            m.nombre, R.drawable.ic_notif_descargar)
+        return Result.success()
+    }
+
+    /**
+     * Corrección 11: modelo publicado solo comprimido (Vosk en `.zip`, el FastConformer transductor en `.tar.bz2`). Se
+     * descarga con reanudación, se verifica el SHA-256 del paquete, se descomprime en `<id>.tmp/` quitando la carpeta raíz
+     * (sin salir de ella: se rechazan rutas con «..») y se renombra a `<id>/` con la marca de instalado.
+     */
+    private suspend fun descargarPaquete(m: ModeloWhisper, p: PaqueteModelo): Result {
+        val parcial = gestor.parcial(m.id)
+        descargar(m, parcial, p.url, m.bytes)
+        setProgress(workDataOf(CLAVE_VERIFICANDO to true, CLAVE_LEIDOS to m.bytes))
+        runCatching { setForeground(info(m, -1L)) }
+        if (!sha256(parcial).equals(p.sha256, ignoreCase = true)) {
+            parcial.delete()
+            return fallo(m, applicationContext.getString(R.string.modelo_error_verificacion))
+        }
+        coroutineContext.ensureActive()
+        val tmp = gestor.descomprimiendo(m.id)
+        tmp.deleteRecursively(); tmp.mkdirs()
+        // Descomprimido ocupa hasta ≈2,5 veces el paquete (Vosk); sin espacio se conserva el paquete para reintentar.
+        val necesario = parcial.length() * 5 / 2
+        if (tmp.usableSpace in 1 until necesario) {
+            tmp.deleteRecursively()
+            return fallo(m, applicationContext.getString(R.string.modelo_error_espacio,
+                android.text.format.Formatter.formatShortFileSize(applicationContext, necesario)))
+        }
+        try {
+            Paquetes.descomprimir(parcial, p.formato, p.carpeta, tmp) { coroutineContext.ensureActive() }
+        } catch (e: IOException) {
+            tmp.deleteRecursively(); parcial.delete()
+            return fallo(m, applicationContext.getString(R.string.modelo_error_guardar))
+        }
+        File(tmp, GestorModelos.MARCA_PAQUETE).writeText(p.sha256)
+        val destino = gestor.archivo(m.id)
+        destino.deleteRecursively()
+        if (!tmp.renameTo(destino)) { tmp.deleteRecursively(); return fallo(m, applicationContext.getString(R.string.modelo_error_guardar)) }
+        parcial.delete()
+        gestor.refrescar()
         Notificaciones.avisar(applicationContext, idAviso, applicationContext.getString(R.string.modelo_descargado_titulo),
             m.nombre, R.drawable.ic_notif_descargar)
         return Result.success()

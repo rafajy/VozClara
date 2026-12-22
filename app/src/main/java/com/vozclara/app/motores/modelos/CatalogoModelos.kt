@@ -32,17 +32,52 @@ data class ModeloWhisper(
     val preferido: Boolean = false,
     /** ×tiempo real prudente sin medición propia (0 = según [velocidad]); Parakeet va mucho más allá de la escala 1–5. */
     val xTiempoReal: Float = 0f,
+    /**
+     * Corrección 11: modelo que solo se publica comprimido (`.tar.bz2` o `.zip`, p. ej. Vosk): se descarga, se verifica y
+     * se descomprime en la carpeta `<id>/`. [bytes] es el tamaño del paquete.
+     */
+    val paquete: PaqueteModelo? = null,
+    /** Corrección 11: error por palabra (%) medido en el PC con 80 frases de FLEURS en español (0 = sin medir). */
+    val wer: Float = 0f,
+    /** Corrección 11: avisos y puntos fuertes (claves de [NotasModelo]) que se muestran en las listas. */
+    val notas: List<String> = emptyList(),
+    /** Corrección 11: idioma que se fija en los modelos multilingües que lo admiten (Canary, Nemotron). */
+    val idioma: String = "es",
 ) {
     val esWhisper: Boolean get() = motor == MOTOR_WHISPER
     /** Modelo de sherpa-onnx para transcribir archivos (lo usa [com.vozclara.app.motores.asr.MotorParakeetLocal]). */
-    val esSherpa: Boolean get() = motor == MOTOR_PARAKEET || motor == MOTOR_NEMO_CTC
-    val multiarchivo: Boolean get() = archivos.isNotEmpty()
+    val esSherpa: Boolean get() = motor in MOTORES_SHERPA
+    /** Se guarda en una carpeta `<id>/` (varios archivos o paquete descomprimido). */
+    val multiarchivo: Boolean get() = archivos.isNotEmpty() || paquete != null
+    /** Corrección 11: modelos que solo sirven para el texto en vivo (en streaming). */
+    val esVivo: Boolean get() = motor in MOTORES_VIVO
 
     companion object {
         const val MOTOR_WHISPER = "whisper"
         const val MOTOR_PARAKEET = "parakeet"
         const val MOTOR_NEMO_CTC = "nemo_ctc"
+        /** Transductor en streaming de sherpa-onnx (Kroko, Nemotron 3.5). */
         const val MOTOR_STREAMING = "streaming"
+        // Corrección 11: más motores de sherpa-onnx para archivos y dos motores propios para el vivo.
+        const val MOTOR_CANARY = "canary"
+        const val MOTOR_MOONSHINE = "moonshine"
+        const val MOTOR_QWEN3 = "qwen3"
+        const val MOTOR_OMNILINGUAL = "omnilingual"
+        /** Vosk (Kaldi, librería vosk-android), en streaming. */
+        const val MOTOR_VOSK = "vosk"
+        /** Moonshine en streaming (librería de Moonshine AI). */
+        const val MOTOR_MOONSHINE_VIVO = "moonshine_vivo"
+        val MOTORES_SHERPA = setOf(MOTOR_PARAKEET, MOTOR_NEMO_CTC, MOTOR_CANARY, MOTOR_MOONSHINE, MOTOR_QWEN3, MOTOR_OMNILINGUAL)
+        val MOTORES_VIVO = setOf(MOTOR_STREAMING, MOTOR_VOSK, MOTOR_MOONSHINE_VIVO)
+    }
+}
+
+/** Paquete comprimido de un modelo: [carpeta] es la carpeta raíz dentro del paquete (se quita al descomprimir). */
+@Serializable
+data class PaqueteModelo(val url: String, val sha256: String, val formato: String, val carpeta: String = "") {
+    companion object {
+        const val TAR_BZ2 = "tar.bz2"
+        const val ZIP = "zip"
     }
 }
 

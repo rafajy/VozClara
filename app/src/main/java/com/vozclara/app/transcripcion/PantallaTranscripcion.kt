@@ -367,16 +367,17 @@ private fun OpcionesMedio(
 private fun OpcionesNube(modo: ModoUso, motor: MotorElegido, exacto: String?, conectados: List<ProveedorConUso>, alElegir: (String?) -> Unit) {
     if (conectados.isEmpty()) return
     if (modo == ModoUso.AVANZADO && motor == MotorElegido.NUBE) {
-        Titulo(stringResource(R.string.nube_proveedor))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = exacto == null || conectados.none { it.proveedor.id == exacto }, onClick = { alElegir(null) },
-                label = { Text(stringResource(R.string.motor_automatico)) }, modifier = Modifier.heightIn(min = 48.dp))
-            conectados.forEach { c ->
-                FilterChip(selected = exacto == c.proveedor.id, onClick = { alElegir(c.proveedor.id) },
-                    label = { Text(stringResource(R.string.nube_etiqueta_chip, c.proveedor.nombre, stringResource(textoTipo(c.proveedor.tipo)))) },
-                    modifier = Modifier.heightIn(min = 48.dp))
-            }
-        }
+        com.vozclara.app.comun.CampoSelectorModelo(
+            stringResource(R.string.nube_proveedor),
+            listOf(com.vozclara.app.comun.OpcionModelo(null, stringResource(R.string.motor_automatico))) + conectados.map { c ->
+                com.vozclara.app.comun.OpcionModelo(
+                    c.proveedor.id, c.proveedor.nombre, stringResource(textoTipo(c.proveedor.tipo)),
+                    aviso = if (LogicaCupos.agotado(c.proveedor, c.uso)) stringResource(R.string.nube_agotado_hoy) else null,
+                )
+            },
+            exacto?.takeIf { e -> conectados.any { it.proveedor.id == e } },
+            modifier = Modifier.padding(vertical = 8.dp),
+        ) { alElegir(it) }
     }
     val elegido = conectados.firstOrNull { it.proveedor.id == exacto && modo == ModoUso.AVANZADO && motor == MotorElegido.NUBE }
         ?: conectados.firstOrNull { !LogicaCupos.agotado(it.proveedor, it.uso) } ?: conectados.first()
@@ -404,21 +405,18 @@ private fun textoTipo(t: TipoProveedor): Int = when (t) {
 
 @Composable
 private fun OpcionesAvanzadas(a: AjustesTranscripcion, vm: TranscripcionViewModel, estados: Map<String, EstadoModelo>) {
-    Titulo(stringResource(R.string.opcion_modelo_exacto))
     val automatico = stringResource(R.string.modelo_segun_calidad)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = a.modelo == null, onClick = { vm.cambiar { it.copy(modelo = null) } }, label = { Text(automatico) },
-            modifier = Modifier.heightIn(min = 48.dp))
-        vm.catalogo.forEach { m ->
-            val listo = estados[m.id] is EstadoModelo.Descargado
-            FilterChip(
-                selected = a.modelo == m.id,
-                onClick = { vm.cambiar { it.copy(modelo = m.id, calidad = m.calidad) } },
-                label = { Text(if (listo) m.nombre else stringResource(R.string.modelo_sin_descargar, m.nombre)) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
-        }
-    }
+    val grupoRapidos = stringResource(R.string.grupo_modelos_rapidos)
+    // Corrección 11: campo con hoja (búsqueda, grupos, solo descargados) en vez de una fila de chips por modelo.
+    com.vozclara.app.comun.CampoSelectorModelo(
+        stringResource(R.string.opcion_modelo_exacto),
+        // «Automático» siempre arriba; después los de sherpa-onnx (más rápidos) y luego Whisper.
+        listOf(com.vozclara.app.comun.OpcionModelo(null, automatico, grupo = stringResource(R.string.grupo_automatico))) +
+            vm.catalogo.map { m -> com.vozclara.app.comun.TextosModelo.opcion(m, estados[m.id] is EstadoModelo.Descargado) }
+                .sortedBy { o -> if (o.grupo == grupoRapidos) 0 else 1 },
+        a.modelo,
+        modifier = Modifier.padding(vertical = 8.dp),
+    ) { id -> vm.cambiar { c -> val m = vm.catalogo.firstOrNull { it.id == id }; if (m == null) c.copy(modelo = null) else c.copy(modelo = m.id, calidad = m.calidad) } }
     Deslizador(stringResource(R.string.opcion_haz), if (a.haz == 0) automatico else a.haz.toString(), a.haz.toFloat(), 0f..8f, 7) { v ->
         vm.cambiar { it.copy(haz = v.roundToInt()) }
     }

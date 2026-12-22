@@ -106,20 +106,24 @@ fun OpcionesVivo(
             }
             if (a.vivo && modo == ModoUso.AVANZADO) {
                 if (a.vivoMotor != MotorElegido.NUBE && modelos.isNotEmpty()) {
-                    FilaChips(
+                    // Corrección 11: campo con hoja en vez de una fila de chips (hay muchos modelos en vivo).
+                    com.vozclara.app.comun.CampoSelectorModelo(
                         stringResource(R.string.vivo_modelo),
-                        listOf<Pair<String?, String>>(null to stringResource(R.string.vivo_modelo_auto)) + modelos.map { it.id to it.nombre },
-                        a.vivoModelo?.takeIf { id -> modelos.any { it.id == id } }, habilitadas,
+                        listOf(com.vozclara.app.comun.OpcionModelo(null, stringResource(R.string.vivo_modelo_auto))) +
+                            modelos.map { com.vozclara.app.comun.TextosModelo.opcion(it, true) },
+                        a.vivoModelo?.takeIf { id -> modelos.any { it.id == id } },
+                        modifier = Modifier.padding(vertical = 4.dp), habilitado = habilitadas,
                     ) { m -> alCambiar { it.copy(vivoModelo = m) } }
-                    if (modelos.any { it.motor == ModeloWhisper.MOTOR_STREAMING }) {
+                    if (modelos.any { it.esVivo }) {
                         FilaInterruptor(stringResource(R.string.vivo_repaso), a.vivoRepaso, habilitadas) { v -> alCambiar { it.copy(vivoRepaso = v) } }
                     }
                 }
                 if (a.vivoMotor == MotorElegido.NUBE) {
-                    FilaChips(
+                    com.vozclara.app.comun.CampoSelectorModelo(
                         stringResource(R.string.vivo_proveedor),
-                        listOf<Pair<String?, String>>(null to stringResource(R.string.vivo_proveedor_auto)) + proveedores.map { it.id to it.nombre },
-                        a.vivoProveedor, habilitadas,
+                        listOf(com.vozclara.app.comun.OpcionModelo(null, stringResource(R.string.vivo_proveedor_auto))) +
+                            proveedores.map { com.vozclara.app.comun.OpcionModelo(it.id, it.nombre) },
+                        a.vivoProveedor, modifier = Modifier.padding(vertical = 4.dp), habilitado = habilitadas,
                     ) { p -> alCambiar { it.copy(vivoProveedor = p) } }
                 }
                 FilaChips(

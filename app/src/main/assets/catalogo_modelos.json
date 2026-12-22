@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "verificado": "2026-12-19",
+  "version": 3,
+  "verificado": "2026-12-22",
   "whisper": [
     {
       "id": "ggml-base-q8_0",
@@ -11,7 +11,8 @@
       "sha256": "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9",
       "precision": 2,
       "velocidad": 5,
-      "ramMb": 450
+      "ramMb": 450,
+      "wer": 12.7
     },
     {
       "id": "ggml-base-q5_1",
@@ -34,7 +35,8 @@
       "sha256": "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
       "precision": 3,
       "velocidad": 4,
-      "ramMb": 800
+      "ramMb": 800,
+      "wer": 6.0
     },
     {
       "id": "ggml-small-q5_1",
@@ -58,7 +60,10 @@
       "precision": 4,
       "velocidad": 2,
       "ramMb": 1200,
-      "soloAvanzado": true
+      "soloAvanzado": true,
+      "notas": [
+        "lento_movil"
+      ]
     },
     {
       "id": "ggml-large-v3-turbo-q8_0",
@@ -70,7 +75,10 @@
       "precision": 4,
       "velocidad": 4,
       "ramMb": 1500,
-      "predeterminado": true
+      "predeterminado": true,
+      "notas": [
+        "lento_movil"
+      ]
     },
     {
       "id": "parakeet-tdt-0.6b-v3-int8",
@@ -111,7 +119,329 @@
           "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
         }
       ],
-      "xTiempoReal": 8.0
+      "xTiempoReal": 8.0,
+      "wer": 3.1,
+      "notas": [
+        "recomendado"
+      ]
+    },
+    {
+      "id": "parakeet-ultra-int8",
+      "nombre": "Parakeet Ultra (muy preciso)",
+      "calidad": "PRECISO",
+      "motor": "parakeet",
+      "url": "",
+      "bytes": 670576835,
+      "sha256": "",
+      "precision": 5,
+      "velocidad": 5,
+      "ramMb": 900,
+      "archivos": [
+        {
+          "nombre": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/decoder.int8.onnx",
+          "bytes": 11845274,
+          "sha256": "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922"
+        },
+        {
+          "nombre": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/encoder.int8.onnx",
+          "bytes": 652282345,
+          "sha256": "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3"
+        },
+        {
+          "nombre": "joiner.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/joiner.int8.onnx",
+          "bytes": 6355277,
+          "sha256": "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/tokens.txt",
+          "bytes": 93939,
+          "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+        }
+      ],
+      "wer": 3.0,
+      "xTiempoReal": 7.0,
+      "notas": [
+        "recomendado"
+      ],
+      "predeterminado": true
+    },
+    {
+      "id": "parakeet-redux-int8",
+      "nombre": "Parakeet Redux",
+      "calidad": "RAPIDO",
+      "motor": "parakeet",
+      "url": "",
+      "bytes": 670576850,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 5,
+      "ramMb": 900,
+      "archivos": [
+        {
+          "nombre": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/resolve/9b107365f4227b2021a67f7eb1c265bfec224edc/decoder.int8.onnx",
+          "bytes": 11845274,
+          "sha256": "208eb17e9580245ee596a467045e5bd013e4a4225df30f53b801743406223453"
+        },
+        {
+          "nombre": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/resolve/9b107365f4227b2021a67f7eb1c265bfec224edc/encoder.int8.onnx",
+          "bytes": 652282360,
+          "sha256": "0e5c5c4f3de20f2a21b90eff9dc41140a222ae1ee6478f620b7481aaab49d67b"
+        },
+        {
+          "nombre": "joiner.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/resolve/9b107365f4227b2021a67f7eb1c265bfec224edc/joiner.int8.onnx",
+          "bytes": 6355277,
+          "sha256": "b37a7e10c1747684caba81f4209068a9dc8427f80ba4a180b9d9b05d045d2e40"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/resolve/9b107365f4227b2021a67f7eb1c265bfec224edc/tokens.txt",
+          "bytes": 93939,
+          "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+        }
+      ],
+      "wer": 4.8,
+      "xTiempoReal": 7.0,
+      "notas": []
+    },
+    {
+      "id": "nemotron-unified-0.6b",
+      "nombre": "Nemotron Unified 0.6B (preciso, más lento)",
+      "calidad": "PRECISO",
+      "motor": "parakeet",
+      "url": "",
+      "bytes": 672442483,
+      "sha256": "",
+      "precision": 5,
+      "velocidad": 3,
+      "ramMb": 1100,
+      "archivos": [
+        {
+          "nombre": "bias.bin",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/bias.bin",
+          "bytes": 212992,
+          "sha256": "5604ccaa37dfd21345fd4c69256c2eb695c705943c97f30681e365938e3e6224"
+        },
+        {
+          "nombre": "decoder.onnx",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/decoder.onnx",
+          "bytes": 9223194,
+          "sha256": "18753da5ca260c9252106d9bb9574ff7d14273d7b064daf74ab90fd6db785b32"
+        },
+        {
+          "nombre": "encoder.onnx",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/encoder.onnx",
+          "bytes": 659249623,
+          "sha256": "cc129abcd7f8374bf421d29282047c746c154ca98b6435b358d0cafc926c7250"
+        },
+        {
+          "nombre": "joiner.onnx",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/joiner.onnx",
+          "bytes": 3713589,
+          "sha256": "4ca733f529e8c695ff971f9a6b940b7909cc9766dffb1e2c854fed759e87edbf"
+        },
+        {
+          "nombre": "langs.txt",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/langs.txt",
+          "bytes": 157,
+          "sha256": "e3e3349042f7d3f7d0a4cb3b7cc35f215e09c8a223c8d2c8511dfe04d1a2dbea"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/pisar/nemotron-unified-asr-0.6b-sherpa-onnx/resolve/7691099b36bdb2978117a78834442435e55d59f3/tokens.txt",
+          "bytes": 42928,
+          "sha256": "94139a0b2134fd40664ca72260026fa8a073336bb2f062239c8ecde2c8031763"
+        }
+      ],
+      "wer": 3.5,
+      "xTiempoReal": 2.5,
+      "notas": [
+        "lento_movil"
+      ]
+    },
+    {
+      "id": "fastconformer-transducer-es-int8",
+      "nombre": "FastConformer español (transductor)",
+      "calidad": "RAPIDO",
+      "motor": "parakeet",
+      "url": "",
+      "bytes": 107246685,
+      "sha256": "",
+      "precision": 3,
+      "velocidad": 5,
+      "ramMb": 400,
+      "paquete": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8.tar.bz2",
+        "sha256": "d6d29ffd560c366da1b177b71e79d8733a9a9910dd1ace282d9bfae94e056210",
+        "formato": "tar.bz2",
+        "carpeta": "sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8"
+      },
+      "wer": 6.0,
+      "xTiempoReal": 15.0,
+      "notas": []
+    },
+    {
+      "id": "canary-180m-flash-int8",
+      "nombre": "Canary 180M Flash",
+      "calidad": "RAPIDO",
+      "motor": "canary",
+      "url": "",
+      "bytes": 207170046,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 4,
+      "ramMb": 500,
+      "archivos": [
+        {
+          "nombre": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/decoder.int8.onnx",
+          "bytes": 74437848,
+          "sha256": "e41a2ab9c0c2fe81a1e8ade5a45fb02a74bc4db7d1f91b89a54a25e2cf79cba2"
+        },
+        {
+          "nombre": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/encoder.int8.onnx",
+          "bytes": 132678643,
+          "sha256": "7a75b4e2a5857a6dcc0819503bbe3fad66943db4a3ccf21d3f27c633667d303f"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/tokens.txt",
+          "bytes": 53555,
+          "sha256": "2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77"
+        }
+      ],
+      "wer": 5.1,
+      "xTiempoReal": 4.5,
+      "notas": [
+        "sin_tiempos"
+      ]
+    },
+    {
+      "id": "moonshine-base-es",
+      "nombre": "Moonshine Base español",
+      "calidad": "RAPIDO",
+      "motor": "moonshine",
+      "url": "",
+      "bytes": 65108610,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 4,
+      "ramMb": 300,
+      "archivos": [
+        {
+          "nombre": "decoder_model_merged.ort",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-es-quantized-2026-02-27/resolve/59e235a505b7372eb7f896471a74c776f6f6e061/decoder_model_merged.ort",
+          "bytes": 43612200,
+          "sha256": "8e6513ad66a3a71ca86824746a09051eeb60468940eaf8201ce758e8919e2b5d"
+        },
+        {
+          "nombre": "encoder_model.ort",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-es-quantized-2026-02-27/resolve/59e235a505b7372eb7f896471a74c776f6f6e061/encoder_model.ort",
+          "bytes": 20964320,
+          "sha256": "331aafa2fc7f7e55ba28376eef08eaf919ae105bb719cd64ba6875505dca72b3"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-es-quantized-2026-02-27/resolve/59e235a505b7372eb7f896471a74c776f6f6e061/tokens.txt",
+          "bytes": 532090,
+          "sha256": "c6e35883ba038f70ceea8b4a21cf79742adbda7e6730cbff27460857e0667a02"
+        }
+      ],
+      "wer": 4.4,
+      "xTiempoReal": 2.5,
+      "notas": [
+        "sin_tiempos",
+        "licencia_nc"
+      ]
+    },
+    {
+      "id": "qwen3-asr-0.6b-int8",
+      "nombre": "Qwen3-ASR 0.6B",
+      "calidad": "EQUILIBRADO",
+      "motor": "qwen3",
+      "url": "",
+      "bytes": 987015347,
+      "sha256": "",
+      "precision": 3,
+      "velocidad": 2,
+      "ramMb": 1500,
+      "archivos": [
+        {
+          "nombre": "conv_frontend.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/conv_frontend.onnx",
+          "bytes": 44148281,
+          "sha256": "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e"
+        },
+        {
+          "nombre": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/decoder.int8.onnx",
+          "bytes": 755914231,
+          "sha256": "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771"
+        },
+        {
+          "nombre": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/encoder.int8.onnx",
+          "bytes": 182491662,
+          "sha256": "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9"
+        },
+        {
+          "nombre": "tokenizer/merges.txt",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/merges.txt",
+          "bytes": 1671853,
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+        },
+        {
+          "nombre": "tokenizer/tokenizer_config.json",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/tokenizer_config.json",
+          "bytes": 12487,
+          "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"
+        },
+        {
+          "nombre": "tokenizer/vocab.json",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/vocab.json",
+          "bytes": 2776833,
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+        }
+      ],
+      "wer": 6.9,
+      "xTiempoReal": 2.0,
+      "notas": [
+        "sin_tiempos",
+        "lento_movil"
+      ],
+      "soloAvanzado": true
+    },
+    {
+      "id": "omnilingual-300m-ctc-int8",
+      "nombre": "Omnilingual ASR 300M (Meta)",
+      "calidad": "RAPIDO",
+      "motor": "omnilingual",
+      "url": "",
+      "bytes": 292313120,
+      "sha256": "",
+      "precision": 2,
+      "velocidad": 2,
+      "ramMb": 600,
+      "paquete": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2",
+        "sha256": "951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631",
+        "formato": "tar.bz2",
+        "carpeta": "sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05"
+      },
+      "wer": 10.3,
+      "xTiempoReal": 2.0,
+      "notas": [
+        "sin_puntuacion",
+        "lento_movil"
+      ],
+      "soloAvanzado": true
     },
     {
       "id": "fastconformer-ctc-es-int8",
@@ -124,7 +454,7 @@
       "precision": 3,
       "velocidad": 5,
       "ramMb": 400,
-      "soloAvanzado": false,
+      "soloAvanzado": true,
       "archivos": [
         {
           "nombre": "model.int8.onnx",
@@ -139,7 +469,11 @@
           "sha256": "6191b4853e3654f053c42f6fd184ca53b402987aefdd6ff6baa68034d803ee85"
         }
       ],
-      "xTiempoReal": 20.0
+      "xTiempoReal": 20.0,
+      "notas": [
+        "aviso_inventa"
+      ],
+      "wer": 6.6
     },
     {
       "id": "ggml-large-v3-q5_0",
@@ -150,7 +484,22 @@
       "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
       "precision": 5,
       "velocidad": 1,
-      "ramMb": 2200
+      "ramMb": 2200,
+      "notas": [
+        "lento_movil"
+      ]
+    },
+    {
+      "id": "ggml-tiny-q8_0",
+      "nombre": "Whisper Tiny (q8_0)",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q8_0.bin",
+      "bytes": 43537433,
+      "sha256": "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca",
+      "precision": 1,
+      "velocidad": 5,
+      "ramMb": 250,
+      "soloAvanzado": true
     }
   ],
   "hablantes": [
@@ -255,7 +604,238 @@
           "bytes": 6385,
           "sha256": "1be5e0a58e05d06d327df4c6b7b5e4f8aba01da6981eb016fcaceafc6a56680f"
         }
+      ],
+      "wer": 5.3,
+      "notas": [
+        "vivo_recomendado"
       ]
+    },
+    {
+      "id": "moonshine-small-streaming-es",
+      "nombre": "Moonshine Small streaming español",
+      "calidad": "RAPIDO",
+      "motor": "moonshine_vivo",
+      "url": "",
+      "bytes": 121800392,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 2,
+      "ramMb": 400,
+      "archivos": [
+        {
+          "nombre": "adapter.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/adapter.ort",
+          "bytes": 2869296,
+          "sha256": "04b54114c8aab534222922640f7ca0882948ff9f6ed76777f6e184e55a8e8b15"
+        },
+        {
+          "nombre": "cross_kv.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/cross_kv.ort",
+          "bytes": 5358752,
+          "sha256": "4bfd0a641d72ccdae22751f86bbb2e25ff70c1fba4f81213f2415a1accff9618"
+        },
+        {
+          "nombre": "decoder_kv.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/decoder_kv.ort",
+          "bytes": 61314512,
+          "sha256": "5b77c3d6baf801ef925a5bc54d7eb3db0c35ebbb86f8eaf5390d7f5bb42fef37"
+        },
+        {
+          "nombre": "encoder.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/encoder.ort",
+          "bytes": 44358376,
+          "sha256": "a9b8d6d5d9348d0e319cceffdb0196ef622df8e4e9f3fb4797dcd8dfafd50857"
+        },
+        {
+          "nombre": "frontend.model.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/frontend.model.ort",
+          "bytes": 26776,
+          "sha256": "69c76287f49db365aa278d4908ec450e69ca1b4bfb7e836159d963d623ee0c13"
+        },
+        {
+          "nombre": "frontend.weights.ort",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/frontend.weights.ort",
+          "bytes": 7769280,
+          "sha256": "2f5a0eb5f3004c9447810d74274a352746319a32144e31d95ef410f425b84dda"
+        },
+        {
+          "nombre": "streaming_config.json",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/streaming_config.json",
+          "bytes": 512,
+          "sha256": "12d16c7f5ea6734d197b79baf47914ea7e996d6fca8d303a19aca10d0617cecc"
+        },
+        {
+          "nombre": "tokenizer.bin",
+          "url": "https://download.moonshine.ai/model/small-streaming-es/quantized_26_08_24/tokenizer.bin",
+          "bytes": 102888,
+          "sha256": "5fbb7d4314dcb18e03c5f975609e4a4cd572b22b01d2b2accb1b3e6830696f36"
+        }
+      ],
+      "wer": 9.4,
+      "xTiempoReal": 0,
+      "notas": [
+        "licencia_nc",
+        "lento_movil"
+      ],
+      "soloAvanzado": true
+    },
+    {
+      "id": "moonshine-tiny-streaming-es",
+      "nombre": "Moonshine Tiny streaming español",
+      "calidad": "RAPIDO",
+      "motor": "moonshine_vivo",
+      "url": "",
+      "bytes": 32316573,
+      "sha256": "",
+      "precision": 3,
+      "velocidad": 5,
+      "ramMb": 200,
+      "archivos": [
+        {
+          "nombre": "adapter.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/adapter.ort",
+          "bytes": 1318472,
+          "sha256": "2efd97cd2ee7d89578dd1d429a849be9fe37ac81dd9c4e1d31c8a2e7f85d43e6"
+        },
+        {
+          "nombre": "cross_kv.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/cross_kv.ort",
+          "bytes": 1288120,
+          "sha256": "9e268b1b3bb0f9ff79bca6e76055d41298de0a5ba52505ee04907a2642efa3ae"
+        },
+        {
+          "nombre": "decoder_kv.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/decoder_kv.ort",
+          "bytes": 19717336,
+          "sha256": "7adf56b982df98e385d71823b9a40cf9296ae3a746efcf03f3d7bb4604032db0"
+        },
+        {
+          "nombre": "encoder.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/encoder.ort",
+          "bytes": 7772792,
+          "sha256": "ec9eb43a01fbfe242a2c6a86050cffe4a31050e1c9f084e98560d6c100004505"
+        },
+        {
+          "nombre": "frontend.model.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/frontend.model.ort",
+          "bytes": 23176,
+          "sha256": "9d19434b861de0c1d2aff52556911ae565cf3212ebe6d7f797c76c5c5066c2fc"
+        },
+        {
+          "nombre": "frontend.weights.ort",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/frontend.weights.ort",
+          "bytes": 2093280,
+          "sha256": "5e4d5471cd5d984d4b94a603d861539ebf1dc72de11b0cf13f38316725d5ce48"
+        },
+        {
+          "nombre": "streaming_config.json",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/streaming_config.json",
+          "bytes": 509,
+          "sha256": "d31afd7c2dd5ee9ae3fa232312c5b42cb3e4fe1c6e9c53d885f2bea63023790a"
+        },
+        {
+          "nombre": "tokenizer.bin",
+          "url": "https://download.moonshine.ai/model/tiny-streaming-es/quantized_26_08_24/tokenizer.bin",
+          "bytes": 102888,
+          "sha256": "5fbb7d4314dcb18e03c5f975609e4a4cd572b22b01d2b2accb1b3e6830696f36"
+        }
+      ],
+      "wer": 9.1,
+      "xTiempoReal": 0,
+      "notas": [
+        "licencia_nc"
+      ]
+    },
+    {
+      "id": "nemotron-3.5-streaming-560ms",
+      "nombre": "Nemotron 3.5 Streaming 0.6B",
+      "calidad": "RAPIDO",
+      "motor": "streaming",
+      "url": "",
+      "bytes": 682215356,
+      "sha256": "",
+      "precision": 4,
+      "velocidad": 3,
+      "ramMb": 1100,
+      "archivos": [
+        {
+          "nombre": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/ab43d895f5985b1bbab8b6eac8607fcdc05343f3/decoder.int8.onnx",
+          "bytes": 14978075,
+          "sha256": "19f9c98fc6d0a2c33a65a43b36fdb2e914c26c0aa9764be3aebc502a1e982fb0"
+        },
+        {
+          "nombre": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/ab43d895f5985b1bbab8b6eac8607fcdc05343f3/encoder.int8.onnx",
+          "bytes": 657601403,
+          "sha256": "012e9321373af99021415e0b0eb3ec827b4be3153be6f30d9b448fe65e896e68"
+        },
+        {
+          "nombre": "joiner.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/ab43d895f5985b1bbab8b6eac8607fcdc05343f3/joiner.int8.onnx",
+          "bytes": 9504438,
+          "sha256": "4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce"
+        },
+        {
+          "nombre": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/ab43d895f5985b1bbab8b6eac8607fcdc05343f3/tokens.txt",
+          "bytes": 131440,
+          "sha256": "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a"
+        }
+      ],
+      "wer": 6.2,
+      "xTiempoReal": 0,
+      "notas": [
+        "lento_movil"
+      ]
+    },
+    {
+      "id": "vosk-small-es-0.42",
+      "nombre": "Vosk pequeño español 0.42",
+      "calidad": "RAPIDO",
+      "motor": "vosk",
+      "url": "",
+      "bytes": 39817833,
+      "sha256": "",
+      "precision": 2,
+      "velocidad": 5,
+      "ramMb": 300,
+      "paquete": {
+        "url": "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip",
+        "sha256": "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f",
+        "formato": "zip",
+        "carpeta": "vosk-model-small-es-0.42"
+      },
+      "wer": 13.3,
+      "xTiempoReal": 0,
+      "notas": [
+        "sin_puntuacion"
+      ]
+    },
+    {
+      "id": "vosk-es-0.42",
+      "nombre": "Vosk español 0.42 (grande)",
+      "calidad": "RAPIDO",
+      "motor": "vosk",
+      "url": "",
+      "bytes": 1484681703,
+      "sha256": "",
+      "precision": 3,
+      "velocidad": 3,
+      "ramMb": 3000,
+      "paquete": {
+        "url": "https://alphacephei.com/vosk/models/vosk-model-es-0.42.zip",
+        "sha256": "bbbfaf9239bed5dcb0d140886b5834fcc13c13c7fb2f2799ae790f03ff20bfce",
+        "formato": "zip",
+        "carpeta": "vosk-model-es-0.42"
+      },
+      "wer": 5.8,
+      "xTiempoReal": 0,
+      "notas": [
+        "sin_puntuacion",
+        "lento_movil"
+      ],
+      "soloAvanzado": true
     }
   ]
 }

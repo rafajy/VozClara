@@ -95,6 +95,8 @@ object RegistroRendimiento {
                 if (maxPermitidos > 0) append(" · núcleos permitidos ").append(if (minPermitidos == maxPermitidos) "$maxPermitidos" else "$minPermitidos–$maxPermitidos")
                 if (muestras > 0 && sumaFrec > 0) append(" · rápidos a ").append(sumaFrec / muestras).append(" MHz")
                 append(" · térmico ").append(termico)
+                // Corrección 11: temperaturas al terminar.
+                append(Temperaturas.leer(contexto).texto())
                 append('\n')
             }
             android.util.Log.i("VozClaraRend", linea.trim())
@@ -102,12 +104,15 @@ object RegistroRendimiento {
             return velocidad
         }
 
-        private fun escribir(linea: String) = synchronized(RegistroRendimiento) {
-            runCatching {
-                val f = archivo(contexto)
-                f.appendText(linea)
-                if (f.length() > MAX_BYTES) f.writeText(f.readText().takeLast(MAX_BYTES / 2).substringAfter('\n'))
-            }
+        private fun escribir(linea: String) = escribirLinea(contexto, linea)
+    }
+
+    /** Añade una línea al registro (también el laboratorio de modelos), recortándolo si crece demasiado. */
+    fun escribirLinea(contexto: Context, linea: String) = synchronized(RegistroRendimiento) {
+        runCatching {
+            val f = archivo(contexto)
+            f.appendText(if (linea.endsWith('\n')) linea else "$linea\n")
+            if (f.length() > MAX_BYTES) f.writeText(f.readText().takeLast(MAX_BYTES / 2).substringAfter('\n'))
         }
     }
 }

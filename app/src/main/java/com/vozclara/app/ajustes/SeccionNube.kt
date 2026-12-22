@@ -336,13 +336,12 @@ private fun SelectorModelo(vm: NubeViewModel, p: Proveedor, a: AjustesNube, modo
     // Los modelos de resumen se guardan con otra clave para no pisar el de transcripción del mismo proveedor.
     val clave = if (resumen) com.vozclara.app.resumen.SelectorResumen.clave(p.id) else p.id
     val actual = a.modelos[clave]?.takeIf { it.isNotBlank() } ?: p.modelos.first()
-    Text(stringResource(R.string.nube_modelo), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        p.modelos.forEach { m ->
-            FilterChip(selected = actual == m, onClick = { vm.cambiar { it.copy(modelos = it.modelos + (clave to m)) } },
-                label = { Text(m) }, modifier = Modifier.heightIn(min = 48.dp))
-        }
-    }
+    // Corrección 11: campo con hoja en vez de una fila de chips por modelo.
+    com.vozclara.app.comun.CampoSelectorModelo(
+        stringResource(R.string.nube_modelo),
+        (p.modelos + listOfNotNull(actual.takeIf { it !in p.modelos })).map { com.vozclara.app.comun.OpcionModelo(it, it) },
+        actual,
+    ) { m -> if (m != null) vm.cambiar { it.copy(modelos = it.modelos + (clave to m)) } }
     if (modo.alMenos(ModoUso.AVANZADO)) {
         var otro by rememberSaveable(clave + "_otro") { mutableStateOf(actual.takeIf { it !in p.modelos }.orEmpty()) }
         OutlinedTextField(
