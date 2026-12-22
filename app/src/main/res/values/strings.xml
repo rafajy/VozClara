@@ -1632,16 +1632,22 @@
     <string name="eval_compartir">Compartir</string>
     <string name="eval_registro_vacio">Todavía no hay evaluaciones.</string>
     <string name="eval_tipo_grabacion">grabación</string>
-    <string name="eval_tipo_kleidiai"> · KleidiAI</string>
-    <string name="eval_tipo_sin_kleidiai"> · sin KleidiAI</string>
-    <string name="eval_tipo_vivo">vivo · </string>
+    <string name="eval_tipo_kleidiai">KleidiAI</string>
+    <string name="eval_tipo_sin_kleidiai">sin KleidiAI</string>
+    <string name="eval_tipo_vivo">vivo</string>
     <string name="eval_tipo_directo">directo</string>
     <string name="eval_tipo_altavoz">altavoz</string>
-    <string name="eval_tipo_repaso"> · repaso</string>
+    <string name="eval_tipo_repaso">repaso</string>
     <string name="eval_error_carga">el modelo no carga</string>
     <string name="eval_error_microfono">micrófono no disponible</string>
     <string name="eval_error_sin_motor">modelo no compatible con el vivo</string>
     <string name="eval_error_retraso">el modelo no da abasto y pierde audio</string>
     <string name="eval_error_otro">fallo inesperado (detalle en el registro de diagnóstico)</string>
     <string name="modelo_error_espacio">No hay espacio para descomprimir el modelo: hacen falta %1$s libres. Libera espacio y vuelve a intentarlo (lo ya descargado se conserva).</string>
+    <string name="eval_preparando">preparando el audio…</string>
+    <string name="eval_resultados">Resultados</string>
+    <string name="eval_fallo">No se pudo evaluar: %1$s</string>
+    <string name="eval_terminada">Evaluación terminada: %1$d resultados (abajo).</string>
+    <string name="eval_elige">Elige una grabación y al menos un modelo.</string>
+    <string name="eval_error_memoria">no hay memoria suficiente para esta grabación</string>
 </resources>

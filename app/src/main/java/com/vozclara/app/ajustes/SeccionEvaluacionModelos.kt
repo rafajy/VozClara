@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
@@ -20,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +55,7 @@ import com.vozclara.app.comun.OpcionModelo
 import com.vozclara.app.comun.TextosModelo
 import com.vozclara.app.datos.bd.Audio
 import com.vozclara.app.datos.bd.GestionDao
+import com.vozclara.app.motores.laboratorio.EstadoLab
 import com.vozclara.app.motores.laboratorio.LaboratorioModelos
 import com.vozclara.app.motores.laboratorio.ModoVivoLab
 import com.vozclara.app.motores.laboratorio.PeticionLab
@@ -103,8 +107,18 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
     var verRegistro by rememberSaveable { mutableStateOf(false) }
     var textoRegistro by remember { mutableStateOf("") }
     val audio = grabaciones.firstOrNull { it.id == audioId } ?: grabaciones.firstOrNull()
+    val lista = rememberLazyListState()
+    // c28: al empezar, la lista baja hasta el trozo elegido y los resultados (antes quedaban fuera de la vista y parecía
+    // que «Evaluar» no hacía nada).
+    LaunchedEffect(estado.enCurso) {
+        if (estado.enCurso) lista.animateScrollToItem((lista.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+    }
+    LaunchedEffect(estado.resultados.size) {
+        if (estado.resultados.isNotEmpty()) lista.animateScrollToItem((lista.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+    }
 
-    LazyColumn(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), state = lista) {
         item {
             Text(stringResource(R.string.eval_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp))
@@ -146,26 +160,12 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
                 }
             }
             FilaInterruptorEval(stringResource(R.string.eval_repaso), stringResource(R.string.eval_repaso_desc), repaso) { repaso = it }
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (estado.enCurso) OutlinedButton(onClick = vm::parar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_parar)) }
-                else Button(
-                    onClick = {
-                        val a = audio ?: return@Button
-                        vm.empezar(PeticionLab(a, duracion, elegidosGrab.toList(), elegidosVivo.toList(), modoVivo, repaso, kleidiai))
-                    },
-                    enabled = audio != null && (elegidosGrab.isNotEmpty() || elegidosVivo.isNotEmpty()),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.eval_empezar)) }
-            }
-            if (estado.enCurso || estado.ventana.isNotEmpty()) {
-                Column(Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    if (estado.ventana.isNotEmpty()) Text(stringResource(R.string.eval_ventana, estado.ventana), style = MaterialTheme.typography.bodyMedium)
-                    estado.referencia?.let { Text(stringResource(R.string.eval_referencia, it), style = MaterialTheme.typography.bodySmall) }
-                    if (estado.enCurso) {
-                        Text(stringResource(R.string.eval_evaluando, estado.paso), style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(progress = { estado.progreso }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                    } else if (estado.paso.isNotEmpty()) Text(estado.paso, color = MaterialTheme.colorScheme.error)
-                }
+        }
+        item(key = "trozo") {
+            if (estado.ventana.isNotEmpty()) Column(Modifier.padding(16.dp)) {
+                CabeceraEval(stringResource(R.string.eval_resultados))
+                Text(stringResource(R.string.eval_ventana, estado.ventana), style = MaterialTheme.typography.bodyMedium)
+                estado.referencia?.let { Text(stringResource(R.string.eval_referencia, it), style = MaterialTheme.typography.bodySmall) }
             }
         }
         items(estado.resultados, key = { "r_${it.modelo}_${it.tipo}" }) { r -> TarjetaResultado(r) }
@@ -188,6 +188,39 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
                 textoRegistro.takeLast(40_000).ifEmpty { stringResource(R.string.eval_registro_vacio) },
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp),
             )
+        }
+    }
+    // Barra fija: el botón, el paso en curso, el progreso y los errores siempre a la vista.
+    BarraEvaluacion(
+        estado = estado,
+        puedeEmpezar = audio != null && (elegidosGrab.isNotEmpty() || elegidosVivo.isNotEmpty()),
+        alEmpezar = {
+            audio?.let { a -> vm.empezar(PeticionLab(a, duracion, elegidosGrab.toList(), elegidosVivo.toList(), modoVivo, repaso, kleidiai)) }
+        },
+        alParar = vm::parar,
+    )
+    }
+}
+
+@Composable
+private fun BarraEvaluacion(estado: EstadoLab, puedeEmpezar: Boolean, alEmpezar: () -> Unit, alParar: () -> Unit) {
+    Surface(tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            if (estado.enCurso) {
+                val paso = if (estado.paso == LaboratorioModelos.PREPARANDO) stringResource(R.string.eval_preparando) else estado.paso
+                Text(stringResource(R.string.eval_evaluando, paso), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { estado.progreso }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            } else {
+                estado.error?.let { Text(stringResource(R.string.eval_fallo, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (estado.error == null && estado.resultados.isNotEmpty())
+                    Text(stringResource(R.string.eval_terminada, estado.resultados.size), style = MaterialTheme.typography.bodyMedium)
+                if (!puedeEmpezar) Text(stringResource(R.string.eval_elige), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (estado.enCurso) OutlinedButton(onClick = alParar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_parar)) }
+                else Button(onClick = alEmpezar, enabled = puedeEmpezar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_empezar)) }
+            }
         }
     }
 }

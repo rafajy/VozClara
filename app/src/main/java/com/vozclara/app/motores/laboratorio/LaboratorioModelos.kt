@@ -107,6 +107,8 @@ data class EstadoLab(
     val ventana: String = "",
     val referencia: String? = null,
     val resultados: List<ResultadoLab> = emptyList(),
+    /** Fallo de la evaluación entera (no de un modelo): se muestra siempre, aunque no se haya llegado a elegir el trozo. */
+    val error: String? = null,
 )
 
 /**
@@ -134,6 +136,8 @@ class LaboratorioModelos @Inject constructor(
 
     fun empezar(p: PeticionLab) {
         if (trabajo?.isActive == true) return
+        // Respuesta inmediata en la pantalla, antes de que empiece la corrutina.
+        _estado.value = EstadoLab(enCurso = true, paso = PREPARANDO)
         trabajo = alcance.launch {
             try {
                 evaluar(p)
@@ -142,7 +146,9 @@ class LaboratorioModelos @Inject constructor(
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Fallo del laboratorio", e)
-                _estado.update { it.copy(enCurso = false, paso = textoError(e.message)) }
+                val texto = if (e is OutOfMemoryError) contexto.getString(R.string.eval_error_memoria) else textoError(e.message)
+                runCatching { escribirDetalle("\n=== ${fecha()} · fallo de la evaluación (${p.audio.nombre}): ${e.javaClass.simpleName}: ${e.message}\n") }
+                _estado.update { it.copy(enCurso = false, paso = "", error = texto) }
             }
         }
     }
@@ -215,13 +221,17 @@ class LaboratorioModelos @Inject constructor(
         _estado.update { it.copy(enCurso = false, paso = "", progreso = 1f) }
     }
 
-    private fun tipoGrabacion(kleidiai: Boolean?) = contexto.getString(R.string.eval_tipo_grabacion) + when (kleidiai) {
-        true -> contexto.getString(R.string.eval_tipo_kleidiai); false -> contexto.getString(R.string.eval_tipo_sin_kleidiai); null -> ""
-    }
+    // Las partes se unen aquí con « · »: Android quita los espacios del principio y del final de los textos de recursos.
+    private fun tipoGrabacion(kleidiai: Boolean?) = listOfNotNull(
+        contexto.getString(R.string.eval_tipo_grabacion),
+        when (kleidiai) { true -> contexto.getString(R.string.eval_tipo_kleidiai); false -> contexto.getString(R.string.eval_tipo_sin_kleidiai); null -> null },
+    ).joinToString(" · ")
 
-    private fun tipoVivo(p: PeticionLab, conRepaso: Boolean) = contexto.getString(R.string.eval_tipo_vivo) +
-        contexto.getString(if (p.modoVivo == ModoVivoLab.ALTAVOZ) R.string.eval_tipo_altavoz else R.string.eval_tipo_directo) +
-        (if (conRepaso) contexto.getString(R.string.eval_tipo_repaso) else "")
+    private fun tipoVivo(p: PeticionLab, conRepaso: Boolean) = listOfNotNull(
+        contexto.getString(R.string.eval_tipo_vivo),
+        contexto.getString(if (p.modoVivo == ModoVivoLab.ALTAVOZ) R.string.eval_tipo_altavoz else R.string.eval_tipo_directo),
+        if (conRepaso) contexto.getString(R.string.eval_tipo_repaso) else null,
+    ).joinToString(" · ")
 
     /** Mensaje legible para las claves internas de error de los motores. */
     private fun textoError(clave: String?): String = contexto.getString(when (clave) {

@@ -293,3 +293,11 @@
 16	correccion10	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion10	6	Comprobación de las correcciones en el móvil	movil	25	12.3
 16	correccion10	7	Revisión e informe	revision	5	8.6
+16	correccion11	2.1	Whisper: causa de la lentitud y aceleración (PC)	dev	40	19.8
+16	correccion11	2.2	Medir en el PC los modelos nuevos (WER y velocidad)	dev	35	38.4
+16	correccion11	2.5	Laboratorio de modelos (grabación y vivo) con registro	dev	90	14.7
+16	correccion11	3	Verificación interna (compilar, tests, lint)	dev	10	0.6
+16	correccion11	4	Compilación del APK	dev	5	7.5
+16	correccion11	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion11	6	Comprobación de las correcciones en el móvil	movil	25	12.2
+16	correccion11	7	Revisión e informe	revision	5	10.8
