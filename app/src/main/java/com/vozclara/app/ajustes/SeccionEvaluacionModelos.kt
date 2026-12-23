@@ -103,18 +103,36 @@ class EvaluacionViewModel @Inject constructor(
     fun reevaluar(referencia: String) = lab.reevaluar(referencia.trim())
 
     // c29: escuchar el trozo de la última evaluación (MediaPlayer propio: no toca el reproductor global ni su cola).
+    val reproductor = ReproductorLab(lab::archivoTrozo, viewModelScope)
+    val sonido: StateFlow<EstadoSonido> get() = reproductor.sonido
+    fun hayTrozo(): Boolean = reproductor.hayTrozo()
+    fun alternar() = reproductor.alternar()
+    fun ir(ms: Long) = reproductor.ir(ms)
+    fun soltarReproductor() = reproductor.soltar()
+
+    override fun onCleared() { soltarReproductor() }
+}
+
+data class EstadoSonido(val sonando: Boolean = false, val posicionMs: Long = 0, val duracionMs: Long = 0)
+
+/**
+ * Reproductor del trozo evaluado de un laboratorio (MediaPlayer propio: no toca el reproductor global ni su cola).
+ * Corrección 14: compartido por los laboratorios de transcripción y de hablantes.
+ */
+class ReproductorLab(private val archivo: () -> java.io.File, private val ambito: kotlinx.coroutines.CoroutineScope) {
     private var reproductor: MediaPlayer? = null
     private var sondeo: Job? = null
     private val _sonido = MutableStateFlow(EstadoSonido(duracionMs = duracionTrozo()))
-    /** Duración del WAV del trozo (16 kHz, 16 bits, mono) sin abrir el reproductor: para no mostrar «0:00 / 0:00». */
-    private fun duracionTrozo(): Long = ((lab.archivoTrozo().length() - 44).coerceAtLeast(0) / 32)
     val sonido: StateFlow<EstadoSonido> = _sonido.asStateFlow()
-    fun hayTrozo(): Boolean = lab.archivoTrozo().length() > 44
+
+    /** Duración del WAV del trozo (16 kHz, 16 bits, mono) sin abrir el reproductor: para no mostrar «0:00 / 0:00». */
+    private fun duracionTrozo(): Long = ((archivo().length() - 44).coerceAtLeast(0) / 32)
+    fun hayTrozo(): Boolean = archivo().length() > 44
 
     private fun preparado(): MediaPlayer? = reproductor ?: runCatching {
         MediaPlayer().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            setDataSource(lab.archivoTrozo().path)
+            setDataSource(archivo().path)
             prepare()
             setOnCompletionListener { _sonido.value = _sonido.value.copy(sonando = false, posicionMs = 0); runCatching { seekTo(0) } }
         }
@@ -126,7 +144,7 @@ class EvaluacionViewModel @Inject constructor(
         r.start()
         _sonido.value = _sonido.value.copy(sonando = true)
         sondeo?.cancel()
-        sondeo = viewModelScope.launch {
+        sondeo = ambito.launch {
             while (true) {
                 val p = reproductor ?: break
                 _sonido.value = _sonido.value.copy(posicionMs = runCatching { p.currentPosition.toLong() }.getOrDefault(0L))
@@ -144,16 +162,36 @@ class EvaluacionViewModel @Inject constructor(
     }
 
     /** Tras una evaluación nueva el trozo cambia: se suelta el reproductor para cargar el nuevo. */
-    fun soltarReproductor() {
+    fun soltar() {
         sondeo?.cancel()
         reproductor?.release(); reproductor = null
         _sonido.value = EstadoSonido(duracionMs = duracionTrozo())
     }
-
-    override fun onCleared() { soltarReproductor() }
 }
 
-data class EstadoSonido(val sonando: Boolean = false, val posicionMs: Long = 0, val duracionMs: Long = 0)
+/**
+ * Ajustes › Laboratorio de modelos. Corrección 14: tres laboratorios en pestañas: transcripción (corrección 11),
+ * hablantes y resúmenes. Los tres siguen en marcha (servicio en primer plano) aunque se salga de la pantalla.
+ */
+@Composable
+fun SeccionEvaluacionModelos() {
+    var pestana by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.material3.PrimaryTabRow(selectedTabIndex = pestana) {
+            listOf(R.string.lab_pestana_transcripcion, R.string.lab_pestana_hablantes, R.string.lab_pestana_resumenes).forEachIndexed { k, t ->
+                androidx.compose.material3.Tab(selected = pestana == k, onClick = { pestana = k }, text = { Text(stringResource(t)) },
+                    modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            when (pestana) {
+                0 -> LabTranscripcion()
+                1 -> LabHablantes()
+                else -> LabResumenes()
+            }
+        }
+    }
+}
 
 /**
  * Ajustes › Laboratorio de modelos (corrección 11): elegir una grabación, la duración y los modelos (de grabación y en
@@ -161,10 +199,9 @@ data class EstadoSonido(val sonando: Boolean = false, val posicionMs: Long = 0, 
  * vivo y temperaturas; todo queda en el registro (que se puede ver y compartir).
  */
 @Composable
-fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
+private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val sonido by vm.sonido.collectAsStateWithLifecycle()
-    val contexto = LocalContext.current
     var grabaciones by remember { mutableStateOf<List<Audio>>(emptyList()) }
     LaunchedEffect(Unit) { grabaciones = vm.grabaciones() }
     val deGrabacion = remember { vm.deGrabacion() }
@@ -176,8 +213,6 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
     var modoVivo by rememberSaveable { mutableStateOf(ModoVivoLab.DIRECTO) }
     var repaso by rememberSaveable { mutableStateOf(true) }
     var kleidiai by rememberSaveable { mutableStateOf(false) }
-    var verRegistro by rememberSaveable { mutableStateOf(false) }
-    var textoRegistro by remember { mutableStateOf("") }
     val audio = grabaciones.firstOrNull { it.id == audioId } ?: grabaciones.firstOrNull()
     val lista = rememberLazyListState()
     // c28: al empezar, la lista baja hasta el trozo elegido y los resultados (antes quedaban fuera de la vista y parecía
@@ -233,6 +268,11 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
                     Text(stringResource(t), modifier = Modifier.padding(start = 12.dp))
                 }
             }
+            // Corrección 14: el primer plano del laboratorio no lleva el tipo micrófono; Android lo silencia al salir.
+            if (modoVivo == ModoVivoLab.ALTAVOZ) Text(
+                stringResource(R.string.eval_sim_altavoz_aviso), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
+            )
             FilaInterruptorEval(stringResource(R.string.eval_repaso), stringResource(R.string.eval_repaso_desc), repaso) { repaso = it }
         }
         item(key = "trozo") {
@@ -248,26 +288,7 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
             }
         }
         items(estado.resultados, key = { "r_${it.modelo}_${it.tipo}" }) { r -> TarjetaResultado(r) }
-        item {
-            CabeceraEval(stringResource(R.string.eval_registro))
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { verRegistro = !verRegistro; textoRegistro = vm.registro() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(if (verRegistro) R.string.eval_ocultar_registro else R.string.eval_ver_registro))
-                }
-                OutlinedButton(onClick = {
-                    val t = vm.registro().takeLast(200_000)
-                    runCatching {
-                        contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_compartir)) }
-                TextButton(onClick = { vm.borrarRegistro(); textoRegistro = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.borrar)) }
-            }
-            if (verRegistro) Text(
-                textoRegistro.takeLast(40_000).ifEmpty { stringResource(R.string.eval_registro_vacio) },
-                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp),
-            )
-        }
+        item { RegistroLabUi(vm::registro, vm::borrarRegistro) }
     }
     // Barra fija: el botón, el paso en curso, el progreso y los errores siempre a la vista.
     BarraEvaluacion(
@@ -282,7 +303,7 @@ fun SeccionEvaluacionModelos(vm: EvaluacionViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun ReproductorTrozo(s: EstadoSonido, alAlternar: () -> Unit, alIr: (Long) -> Unit) {
+internal fun ReproductorTrozo(s: EstadoSonido, alAlternar: () -> Unit, alIr: (Long) -> Unit) {
     Text(stringResource(R.string.eval_escuchar), style = MaterialTheme.typography.labelLarge)
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = alAlternar, modifier = Modifier.size(48.dp)) {
@@ -329,30 +350,64 @@ private fun EditorReferencia(estado: EstadoLab, alReevaluar: (String) -> Unit) {
 }
 
 @Composable
-private fun BarraEvaluacion(estado: EstadoLab, puedeEmpezar: Boolean, alEmpezar: () -> Unit, alParar: () -> Unit) {
+private fun BarraEvaluacion(estado: EstadoLab, puedeEmpezar: Boolean, alEmpezar: () -> Unit, alParar: () -> Unit) =
+    BarraLab(estado.enCurso, estado.paso, estado.progreso, estado.error, estado.resultados.size, puedeEmpezar, alEmpezar, alParar)
+
+/** Barra fija de un laboratorio: el botón, el paso en curso, el progreso y los errores siempre a la vista. */
+@Composable
+internal fun BarraLab(
+    enCurso: Boolean, paso: String, progreso: Float, error: String?, resultados: Int, puedeEmpezar: Boolean,
+    alEmpezar: () -> Unit, alParar: () -> Unit,
+) {
     Surface(tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-            if (estado.enCurso) {
-                val paso = if (estado.paso == LaboratorioModelos.PREPARANDO) stringResource(R.string.eval_preparando) else estado.paso
-                Text(stringResource(R.string.eval_evaluando, paso), style = MaterialTheme.typography.bodyMedium)
-                LinearProgressIndicator(progress = { estado.progreso }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            if (enCurso) {
+                val p = if (paso == LaboratorioModelos.PREPARANDO) stringResource(R.string.eval_preparando) else paso
+                Text(stringResource(R.string.eval_evaluando, p), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             } else {
-                estado.error?.let { Text(stringResource(R.string.eval_fallo, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                if (estado.error == null && estado.resultados.isNotEmpty())
-                    Text(stringResource(R.string.eval_terminada, estado.resultados.size), style = MaterialTheme.typography.bodyMedium)
+                error?.let { Text(stringResource(R.string.eval_fallo, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (error == null && resultados > 0)
+                    Text(stringResource(R.string.eval_terminada, resultados), style = MaterialTheme.typography.bodyMedium)
                 if (!puedeEmpezar) Text(stringResource(R.string.eval_elige), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (estado.enCurso) OutlinedButton(onClick = alParar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_parar)) }
+                if (enCurso) OutlinedButton(onClick = alParar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_parar)) }
                 else Button(onClick = alEmpezar, enabled = puedeEmpezar, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_empezar)) }
             }
         }
     }
 }
 
+/** Registro de un laboratorio: verlo, compartirlo y borrarlo. */
 @Composable
-private fun CabeceraEval(t: String) = Text(
+internal fun RegistroLabUi(leer: () -> String, borrar: () -> Unit) {
+    val contexto = LocalContext.current
+    var verRegistro by rememberSaveable { mutableStateOf(false) }
+    var textoRegistro by remember { mutableStateOf("") }
+    CabeceraEval(stringResource(R.string.eval_registro))
+    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { verRegistro = !verRegistro; textoRegistro = leer() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(if (verRegistro) R.string.eval_ocultar_registro else R.string.eval_ver_registro))
+        }
+        OutlinedButton(onClick = {
+            val t = leer().takeLast(200_000)
+            runCatching {
+                contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eval_compartir)) }
+        TextButton(onClick = { borrar(); textoRegistro = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.borrar)) }
+    }
+    if (verRegistro) Text(
+        textoRegistro.takeLast(40_000).ifEmpty { stringResource(R.string.eval_registro_vacio) },
+        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp),
+    )
+}
+
+@Composable
+internal fun CabeceraEval(t: String) = Text(
     t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
 )
@@ -372,7 +427,7 @@ private fun FilaCasilla(m: ModeloWhisper, marcado: Boolean, alCambiar: (Boolean)
 }
 
 @Composable
-private fun FilaInterruptorEval(titulo: String, desc: String, valor: Boolean, alCambiar: (Boolean) -> Unit) {
+internal fun FilaInterruptorEval(titulo: String, desc: String, valor: Boolean, alCambiar: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(valor, role = Role.Switch, onValueChange = alCambiar).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

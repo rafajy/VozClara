@@ -1,5 +1,6 @@
 package com.vozclara.app.motores.laboratorio
 
+import kotlinx.coroutines.cancelAndJoin
 import com.vozclara.app.R
 import android.annotation.SuppressLint
 import android.content.Context
@@ -140,6 +141,7 @@ class LaboratorioModelos @Inject constructor(
     private val modelos: GestorModelos,
     private val archivos: ArchivosAudio,
     private val whisper: MotorWhisperLocal,
+    private val registro: RegistroLaboratorios,
 ) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _estado = MutableStateFlow(EstadoLab())
@@ -192,7 +194,15 @@ class LaboratorioModelos @Inject constructor(
         if (trabajo?.isActive == true) return
         // Respuesta inmediata en la pantalla, antes de que empiece la corrutina.
         _estado.value = EstadoLab(enCurso = true, paso = PREPARANDO)
+        // Corrección 14: en primer plano mientras evalúa (con micrófono si el vivo va por el altavoz).
+        ServicioLaboratorio.iniciar(contexto, microfono = p.modoVivo == ModoVivoLab.ALTAVOZ && p.vivo.isNotEmpty())
         trabajo = alcance.launch {
+            val aviso = launch {
+                val titulo = contexto.getString(R.string.ajustes_evaluacion)
+                estado.collect { e ->
+                    if (e.enCurso) registro.publicar(CLAVE_REGISTRO, AvanceLaboratorio(titulo, e.paso.ifBlank { e.ventana }, e.progreso) { parar() })
+                }
+            }
             try {
                 evaluar(p)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -204,6 +214,10 @@ class LaboratorioModelos @Inject constructor(
                 runCatching { escribirDetalle("\n=== ${fecha()} · fallo de la evaluación (${p.audio.nombre}): ${e.javaClass.simpleName}: ${e.message}\n") }
                 _estado.update { it.copy(enCurso = false, paso = "", error = texto) }
                 guardarUltima()
+            } finally {
+                // Se espera a que el aviso acabe: un publicar() en curso no puede volver a apuntarlo tras terminar().
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { aviso.cancelAndJoin() }
+                registro.terminar(CLAVE_REGISTRO)
             }
         }
     }
@@ -218,23 +232,7 @@ class LaboratorioModelos @Inject constructor(
         }
         // Ventana al azar con voz continua (sin silencios de más de 2 s).
         val ventanaMs = (p.duracionS * 1000L).coerceAtMost(durMs)
-        val (desde, hasta) = withContext(Dispatchers.Default) {
-            val marco = PreparadorAsr.FRECUENCIA * LogicaLaboratorio.MARCO_MS / 1000
-            // Por trozos de 5 min: leer 1 h entera pedía 230 MB y daba OutOfMemoryError (c27).
-            val trozoMs = 300_000L
-            val db = DoubleArray((durMs / LogicaLaboratorio.MARCO_MS).toInt())
-            var n = 0
-            var t = 0L
-            while (t < durMs && n < db.size) {
-                LogicaLaboratorio.energiaDb(PreparadorAsr.leer(wav, t, minOf(t + trozoMs, durMs)), marco).forEach { if (n < db.size) db[n++] = it }
-                t += trozoMs
-            }
-            val voz = LogicaLaboratorio.vozDesdeDb(db.copyOf(n))
-            val marcos = (ventanaMs / LogicaLaboratorio.MARCO_MS).toInt()
-            val inicio = LogicaLaboratorio.elegirVentana(voz, marcos, MAX_SILENCIO_MS / LogicaLaboratorio.MARCO_MS) ?: 0
-            val a = inicio.toLong() * LogicaLaboratorio.MARCO_MS
-            a to (a + ventanaMs).coerceAtMost(durMs)
-        }
+        val (desde, hasta) = withContext(Dispatchers.Default) { ComunLab.elegirVentana(wav, durMs, ventanaMs) }
         val textoVentana = "${p.audio.nombre} · ${hora(desde)}–${hora(hasta)}"
         _estado.update { it.copy(ventana = textoVentana) }
         withContext(Dispatchers.IO) { guardarTrozo(wav, desde, hasta) }
@@ -281,17 +279,7 @@ class LaboratorioModelos @Inject constructor(
     }
 
     /** Copia el trozo evaluado del PCM 16 kHz a un WAV propio (como mucho 5 min: ≈9,6 MB). */
-    private fun guardarTrozo(wav: File, desdeMs: Long, hastaMs: Long) {
-        val pcm = PreparadorAsr.leer(wav, desdeMs, hastaMs)
-        val bytes = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        for (v in pcm) bytes.putShort((v * 32767f).toInt().coerceIn(-32768, 32767).toShort())
-        val tmp = File(contexto.filesDir, "$TROZO.tmp")
-        tmp.outputStream().use { o ->
-            o.write(com.vozclara.app.motores.audio.EscritorWav.cabeceraWav(PreparadorAsr.FRECUENCIA, 1, 16, pcm.size * 2L))
-            o.write(bytes.array())
-        }
-        tmp.renameTo(archivoTrozo())
-    }
+    private fun guardarTrozo(wav: File, desdeMs: Long, hastaMs: Long) = ComunLab.guardarTrozo(wav, desdeMs, hastaMs, archivoTrozo())
 
     // Las partes se unen aquí con « · »: Android quita los espacios del principio y del final de los textos de recursos.
     private fun tipoGrabacion(kleidiai: Boolean?) = listOfNotNull(
@@ -466,6 +454,7 @@ class LaboratorioModelos @Inject constructor(
 
     companion object {
         private const val TAG = "VozClaraLab"
+        private const val CLAVE_REGISTRO = "modelos"
         const val REGISTRO = "laboratorio_modelos.log"
         private const val MAX_BYTES = 512 * 1024
         const val MAX_SILENCIO_MS = 2_000

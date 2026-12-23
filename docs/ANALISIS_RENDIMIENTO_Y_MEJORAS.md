@@ -469,3 +469,65 @@ Whisper: el codificador es casi todo el tiempo; `no_context` y `best_of` no acel
 
 KleidiAI no mejora whisper en el Dimensity 8400: sus núcleos solo cubren las multiplicaciones de pesos Q4_0/Q8_0, y el tiempo del codificador está en la atención y la convolución. Para acelerar de verdad una transcripción hay que usar Parakeet, Parakeet Ultra o FastConformer transductor, no whisper.
 
+
+## 14. Corrección 14 · más modelos de hablantes y de resumen (2026-12-23, compilación 30)
+
+### 14.1 Hablantes: estudio en el PC
+
+Se usaron dos reuniones del corpus AMI (EN2002b, con mucho solape, y TS3003a; 4 personas cada una; los primeros 10 min a 16 kHz).
+El proceso es el de la app (`scripts/estudio/hablantes_pc.py`):
+- **Segmentación:** con la segmentación indicada.
+- **Huellas:** en ventanas de hasta 8 s.
+- **Agrupamiento:** por enlace medio (coseno), como `Agrupador`.
+- **Medida:** DER sin margen y con solapes, con el número real de personas fijado.
+
+Los tramos se calculan una sola vez por reunión y segmentación, así que cada huella se mide sobre los mismos tramos.
+
+| Segmentación | Huella | EN2002b | TS3003a | Media | Huellas (s, 600 s de audio, PC) |
+|---|---|---|---|---|---|
+| pyannote 3.0 | **WeSpeaker CAM++ LM** | 0,479 | 0,133 | **0,306** | 4,3 |
+| pyannote 3.0 | 3D-Speaker CAM++ VoxCeleb | 0,486 | 0,133 | 0,309 | 6,6 |
+| pyannote 3.0 | WeSpeaker ResNet34 LM | 0,486 | 0,133 | 0,309 | 7,9 |
+| pyannote 3.0 | 3D-Speaker ERes2Net VoxCeleb | 0,561 | 0,133 | 0,347 | 12,5 |
+| pyannote 3.0 | WeSpeaker ResNet152 LM | 0,557 | 0,138 | 0,348 | 26,1 |
+| pyannote 3.0 | 3D-Speaker CAM++ zh-en avanzada (**la actual**) | 0,612 | 0,136 | 0,374 | 6,2 |
+| pyannote 3.0 | NeMo TitaNet small / large | 0,674 / 0,683 | 0,144 / 0,140 | 0,41 | 3,9 / 11,3 |
+| pyannote 3.0 | 3D-Speaker ERes2NetV2 zh | 0,688 | 0,133 | 0,410 | 27,2 |
+| Reverb v1 | (todas) | 0,66–0,83 | 0,25 | 0,46–0,54 | — |
+
+**Conclusiones**
+
+- **Huellas nuevas en el catálogo.** Son las tres mejores y no son más lentas: WeSpeaker CAM++ LM, 3D-Speaker CAM++ VoxCeleb y WeSpeaker ResNet34 LM. Las tres llevan el aviso «entrenado con voces en inglés».
+- **La huella predeterminada no cambia.**
+  - Las voces conocidas se guardan con la huella con la que se calcularon, así que cambiarla las dejaría sin reconocer.
+  - En AMI las diferencias están en EN2002b, una reunión inglesa con mucho solape. En español no hay corpus libre para comprobarlo.
+  - Para eso está el laboratorio de hablantes, con las grabaciones del usuario.
+- **Reverb v1 queda fuera.**
+  - En las dos reuniones es peor que la pyannote 3.0 incluida.
+  - Su licencia no permite el uso comercial.
+  - La app ya admite segmentaciones descargables (`motor: segmentacion`) por si aparece una mejor.
+- **`ajusteUmbral` = 0 en todas.** Con umbral libre, todas las huellas forman demasiados grupos de ventanas cortas, porque no hay fusión de grupos pequeños como en la app. Por eso la escala no se pudo calibrar en el PC; se calibrará con el laboratorio.
+
+### 14.2 Resúmenes: modelos de lenguaje en el PC
+
+- **Prueba:** `scripts/estudio/resumen_pc.py` con `litert_lm` 0.21.0 en la CPU (4 hilos, el PC compartido con otras tareas, así que las velocidades solo sirven para comparar).
+- **Texto:** una reunión inventada de ≈900 palabras (`scripts/estudio/reunion_prueba.txt`), con el sistema y las instrucciones de un resumen «Ideas, conclusiones y tareas» de ≈250 palabras.
+- **Candidatos:** solo de litert-community en Hugging Face, sin acceso restringido.
+
+| Modelo | Tamaño | Carga | Lectura | Escritura | Resultado |
+|---|---|---|---|---|---|
+| Gemma 4 E2B (actual) | 2,5 GB | 7,0 s | 18,2 s | ≈15 fichas/s | 344 palabras; fiel con fallos pequeños (gasto 1.500 en vez de 1.580; una tarea de Luis atribuida a Marta) |
+| **Qwen3 1.7B** (`/no_think`) | 0,98 GB | 8,2 s | 56,4 s* | ≈4 fichas/s* | 170 palabras; correcto en lo general, algún error de persona (atribuye el patrocinio a Andrés) |
+| **Ministral 3 3B** (4k) | 2,3 GB | 14,6 s | 66,6 s* | ≈6 fichas/s* | 272 palabras; el más completo: cifras, fechas y responsables bien. Envuelve la respuesta en ```` ```markdown ```` (la app ya lo quita) |
+| LFM3 1.7B (4k) | 1,4 GB | 6,4 s | 19,9 s | — | **Descartado.** Razona en el canal `thought` y agota la salida sin responder; además, licencia propia. |
+| Qwen3 4B Instruct 2507 | 2,7 GB | — | — | — | **Descartado.** Su plantilla falla con cualquier mensaje de sistema («+ operator on string and sequence»); sin él, contesta en inglés. |
+| SmolLM3 3B | 2,0 GB | — | — | — | No probado (descarga cancelada por tiempo; Gemma, Qwen y Ministral ya cubren los tamaños) |
+
+\* Medido mientras corrían la compilación y las pruebas en el mismo PC.
+
+**Conclusión**
+
+- Se añaden **Qwen3 1.7B**, el más ligero (≈1 GB, para móviles con poca memoria), y **Ministral 3 3B**, el de mejor resumen en la prueba, aunque más lento y con contexto de 4k.
+- **Gemma 4 E2B** sigue como predeterminado: es el más rápido en la práctica gracias a MTP y la GPU.
+- El laboratorio de resúmenes permite comparar los cuatro en el móvil con las grabaciones del usuario.
+- **LiteRT-LM** pasa a 0.21.0 en Android, la versión con la que se comprobaron los modelos.

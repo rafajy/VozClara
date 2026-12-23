@@ -142,7 +142,7 @@ class GestorChat @Inject constructor(
     ): String {
         if (local.ocupado) _enCola.update { it + audioId }
         suspend fun una() = local.generar(
-            modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat, temperatura), alTexto = oyente::escribir,
+            modelo, peticion(lineas, anteriores, pregunta, local.maxTokensChat(modelo), temperatura), alTexto = oyente::escribir,
             alEmpezar = { _enCola.update { it - audioId } },
         ).texto
         // Bloque 7: si Gemma cargó con menos contexto del previsto (memoria), la pregunta se rehace con el contexto real.

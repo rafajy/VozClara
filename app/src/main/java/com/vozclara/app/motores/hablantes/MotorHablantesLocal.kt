@@ -45,7 +45,15 @@ class MotorHablantesLocal @Inject constructor(
     override suspend fun diarizar(
         audio: AudioPcm, opciones: OpcionesHablantes, conocidas: List<HuellaConocida>, progreso: (Float) -> Unit,
     ): ResultadoHablantes = withContext(Dispatchers.Default) {
-        val huella = modelos.huella?.takeIf { modelos.instalado(it.id) } ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
+        val huella = (opciones.huella?.let { modelos.modelo(it) } ?: modelos.huella)?.takeIf { modelos.instalado(it.id) }
+            ?: throw ErrorTranscripcion(HUELLA_NO_INSTALADA)
+        // Corrección 14: segmentación elegida (Reverb descargada) o la pyannote 3.0 de la app.
+        val archivoSeg = when (opciones.segmentacion) {
+            SEGMENTACION_INCLUIDA -> segmentacion()
+            null -> modelos.segmentacion?.let { modelos.archivoPrincipal(it) } ?: segmentacion()
+            else -> modelos.modelo(opciones.segmentacion)?.takeIf { it.esSegmentacion && modelos.instalado(it.id) }
+                ?.let { modelos.archivoPrincipal(it) } ?: throw ErrorTranscripcion(SEGMENTACION_NO_INSTALADA)
+        }
         // Bloque 4: las sesiones de ONNX Runtime se crean en núcleos rápidos y con tantos hilos como núcleos permitidos
         // (sus hilos heredan la afinidad del que las crea).
         val (hilos, extractor, segInicial) = com.vozclara.app.motores.asr.Cpu.enNucleosRapidos(opciones.hilos, "hablantes") { h ->
@@ -54,7 +62,7 @@ class MotorHablantesLocal @Inject constructor(
             val ex = runCatching { SpeakerEmbeddingExtractor(null, config) }.getOrElse { throw ErrorTranscripcion(MODELO_NO_CARGA) }
             // Bloque 3 (H1): solo el modelo de segmentación, en C++. El diarizador de sherpa-onnx calculaba además una
             // huella por ventana de 10 s y hablante local cada segundo (en el PC, el 85 % del tiempo) que aquí no se usa.
-            Triple(h, ex, runCatching { SegmentadorHablantes.crear(segmentacion().path, h) }.getOrDefault(0L))
+            Triple(h, ex, runCatching { SegmentadorHablantes.crear(archivoSeg.path, h) }.getOrDefault(0L))
         }
         val configHuella = SpeakerEmbeddingExtractorConfig(modelos.archivo(huella.id).path, hilos, false, "cpu")
         var segmentador = segInicial
@@ -64,7 +72,7 @@ class MotorHablantesLocal @Inject constructor(
                 null,
                 OfflineSpeakerDiarizationConfig(
                     OfflineSpeakerSegmentationModelConfig(
-                        OfflineSpeakerSegmentationPyannoteModelConfig(segmentacion().path, 0.1f), hilos, false, "cpu",
+                        OfflineSpeakerSegmentationPyannoteModelConfig(archivoSeg.path, 0.1f), hilos, false, "cpu",
                     ),
                     configHuella, FastClusteringConfig(-1, UMBRAL_SEGMENTACION, false), 0.3f, 0.5f,
                 ),
@@ -161,7 +169,8 @@ class MotorHablantesLocal @Inject constructor(
                 "VozClaraHablantes",
                 "${(audio.hastaMs - audio.desdeMs) / 1000} s de audio: segmentación ${nsSegmentar / 1_000_000} ms · huellas ${nsHuellas / 1_000_000} ms (${ventanas.size} ventanas)",
             )
-            agrupar(ventanas, vectores, opciones, conocidas)
+            // Corrección 14: cada huella tiene su escala de distancias (los preajustes se ajustaron con CAM++).
+            agrupar(ventanas, vectores, opciones.copy(umbral = (opciones.umbral + huella.ajusteUmbral).coerceIn(0.05f, 0.95f)), conocidas)
         } finally {
             // Los extractores se sueltan cuando ningún hilo los usa.
             ejecutor?.let { it.shutdownNow(); it.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS) }
@@ -232,6 +241,9 @@ class MotorHablantesLocal @Inject constructor(
         const val HUELLA_NO_INSTALADA = "huella_no_instalada"
         const val MODELO_NO_CARGA = "hablantes_no_carga"
         const val MUESTRA_CORTA = "muestra_corta"
+        const val SEGMENTACION_NO_INSTALADA = "segmentacion_no_instalada"
+        /** Corrección 14: id de la segmentación pyannote 3.0 incluida en la app (para el laboratorio y las listas). */
+        const val SEGMENTACION_INCLUIDA = "pyannote-3.0"
         const val SEGMENTACION = "segmentacion_pyannote3_int8.onnx"
         private const val BLOQUE_MS = 5 * 60_000L
         private const val UMBRAL_SEGMENTACION = 0.2f

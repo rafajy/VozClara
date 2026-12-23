@@ -43,6 +43,19 @@ data class ModeloWhisper(
     val notas: List<String> = emptyList(),
     /** Corrección 11: idioma que se fija en los modelos multilingües que lo admiten (Canary, Nemotron). */
     val idioma: String = "es",
+    /**
+     * Corrección 14, huellas de voz: se suma al umbral de agrupamiento (cada modelo tiene su escala de distancias; 0 =
+     * la de CAM++, con la que se ajustaron los preajustes).
+     */
+    val ajusteUmbral: Float = 0f,
+    /** Corrección 14, segmentación de hablantes y modelos de paquete: archivo del modelo dentro de su carpeta. */
+    val archivoPrincipal: String = "",
+    /** Corrección 14, modelos de lenguaje: contexto máximo con el que se exportó (0 = sin límite propio). */
+    val contextoMax: Int = 0,
+    /** Corrección 14, modelos de lenguaje: trae borrador para la decodificación especulativa (MTP, Gemma 4). */
+    val mtp: Boolean = false,
+    /** Corrección 14, modelos de lenguaje: texto que se añade a la instrucción de sistema (p. ej. «/no_think» en Qwen3). */
+    val sistemaExtra: String = "",
 ) {
     val esWhisper: Boolean get() = motor == MOTOR_WHISPER
     /** Modelo de sherpa-onnx para transcribir archivos (lo usa [com.vozclara.app.motores.asr.MotorParakeetLocal]). */
@@ -51,6 +64,8 @@ data class ModeloWhisper(
     val multiarchivo: Boolean get() = archivos.isNotEmpty() || paquete != null
     /** Corrección 11: modelos que solo sirven para el texto en vivo (en streaming). */
     val esVivo: Boolean get() = motor in MOTORES_VIVO
+    /** Corrección 14: modelo de segmentación de hablantes (en la lista `hablantes`; el resto son huellas de voz). */
+    val esSegmentacion: Boolean get() = motor == MOTOR_SEGMENTACION
 
     companion object {
         const val MOTOR_WHISPER = "whisper"
@@ -67,6 +82,8 @@ data class ModeloWhisper(
         const val MOTOR_VOSK = "vosk"
         /** Moonshine en streaming (librería de Moonshine AI). */
         const val MOTOR_MOONSHINE_VIVO = "moonshine_vivo"
+        /** Corrección 14: segmentación de hablantes (pyannote 3.0 va dentro de la app; Reverb se descarga). */
+        const val MOTOR_SEGMENTACION = "segmentacion"
         val MOTORES_SHERPA = setOf(MOTOR_PARAKEET, MOTOR_NEMO_CTC, MOTOR_CANARY, MOTOR_MOONSHINE, MOTOR_QWEN3, MOTOR_OMNILINGUAL)
         val MOTORES_VIVO = setOf(MOTOR_STREAMING, MOTOR_VOSK, MOTOR_MOONSHINE_VIVO)
     }
@@ -117,7 +134,11 @@ object CatalogoModelos {
 
     /** Huella de voz que se usa para hablantes: la predeterminada o la primera. */
     fun huellaPredeterminada(catalogo: Catalogo): ModeloWhisper? =
-        catalogo.hablantes.firstOrNull { it.predeterminado } ?: catalogo.hablantes.firstOrNull()
+        huellas(catalogo).let { h -> h.firstOrNull { it.predeterminado } ?: h.firstOrNull() }
+
+    /** Corrección 14: huellas de voz y segmentaciones descargables de la lista `hablantes`. */
+    fun huellas(catalogo: Catalogo): List<ModeloWhisper> = catalogo.hablantes.filter { !it.esSegmentacion }
+    fun segmentaciones(catalogo: Catalogo): List<ModeloWhisper> = catalogo.hablantes.filter { it.esSegmentacion }
 
     /** Modelo de lenguaje predeterminado (Gemma 4 E2B). */
     fun llmPredeterminado(catalogo: Catalogo): ModeloWhisper? = catalogo.llm.firstOrNull { it.predeterminado } ?: catalogo.llm.firstOrNull()

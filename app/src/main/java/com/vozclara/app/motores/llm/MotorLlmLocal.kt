@@ -70,11 +70,20 @@ class MotorLlmLocal @Inject constructor(
      */
     @Volatile private var contextoCargado: Int = 0
 
-    /** Tokens de transcripción por petición de resumen. */
-    val maxTokensEntrada: Int get() = tokensContexto - 3_000
+    /**
+     * Corrección 14: contexto máximo de [modeloId] (algunos modelos se exportaron con 4k: Ministral, LFM, Phi-4 mini).
+     * Por debajo de 8k se reservan 2.200 fichas en vez de 3.000 (la salida «Medio» y las instrucciones).
+     */
+    private fun maximoDe(modeloId: String?): Int =
+        modeloId?.let { modelos.modelo(it)?.contextoMax }?.takeIf { it > 0 }?.let { minOf(it, tokensContexto) } ?: tokensContexto
+
+    private fun reserva(maximo: Int) = if (maximo < MAX_TOKENS) 2_200 else 3_000
+
+    /** Tokens de transcripción por petición de resumen con [modeloId]. */
+    fun maxTokensEntrada(modeloId: String?): Int = maximoDe(modeloId).let { it - reserva(it) }
 
     /** Tokens de transcripción por pregunta del chat: 8k como mucho (con más, la primera palabra tarda demasiado). */
-    val maxTokensChat: Int get() = minOf(tokensContexto, MAX_TOKENS) - 3_000
+    fun maxTokensChat(modeloId: String?): Int = minOf(maximoDe(modeloId), MAX_TOKENS).let { it - reserva(it) }
 
     private fun ramTotal(): Long = runCatching {
         val am = contexto.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
@@ -98,7 +107,7 @@ class MotorLlmLocal @Inject constructor(
             withContext(Dispatchers.IO) {
                 val medida = etapa.takeIf { it.isNotBlank() }?.let { com.vozclara.app.comun.RegistroRendimiento.empezar(contexto, it) }
                 val necesarias = fichasNecesarias(pet)
-                val maximoAntes = tokensContexto
+                val maximoAntes = maximoDe(modeloId)
                 val tCarga = System.nanoTime()
                 val yaCargado = modeloCargado == modeloId
                 val m = try {
@@ -116,8 +125,9 @@ class MotorLlmLocal @Inject constructor(
                 }
                 // Medida.terminar solo escribe la primera vez: este finally cierra los caminos no previstos (createConversation…).
                 try {
+                val extra = modelos.modelo(modeloId)?.sistemaExtra.orEmpty()
                 val config = ConversationConfig(
-                    systemInstruction = Contents.of(pet.sistema),
+                    systemInstruction = Contents.of(if (extra.isBlank()) pet.sistema else pet.sistema.trimEnd() + "\n" + extra),
                     samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = (pet.temperatura ?: 0.3f).toDouble(), seed = 0),
                     maxOutputToken = pet.maxTokensSalida,
                 )
@@ -135,7 +145,7 @@ class MotorLlmLocal @Inject constructor(
                             if (fin.isCompleted) return
                             if (tPrimero == 0L) tPrimero = System.nanoTime()
                             val t = synchronized(texto) { texto.append(textoDe(message)).toString() }
-                            runCatching { alTexto(t) }
+                            runCatching { alTexto(ApisLlm.quitarRazonamiento(t).trimStart()) }
                         }
                         override fun onDone() { fin.complete(null) }
                         override fun onError(throwable: Throwable) { fin.complete(throwable) }
@@ -236,8 +246,12 @@ class MotorLlmLocal @Inject constructor(
      */
     private fun cargar(modeloId: String, necesarias: Int, salida: Int, alCargar: () -> Unit): Engine {
         // Si el usuario cambió «Generación acelerada», se recarga para que el cambio valga ya (no solo tras el reposo).
-        val quiereMtp = com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp
-        val objetivo = contextoPara(necesarias, tokensContexto)
+        // Corrección 14: MTP solo con los modelos que traen borrador (Gemma 4); en los demás fallaría siempre y,
+        // tras el fallo, se desactivaba para Gemma el resto de la sesión.
+        val admiteMtp = modelos.modelo(modeloId)?.mtp == true
+        val quiereMtp = com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp && admiteMtp
+        val maximo = maximoDe(modeloId)
+        val objetivo = contextoPara(necesarias, maximo)
         motor?.takeIf { modeloCargado == modeloId && mtpPedido == quiereMtp && !recargar(contextoCargado, objetivo, necesarias, salida) }?.let { return it }
         // Parakeet guardado y libre: se suelta antes (≈0,7 GB) para dejar sitio a Gemma.
         parakeet.liberar()
@@ -255,9 +269,9 @@ class MotorLlmLocal @Inject constructor(
         var ultimo: Throwable? = null
         // Con más de 8k, primero se prueba cada aceleración con ese tamaño y después con 8k (antes de pasar a la CPU).
         // Revisión c23: también con 4k/6k, si la GPU no lo admite, se prueba 8k antes de pasar a la CPU.
-        val tamanos = listOf(objetivo, MAX_TOKENS).distinct()
+        val tamanos = listOf(objetivo, minOf(MAX_TOKENS, maximo)).distinct()
         // Bloque 4: decodificación especulativa con el drafter MTP del modelo; si no carga con ella, sin ella.
-        val conMtp = if (com.vozclara.app.trabajos.Condiciones.rendimiento.mtp && !sinMtp) listOf(true, false) else listOf(false)
+        val conMtp = if (quiereMtp) listOf(true, false) else listOf(false)
         for ((nombre, b) in intentos) {
           // MTP solo se descarta si falla con todos los tamaños de una aceleración (no por un fallo de memoria con 16k).
           var mtpCargo = false
@@ -287,7 +301,7 @@ class MotorLlmLocal @Inject constructor(
             }
           }
           // Falló con MTP en todos los tamaños de esta aceleración: no se reintenta con MTP en la sesión (cada intento tarda).
-          if (Condiciones.rendimiento.mtp && !mtpCargo) sinMtp = true
+          if (quiereMtp && !mtpCargo) sinMtp = true
         }
         throw IllegalStateException(NO_CARGA, ultimo)
     }

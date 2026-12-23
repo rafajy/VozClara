@@ -192,6 +192,7 @@ object TextosModelo {
             "sin_puntuacion" in n -> stringResource(R.string.nota_sin_puntuacion) to false
             "sin_tiempos" in n -> stringResource(R.string.nota_sin_tiempos) to false
             "licencia_nc" in n -> stringResource(R.string.nota_licencia_nc) to false
+            "contexto_corto" in n -> stringResource(R.string.nota_contexto_corto) to false
             else -> null
         }
     }
@@ -207,6 +208,9 @@ object TextosModelo {
             "sin_puntuacion" -> stringResource(R.string.nota_sin_puntuacion)
             "sin_tiempos" -> stringResource(R.string.nota_sin_tiempos)
             "licencia_nc" -> stringResource(R.string.nota_licencia_nc)
+            // Corrección 14: modelos de resumen y de hablantes.
+            "contexto_corto" -> stringResource(R.string.nota_contexto_corto)
+            "solo_ingles" -> stringResource(R.string.nota_solo_ingles)
             else -> null
         }
     }

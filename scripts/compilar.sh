@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Genera el APK (sin móvil) y cuenta la compilación. Máximo 30 (el usuario levantó el límite de 20 el 2026-12-17).
+# Genera el APK (sin móvil) y cuenta la compilación. Máximo 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23).
 # Uso: scripts/compilar.sh <FASE> "<título>" [--release] [--reserva "motivo"]
 set -uo pipefail
 cd "$(dirname "$0")/.."
 [ -f .entorno ] && . ./.entorno
-LIMITE=30; REG=docs/REGISTRO_COMPILACIONES.md
+LIMITE=40; REG=docs/REGISTRO_COMPILACIONES.md
 FASE="${1:?Falta la fase}"; TITULO="${2:?Falta el título}"; shift 2
 RELEASE=0; RESERVA=""
 while [ $# -gt 0 ]; do case "$1" in --release) RELEASE=1 ;; --reserva) RESERVA="${2:-sin motivo}"; shift ;; esac; shift; done

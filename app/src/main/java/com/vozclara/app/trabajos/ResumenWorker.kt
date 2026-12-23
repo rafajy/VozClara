@@ -209,14 +209,14 @@ class ResumenWorker @AssistedInject constructor(
         val id = inputData.getLong(CLAVE_RESUMEN, -1)
         // El tamaño de los trozos depende del contexto con que cargue Gemma, que solo se sabe al cargarlo: si no pudo
         // usar el grande (16k) y se quedó en 8k, los trozos ya hechos no caben y se repite una vez con el límite real.
-        val limite = local.maxTokensEntrada
+        val limite = local.maxTokensEntrada(modeloId)
         return try {
             resumidor(limite).resumir(p, lineas, propia, ::informar) { escribir(id, it) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (local.maxTokensEntrada >= limite) throw e
-            resumidor(local.maxTokensEntrada).resumir(p, lineas, propia, ::informar) { escribir(id, it) }
+            if (local.maxTokensEntrada(modeloId) >= limite) throw e
+            resumidor(local.maxTokensEntrada(modeloId)).resumir(p, lineas, propia, ::informar) { escribir(id, it) }
         }
     }
 

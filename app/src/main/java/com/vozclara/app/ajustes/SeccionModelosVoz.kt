@@ -68,6 +68,12 @@ class ModelosVozViewModel @Inject constructor(
 ) : ViewModel() {
     /** Huella de voz para reconocer hablantes (fase 08). */
     val huella: ModeloWhisper? get() = gestor.huella
+    /** Corrección 14: todas las huellas y segmentaciones del catálogo; se elige cuál usar. */
+    val huellas: List<ModeloWhisper> get() = com.vozclara.app.motores.modelos.CatalogoModelos.huellas(gestor.catalogo)
+    val segmentaciones: List<ModeloWhisper> get() = com.vozclara.app.motores.modelos.CatalogoModelos.segmentaciones(gestor.catalogo)
+    fun segmentacionActual(): String? = gestor.segmentacion?.id
+    fun usarHuella(id: String) = global.cambiarTranscripcion { it.copy(hablantes = it.hablantes.copy(huella = id)) }
+    fun usarSegmentacion(id: String?) = global.cambiarTranscripcion { it.copy(hablantes = it.hablantes.copy(segmentacion = id)) }
     val voces = hablantes.observarVoces()
     fun borrarVoz(v: VozConocida) { viewModelScope.launch { hablantes.borrarVoz(v.id) } }
 
@@ -200,7 +206,7 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                 ficha(m, false, false, stringResource(R.string.modelo_huella_detalle, Formato.tamano(contexto, m.bytes)))
             }
         }
-        if (soloHablantes) vm.huella?.let { h ->
+        if (soloHablantes) {
             item {
                 Text(
                     stringResource(R.string.modelos_hablantes_titulo),
@@ -213,10 +219,48 @@ fun SeccionModelosVoz(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: NubeVie
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
-            item(key = h.id) {
+            // Corrección 14: varias huellas de voz; la marcada como predeterminada es la que se usa (si está descargada).
+            val huellaActual = vm.huella?.id
+            items(vm.huellas, key = { "huella_" + it.id }) { h ->
                 TarjetaModelo(
-                    m = h, estado = estados[h.id] ?: EstadoModelo.NoDescargado, esPredeterminado = false, esHuella = true,
-                    alDescargar = { vm.descargar(h.id) }, alCancelar = { vm.cancelar(h.id) }, alBorrar = { borrar = h }, alPredeterminado = {},
+                    m = h, estado = estados[h.id] ?: EstadoModelo.NoDescargado, esPredeterminado = h.id == huellaActual && ajustes != null,
+                    alDescargar = { vm.descargar(h.id) }, alCancelar = { vm.cancelar(h.id) }, alBorrar = { borrar = h },
+                    alPredeterminado = { vm.usarHuella(h.id) }, detalle = com.vozclara.app.comun.TextosModelo.detalle(h),
+                    plegable = true, notas = com.vozclara.app.comun.TextosModelo.notas(h),
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.modelos_segmentacion_titulo),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.modelos_segmentacion_desc),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                val incluida = vm.segmentacionActual() == null && ajustes != null
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(incluida, role = Role.RadioButton) { vm.usarSegmentacion(null) }
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = incluida, onClick = null)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(stringResource(R.string.labh_pyannote), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.labh_pyannote_detalle), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            val segActual = vm.segmentacionActual()
+            items(vm.segmentaciones, key = { "seg_" + it.id }) { sg ->
+                TarjetaModelo(
+                    m = sg, estado = estados[sg.id] ?: EstadoModelo.NoDescargado, esPredeterminado = sg.id == segActual,
+                    alDescargar = { vm.descargar(sg.id) }, alCancelar = { vm.cancelar(sg.id) }, alBorrar = { borrar = sg },
+                    alPredeterminado = { vm.usarSegmentacion(sg.id) }, detalle = com.vozclara.app.comun.TextosModelo.detalle(sg),
+                    plegable = true, notas = com.vozclara.app.comun.TextosModelo.notas(sg),
                 )
             }
             item {

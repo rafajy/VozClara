@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "verificado": "2026-12-22",
+  "verificado": "2026-12-23",
   "whisper": [
     {
       "id": "ggml-base-q8_0",
@@ -513,7 +513,53 @@
       "precision": 4,
       "velocidad": 4,
       "ramMb": 150,
-      "predeterminado": true
+      "predeterminado": true,
+      "wer": 37.4
+    },
+    {
+      "id": "wespeaker-campplus-lm",
+      "nombre": "Huella de voz CAM++ LM (WeSpeaker)",
+      "calidad": "PRECISO",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++_LM.onnx",
+      "bytes": 29281678,
+      "sha256": "0be5daa2973ccf935ff75016ac908e78a2b8bba6b0d92a4d51474a6f4e767704",
+      "precision": 5,
+      "velocidad": 4,
+      "ramMb": 160,
+      "wer": 30.6,
+      "notas": [
+        "solo_ingles"
+      ]
+    },
+    {
+      "id": "campplus-sv-en-voxceleb",
+      "nombre": "Huella de voz CAM++ VoxCeleb (3D-Speaker)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+      "bytes": 29596979,
+      "sha256": "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+      "precision": 5,
+      "velocidad": 4,
+      "ramMb": 160,
+      "wer": 30.9,
+      "notas": [
+        "solo_ingles"
+      ]
+    },
+    {
+      "id": "wespeaker-resnet34-lm",
+      "nombre": "Huella de voz ResNet34 LM (WeSpeaker)",
+      "calidad": "PRECISO",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx",
+      "bytes": 26530589,
+      "sha256": "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+      "precision": 5,
+      "velocidad": 3,
+      "ramMb": 200,
+      "wer": 30.9,
+      "notas": [
+        "solo_ingles"
+      ]
     }
   ],
   "mejora": [
@@ -552,7 +598,8 @@
       "precision": 3,
       "velocidad": 4,
       "ramMb": 1800,
-      "predeterminado": true
+      "predeterminado": true,
+      "mtp": true
     },
     {
       "id": "gemma-4-E4B-it",
@@ -563,7 +610,35 @@
       "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
       "precision": 4,
       "velocidad": 3,
-      "ramMb": 3000
+      "ramMb": 3000,
+      "mtp": true
+    },
+    {
+      "id": "qwen3-1.7b",
+      "nombre": "Qwen3 1.7B",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "bytes": 977184032,
+      "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+      "precision": 2,
+      "velocidad": 5,
+      "ramMb": 1300,
+      "sistemaExtra": " /no_think"
+    },
+    {
+      "id": "ministral-3-3b",
+      "nombre": "Ministral 3 3B (Mistral)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512/resolve/main/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
+      "bytes": 2342895616,
+      "sha256": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1",
+      "precision": 3,
+      "velocidad": 3,
+      "ramMb": 2600,
+      "contextoMax": 4096,
+      "notas": [
+        "contexto_corto"
+      ]
     }
   ],
   "vivo": [

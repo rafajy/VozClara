@@ -40,7 +40,10 @@ sealed interface EstadoModelo {
  * Los modelos viven en `files/modelos/whisper/<id>.bin`; la descarga parcial en `<id>.bin.parcial`.
  */
 @Singleton
-class GestorModelos @Inject constructor(@ApplicationContext private val contexto: Context) {
+class GestorModelos @Inject constructor(
+    @ApplicationContext private val contexto: Context,
+    private val global: com.vozclara.app.comun.EstadoGlobal,
+) {
     val catalogo: Catalogo by lazy { CatalogoModelos.leer(contexto) }
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val trabajo by lazy { WorkManager.getInstance(contexto) }
@@ -93,7 +96,17 @@ class GestorModelos @Inject constructor(@ApplicationContext private val contexto
     fun modelo(id: String): ModeloWhisper? = catalogo.todos.firstOrNull { it.id == id }
 
     /** Huella de voz para hablantes (null si el catálogo no trae ninguna). */
-    val huella: ModeloWhisper? get() = CatalogoModelos.huellaPredeterminada(catalogo)
+    val huella: ModeloWhisper? get() =
+        global.ajustes.value?.transcripcion?.hablantes?.huella?.let { modelo(it) }
+            ?.takeIf { it in catalogo.hablantes && !it.esSegmentacion && instalado(it.id) }
+            ?: CatalogoModelos.huellaPredeterminada(catalogo)
+
+    /** Corrección 14: segmentación de hablantes elegida y descargada (null = la pyannote 3.0 incluida en la app). */
+    val segmentacion: ModeloWhisper? get() =
+        global.ajustes.value?.transcripcion?.hablantes?.segmentacion?.let { modelo(it) }?.takeIf { it.esSegmentacion && instalado(it.id) }
+
+    /** Archivo ONNX de un modelo de paquete (segmentación Reverb): [ModeloWhisper.archivoPrincipal] dentro de su carpeta. */
+    fun archivoPrincipal(m: ModeloWhisper): File = if (m.archivoPrincipal.isBlank()) archivo(m.id) else File(archivo(m.id), m.archivoPrincipal)
 
     /** Un modelo está instalado si su archivo existe y mide lo que dice el catálogo. */
     fun instalado(id: String): Boolean {

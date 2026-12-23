@@ -1,8 +1,8 @@
 # Registro de compilaciones
 
-Límite: 30 (16 planificadas + 4 de reserva; el usuario levantó el de 20 el 2026-12-17). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
+Límite: 40 (16 planificadas + 4 de reserva; el usuario lo levantó de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=29
+CONTADOR=30
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -35,3 +35,4 @@ CONTADOR=29
 | 27 | 2026-12-22 13:02 | 16 | Corrección 11: modelos nuevos en vivo y de grabación, laboratorio de modelos, KleidiAI, selectores — RESERVA: Corrección 11 pedida por el usuario: modelos nuevos, laboratorio y aceleración | VozClara_c27_fase16.apk | sí | OK |
 | 28 | 2026-12-22 14:17 | 16 | Corrección 12: laboratorio de modelos visible y sin fallos, Moonshine, memoria y revisión de c27 — RESERVA: Corrección 12 pedida por el usuario: el laboratorio de modelos no hacía nada al evaluar | VozClara_c28_fase16.apk | sí | OK |
 | 29 | 2026-12-22 19:44 | 16 | Corrección 13: laboratorio con escucha del trozo y referencia corregible para reevaluar — RESERVA: Corrección 13 pedida por el usuario: escuchar el trozo y corregir la referencia del laboratorio | VozClara_c29_fase16.apk | sí | OK |
+| 30 | 2026-12-23 13:56 | 16 | Corrección 14: laboratorios en primer plano, de hablantes y de resúmenes; más modelos — RESERVA: corrección 14: evaluación en primer plano, laboratorio de hablantes y de resúmenes, huellas y modelos de lenguaje nuevos | VozClara_c30_fase16.apk | sí | OK |

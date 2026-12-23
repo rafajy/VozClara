@@ -707,7 +707,9 @@
     <string name="solapamiento_dominante">Asignar a la voz dominante</string>
     <string name="solapamiento_varios">Marcar «Varios»</string>
     <string name="modelos_hablantes_titulo">Hablantes</string>
-    <string name="modelos_hablantes_desc">Para reconocer quién habla en el móvil. La segmentación ya viene con la app; la huella de voz se descarga una vez.</string>
+    <string name="modelos_hablantes_desc">Para reconocer quién habla en el móvil. La huella de voz distingue unas voces de otras: descarga una o varias y marca la que quieres usar (compáralas en Ajustes › Laboratorio de modelos › Hablantes). Las voces conocidas se guardan con la huella con la que se registraron: si cambias de huella, vuelve a registrarlas.</string>
+    <string name="modelos_segmentacion_titulo">Segmentación</string>
+    <string name="modelos_segmentacion_desc">Encuentra dónde habla alguien y dónde cambia la voz. Pyannote 3.0 ya viene con la app.</string>
     <string name="modelo_huella_detalle">Huella de voz · %1$s</string>
     <string name="voces_conocidas_titulo">Voces conocidas</string>
     <string name="voces_conocidas_vacio">Aún no hay voces guardadas. En Texto, toca el nombre de un hablante › «Guardar como voz conocida».</string>
@@ -1135,7 +1137,7 @@
     <string name="resumen_aviso_entrena">Aviso: en su plan gratuito, %1$s puede usar el texto para entrenar sus modelos.</string>
     <string name="resumen_usara_local">Se hará en el móvil con %1$s (sin enviar nada).</string>
     <string name="resumen_usara_nube">Se enviará el texto a %1$s.</string>
-    <string name="resumen_falta_modelo">Para resumir sin conexión hay que descargar Gemma (≈2,5 GB) en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
+    <string name="resumen_falta_modelo">Para resumir sin conexión hay que descargar un modelo de lenguaje (Gemma 4 E2B, ≈2,5 GB, u otro) en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
     <string name="resumen_nube_sin_claves">No hay ningún servicio de resumen en la nube conectado. Conecta uno gratuito (Gemini, Groq, Mistral, OpenRouter o Cloudflare) en Ajustes › Modelos de resumen, o elige «En el móvil».</string>
     <string name="resumen_nube_agotados">Los servicios conectados han agotado su cupo de hoy. Prueba mañana, conecta otro o resume en el móvil.</string>
     <string name="resumen_nube_solo_local">Está activado el modo solo local: no se envía nada a la nube. Elige «En el móvil».</string>
@@ -1164,12 +1166,12 @@
     <string name="resumen_error_titulo">No se pudo resumir «%1$s»</string>
     <string name="resumen_error_sin_texto">El audio no tiene transcripción.</string>
     <string name="resumen_error_vacio">El modelo no devolvió ningún texto.</string>
-    <string name="resumen_error_falta_modelo">Falta el modelo Gemma: descárgalo en Ajustes › Modelos de resumen.</string>
-    <string name="resumen_error_no_carga">No se pudo cargar Gemma en este móvil (ni en GPU ni en CPU).</string>
+    <string name="resumen_error_falta_modelo">Falta el modelo de lenguaje: descárgalo en Ajustes › Modelos de resumen.</string>
+    <string name="resumen_error_no_carga">No se pudo cargar el modelo de lenguaje en este móvil (ni en GPU ni en CPU).</string>
     <string name="resumen_error_memoria">No hay memoria suficiente para el modelo. Cierra otras apps o usa la nube.</string>
     <string name="resumen_error_generico">No se pudo hacer el resumen.</string>
     <string name="resumen_etapa_esperando">Esperando a que termine otro resumen…</string>
-    <string name="resumen_etapa_cargando">Cargando Gemma…</string>
+    <string name="resumen_etapa_cargando">Cargando el modelo de lenguaje…</string>
     <string name="resumen_etapa_generando">Generando el resumen…</string>
     <string name="resumen_etapa_parte">Resumiendo la parte %1$d de %2$d…</string>
     <string name="resumen_etapa_final">Uniendo los resúmenes de las partes…</string>
@@ -1207,7 +1209,7 @@
     <string name="resumen_el_puntos">Puntos clave con su momento</string>
     <string name="resumen_el_palabras">Palabras clave</string>
     <string name="modelos_resumen_local_titulo">En el móvil (sin conexión)</string>
-    <string name="modelos_resumen_local_desc">Gemma resume y responde sin enviar nada a internet. Usa la GPU si el móvil lo permite.</string>
+    <string name="modelos_resumen_local_desc">El modelo elegido (Gemma, Qwen, Ministral…) resume y responde sin enviar nada a internet. Usa la GPU si el móvil lo permite. Compáralos en Ajustes › Laboratorio de modelos › Resúmenes.</string>
     <string name="modelo_llm_detalle">%1$s · recomendado para la mayoría de móviles (este tiene %2$s GB de RAM)</string>
     <string name="modelo_llm_detalle_grande">%1$s · más preciso y más lento; para móviles con 12 GB de RAM o más (este tiene %2$s GB)</string>
     <string name="modelos_resumen_nube_titulo">Servicios de nube para resumir y chatear</string>
@@ -1237,13 +1239,13 @@
     <string name="chat_enviar">Enviar pregunta</string>
     <string name="chat_parar">Parar la respuesta</string>
     <string name="chat_pensando">Pensando…</string>
-    <string name="chat_en_cola">En cola: Gemma termina antes otro trabajo…</string>
+    <string name="chat_en_cola">En cola: el modelo del móvil termina antes otro trabajo…</string>
     <string name="chat_vaciar">Borrar conversación</string>
     <string name="chat_vaciar_titulo">¿Borrar la conversación?</string>
     <string name="chat_vaciar_desc">Se borran todas las preguntas y respuestas de este audio.</string>
-    <string name="chat_usara_local">Responde Gemma en el móvil (%1$s), sin enviar nada.</string>
+    <string name="chat_usara_local">Responde el modelo del móvil (%1$s), sin enviar nada.</string>
     <string name="chat_usara_nube">Se enviará el texto a %1$s para responder.</string>
-    <string name="chat_falta_modelo">Para preguntar sin conexión hay que descargar Gemma en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
+    <string name="chat_falta_modelo">Para preguntar sin conexión hay que descargar un modelo de lenguaje en Ajustes › Modelos de resumen. También puedes conectar un servicio gratuito.</string>
     <string name="chat_error_sin_texto">El audio ya no tiene transcripción.</string>
     <string name="chat_error_vacio">El modelo no devolvió ninguna respuesta. Prueba a preguntar de otra forma.</string>
     <string name="chat_error_generico">No se pudo responder. Inténtalo de nuevo.</string>
@@ -1300,7 +1302,7 @@
     <string name="rend_kleidiai">Núcleos KleidiAI en Whisper</string>
     <string name="rend_kleidiai_desc">Cálculo optimizado por ARM para este procesador. En el Dimensity 8400 no se midió ganancia con Whisper; compáralo en Ajustes › Laboratorio de modelos. Desactívalo si Whisper falla o da texto extraño.</string>
     <string name="rend_mtp">Generación acelerada</string>
-    <string name="rend_mtp_desc">Gemma escribe varias palabras por paso (decodificación especulativa). Desactívalo si los resúmenes fallan o salen raros.</string>
+    <string name="rend_mtp_desc">Gemma 4 escribe varias palabras por paso (decodificación especulativa; los demás modelos no la tienen). Desactívalo si los resúmenes fallan o salen raros.</string>
     <string name="rend_cuando">Cuándo procesar</string>
     <string name="rend_solo_cargando">Procesar solo cargando</string>
     <string name="rend_solo_cargando_desc">Tratar, transcribir y resumir esperan a que el móvil esté enchufado.</string>
@@ -1314,7 +1316,7 @@
     <string name="rend_descargas_wifi">Descargar modelos solo con Wi‑Fi</string>
     <string name="rend_descargas_wifi_desc">Las descargas esperan a una red sin límite de datos.</string>
     <string name="rend_simultaneos">Máximo de trabajos simultáneos</string>
-    <string name="rend_simultaneos_desc">Resúmenes en la nube a la vez. Las transcripciones y Gemma van siempre de una en una.</string>
+    <string name="rend_simultaneos_desc">Resúmenes en la nube a la vez. Las transcripciones y el modelo del móvil van siempre de una en una.</string>
 
     <string name="rend_largos">Trabajos largos</string>
     <string name="rend_largos_desc">Con la pantalla apagada, Android puede dar a la app menos núcleos, o más lentos, y algunos móviles la frenan para ahorrar batería: una transcripción de una hora puede tardar varias veces más que con la app en pantalla. El registro de rendimiento (Diagnóstico) muestra la velocidad real de cada trabajo.</string>
@@ -1540,7 +1542,7 @@
     <string name="diag_guia_desc">Cómo funciona cada pantalla y cada modo.</string>
     <string name="diag_acerca">Acerca de y licencias</string>
     <string name="diag_acerca_desc">Versión y software de código abierto.</string>
-    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Modelos Whisper (OpenAI) — MIT\n• Parakeet TDT 0.6B v3 (NVIDIA) — CC BY 4.0\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
+    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Qwen3, Ministral 3, huellas WeSpeaker y 3D-Speaker — Apache 2.0 / CC BY 4.0\n• Modelos Whisper (OpenAI) — MIT\n• Parakeet TDT 0.6B v3 (NVIDIA) — CC BY 4.0\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
 
     <plurals name="aviso_flujo_en_marcha">
         <item quantity="one">%1$d audio en la cola. Sigue el avance en Trabajos.</item>
@@ -1594,7 +1596,7 @@
     <string name="modelos_pestana_nube">Nube</string>
     <string name="modelos_grabacion_desc">Para transcribir grabaciones e importados. El error es el medido con frases leídas en español (cuanto menos, mejor); la velocidad, de 1 a 5.</string>
     <string name="ajustes_evaluacion">Laboratorio de modelos</string>
-    <string name="ajustes_evaluacion_desc">Compara modelos de grabación y en vivo con tus grabaciones</string>
+    <string name="ajustes_evaluacion_desc">Compara modelos de transcripción, hablantes y resúmenes con tus grabaciones</string>
     <string name="eval_desc">Se toma un trozo al azar con voz continua (sin silencios de más de 2 s) de la grabación elegida y se transcribe con cada modelo. El error se calcula frente al modelo de grabación más preciso del lote. Todo queda en el registro, con las temperaturas al terminar cada prueba.</string>
     <string name="eval_sin_grabaciones">No hay grabaciones. Graba o importa un audio primero.</string>
     <string name="eval_grabacion">Grabación</string>
@@ -1609,6 +1611,7 @@
     <string name="eval_simulacion">Cómo llega el audio a los modelos en vivo</string>
     <string name="eval_sim_directo">Directo, a ritmo real (como desde el micrófono)</string>
     <string name="eval_sim_altavoz">Por el altavoz y el micrófono del móvil</string>
+    <string name="eval_sim_altavoz_aviso">Deja la app abierta mientras evalúa: si sales, Android corta el micrófono.</string>
     <string name="eval_repaso">Repaso con Parakeet en vivo</string>
     <string name="eval_repaso_desc">Como en la app: cada frase se vuelve a transcribir con Parakeet. Desactívalo para medir el modelo en vivo solo.</string>
     <string name="eval_empezar">Evaluar</string>
@@ -1660,4 +1663,88 @@
     <string name="eval_referencia_corregida">Referencia corregida a mano: los errores de abajo se calculan frente a ella.</string>
     <string name="eval_reevaluar">Reevaluar precisión</string>
     <string name="eval_restaurar_referencia">Volver al texto del modelo</string>
+    <!-- Corrección 14: servicio en primer plano de los laboratorios -->
+    <string name="lab_servicio_titulo">Laboratorio evaluando</string>
+    <plurals name="lab_servicio_mas">
+        <item quantity="one">y %1$d laboratorio más</item>
+        <item quantity="other">y %1$d laboratorios más</item>
+    </plurals>
+    <!-- Corrección 14: laboratorios de hablantes y de resúmenes -->
+    <string name="nota_contexto_corto">Contexto corto (4k): resume los audios largos en más partes y tarda más.</string>
+    <string name="nota_solo_ingles">Entrenado con voces en inglés: con otras lenguas puede separar peor.</string>
+    <string name="lab_pestana_transcripcion">Transcripción</string>
+    <string name="lab_pestana_hablantes">Hablantes</string>
+    <string name="lab_pestana_resumenes">Resúmenes</string>
+    <string name="lab_hablantes">Laboratorio de hablantes</string>
+    <string name="lab_resumenes">Laboratorio de resúmenes</string>
+    <string name="labh_desc">Reconoce los hablantes de un trozo al azar de una grabación con cada combinación de huella de voz y segmentación, y compara el tiempo, cuántas voces encuentra y cuánto se aparta de la referencia. Sigue en marcha aunque salgas de la app.</string>
+    <string name="labh_reales">Personas que hablan de verdad en el trozo</string>
+    <string name="labh_no_se">No lo sé</string>
+    <string name="labh_fijar">Agrupar en ese número exacto</string>
+    <string name="labh_fijar_desc">Mide solo lo bien que separa las voces, sin que influya cuántas cree que hay.</string>
+    <string name="labh_preajuste">Detección</string>
+    <string name="labh_ref_switch">Comparar con la transcripción guardada</string>
+    <string name="labh_ref_switch_desc">Si la grabación tiene hablantes (corrígelos antes en Texto para que sean exactos), se usan como referencia. Si no, la referencia es el primer resultado. Frente a la transcripción solo cuenta la confusión entre voces (sus tramos incluyen las pausas).</string>
+    <string name="labh_huellas">Huellas de voz</string>
+    <string name="labh_sin_huellas">No hay huellas de voz descargadas: descárgalas en Ajustes › Modelos de hablantes.</string>
+    <string name="labh_segmentaciones">Segmentación (dónde cambia de voz)</string>
+    <string name="labh_pyannote">Pyannote 3.0</string>
+    <string name="labh_pyannote_detalle">Incluida en la app · 1,5 MB</string>
+    <string name="labh_ref_transcripcion">hablantes de la transcripción guardada</string>
+    <string name="labh_reales_valor">Personas reales: %1$d</string>
+    <string name="labh_referencia">Referencia: %1$s</string>
+    <string name="labh_volver_transcripcion">Volver a la transcripción como referencia</string>
+    <string name="labh_hablantes">hablantes: %1$d</string>
+    <string name="labh_hablantes_de">hablantes: %1$d de %2$d</string>
+    <string name="labh_turnos">turnos: %1$d</string>
+    <string name="labh_es_referencia">referencia</string>
+    <string name="labh_discrepancia">discrepancia %1$s %%</string>
+    <string name="labh_linea_desc">Hablantes en el tiempo de %1$s: %2$d voces</string>
+    <string name="labh_usar_referencia">Usar como referencia</string>
+    <string name="labr_desc">Resume un trozo de la transcripción de una grabación con cada modelo elegido y compara el tiempo, la extensión, los términos clave que recoge y las palabras que no salen en el audio. Un modelo juez puede puntuarlos y tú puedes valorarlos con estrellas. Sigue en marcha aunque salgas de la app.</string>
+    <string name="labr_sin_grabaciones">No hay grabaciones transcritas: transcribe alguna primero.</string>
+    <string name="labr_minutos">Minutos de transcripción</string>
+    <string name="labr_entera">Entera</string>
+    <string name="labr_tipo">Tipo de resumen</string>
+    <string name="labr_extension">Extensión</string>
+    <string name="labr_locales">Modelos del móvil</string>
+    <string name="labr_sin_locales">No hay modelos de resumen descargados: descárgalos en Ajustes › Modelos de resumen.</string>
+    <string name="labr_nube">Servicios en la nube</string>
+    <string name="labr_sin_nube">No hay servicios de resumen con clave (o está activado el modo solo local).</string>
+    <string name="labr_nube_aviso">Los servicios en la nube que marques recibirán el texto del trozo.</string>
+    <string name="labr_nube_detalle">En la nube</string>
+    <string name="labr_juez">Modelo juez (opcional)</string>
+    <string name="labr_sin_juez">Sin juez</string>
+    <string name="labr_juez_desc">Puntúa de 0 a 10 cada resumen frente a la transcripción: fidelidad, cobertura, claridad y nota global. Un modelo grande juzga mejor.</string>
+    <string name="labr_juzgando">Juez: %1$s</string>
+    <string name="labr_juez_fallo">El juez no respondió.</string>
+    <string name="labr_juez_sistema">Eres un evaluador estricto de resúmenes en español. Compara el resumen con la transcripción y puntúa de 0 a 10: fidelidad (no inventa ni tergiversa nada), cobertura (recoge lo importante), claridad (se entiende y está bien escrito) y global. Responde solo con estas cinco líneas:
+fidelidad: N
+cobertura: N
+claridad: N
+global: N
+comentario: una frase con el principal fallo o acierto</string>
+    <string name="labr_juez_usuario">TRANSCRIPCIÓN:
+%1$s
+
+RESUMEN A EVALUAR:
+%2$s</string>
+    <string name="labr_error_sin_texto">La grabación no tiene una transcripción terminada.</string>
+    <string name="labr_error_nube">la nube no respondió (%1$s)</string>
+    <string name="labr_terminos">Términos clave del trozo: %1$s</string>
+    <string name="labr_llamadas">llamadas: %1$d</string>
+    <string name="labr_primer_texto">primer texto a los %1$s s</string>
+    <string name="labr_fichas">≈%1$s fichas/s</string>
+    <string name="labr_palabras">palabras: %1$d (pedidas ≈%2$d)</string>
+    <string name="labr_cobertura">cobertura %1$s %%</string>
+    <string name="labr_ajena">ajenas %1$s %%</string>
+    <string name="labr_notas_juez">Juez: %1$s</string>
+    <string name="labr_nota_fidelidad">fidelidad %1$d</string>
+    <string name="labr_nota_cobertura">cobertura %1$d</string>
+    <string name="labr_nota_claridad">claridad %1$d</string>
+    <string name="labr_nota_global">global %1$d</string>
+    <string name="labr_sin_texto">(sin texto)</string>
+    <string name="labr_ajenas">No salen en el audio: %1$s</string>
+    <string name="labr_tu_nota">Tu nota</string>
+    <string name="labr_estrellas">%1$d de 5 estrellas</string>
 </resources>

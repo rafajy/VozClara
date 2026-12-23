@@ -27,6 +27,10 @@ data class AjustesHablantes(
     val turnoMinimoMs: Long? = null,
     val solapamiento: Solapamiento = Solapamiento.DOMINANTE,
     val reconocerConocidas: Boolean = true,
+    /** Corrección 14: huella de voz elegida en Ajustes › Modelos de hablantes (null = la predeterminada). */
+    val huella: String? = null,
+    /** Corrección 14: segmentación elegida (null = pyannote 3.0, incluida en la app). */
+    val segmentacion: String? = null,
 )
 
 /** Opciones resueltas que recibe el motor de hablantes. */
@@ -45,6 +49,12 @@ data class OpcionesHablantes(
     val solapamiento: Solapamiento = Solapamiento.DOMINANTE,
     val reconocerConocidas: Boolean = true,
     val hilos: Int = 4,
+    /**
+     * Corrección 14 (laboratorio de hablantes): huella y segmentación concretas. null = las de Ajustes;
+     * [MotorHablantesLocal.SEGMENTACION_INCLUIDA] = la pyannote 3.0 de la app.
+     */
+    val huella: String? = null,
+    val segmentacion: String? = null,
 )
 
 /**

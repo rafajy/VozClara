@@ -24,7 +24,7 @@ media3 = "1.11.1"
 work = "2.12.0"
 okhttp = "5.5.1"
 # LiteRT-LM (resumen y chat en el móvil con Gemma), Google Maven, verificada 2026-12-16.
-litertlm = "0.20.1"
+litertlm = "0.21.0"
 
 [libraries]
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }

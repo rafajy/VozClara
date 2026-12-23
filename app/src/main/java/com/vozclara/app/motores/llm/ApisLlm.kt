@@ -127,7 +127,15 @@ object ApisLlm {
     }
 
     /** Algunos modelos abiertos devuelven su razonamiento entre `<think>…</think>` dentro del texto: se quita. */
-    fun quitarRazonamiento(t: String): String = t.replace(Regex("(?s)<think>.*?</think>"), "").replace(Regex("(?s)^.*?</think>"), "")
+    fun quitarRazonamiento(t: String): String = quitarCerca(t.replace(Regex("(?s)<think>.*?</think>"), "").replace(Regex("(?s)^.*?</think>"), ""))
+
+    /** Corrección 14: algunos modelos (Ministral) envuelven toda la respuesta en un bloque ```markdown … ```: se quita la cerca. */
+    fun quitarCerca(t: String): String {
+        val r = t.trimStart()
+        if (!r.startsWith("```")) return t
+        val sinInicio = r.substringAfter('\n', "")
+        return sinInicio.replace(Regex("\\n?```\\s*$"), "")
+    }
 
     private fun partes(texto: String): JsonArray = buildJsonArray { add(buildJsonObject { put("text", texto) }) }
     private fun mensaje(rol: String, texto: String) = buildJsonObject { put("role", rol); put("content", texto) }

@@ -187,10 +187,10 @@ class ResumenViewModel @Inject constructor(
     val version: StateFlow<Int> = _version.asStateFlow()
 
     private fun limiteDe(e: EleccionResumen): Int = when (e) {
-        is EleccionResumen.Local -> local.maxTokensEntrada
+        is EleccionResumen.Local -> local.maxTokensEntrada(e.modelo)
         // El troceado se calcula para quien responde: la estimación, para el primero de la cadena.
         is EleccionResumen.Nube -> e.cadena.firstOrNull()?.let { nube.catalogo.deResumen(it)?.maxTokensEntrada?.takeIf { m -> m > 0 } } ?: 30_000
-        else -> local.maxTokensEntrada
+        else -> local.maxTokensEntrada(null)
     }
 
     private fun partes(t: Transcripcion, e: EleccionResumen): Int {

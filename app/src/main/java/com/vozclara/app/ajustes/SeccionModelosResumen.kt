@@ -51,8 +51,11 @@ fun SeccionModelosResumen(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: Nub
         info.totalMem / 1_000_000_000.0
     }
     val predeterminado = vm.llmPredeterminadoDe(ajustes?.resumen?.modeloLocal)
-    // E4B solo con ≥ 12 GB de RAM (05_MODELOS_IA.md §3), salvo en Avanzado o si ya está descargado.
-    val modelos = vm.llm.filter { it.predeterminado || ramGb >= 11.0 || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado }
+    // Los que piden ≥ 2,5 GB de RAM (E4B, Qwen3 4B…) solo con ≥ 12 GB de RAM (05_MODELOS_IA.md §3), salvo en Avanzado o
+    // si ya están descargados.
+    val modelos = vm.llm.filter {
+        it.predeterminado || it.ramMb < 2_500 || ramGb >= 11.0 || modo.alMenos(ModoUso.AVANZADO) || estados[it.id] is EstadoModelo.Descargado
+    }
 
     LazyColumn(Modifier.fillMaxWidth()) {
         item {
@@ -71,10 +74,13 @@ fun SeccionModelosResumen(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: Nub
                 m = m, estado = estados[m.id] ?: EstadoModelo.NoDescargado, esPredeterminado = m.id == predeterminado,
                 alDescargar = { vm.descargar(m.id) }, alCancelar = { vm.cancelar(m.id) }, alBorrar = { borrar = m },
                 alPredeterminado = { vm.hacerLlmPredeterminado(m) },
-                detalle = stringResource(
-                    if (m.predeterminado) R.string.modelo_llm_detalle else R.string.modelo_llm_detalle_grande,
-                    Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb),
-                ),
+                detalle = when {
+                    m.predeterminado -> stringResource(R.string.modelo_llm_detalle, Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb))
+                    m.ramMb >= 2_500 -> stringResource(R.string.modelo_llm_detalle_grande, Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb))
+                    else -> com.vozclara.app.comun.TextosModelo.detalle(m)
+                },
+                // Corrección 14: con varios modelos, fichas plegables con sus avisos (contexto corto, licencia…).
+                plegable = true, notas = com.vozclara.app.comun.TextosModelo.notas(m),
             )
         }
         ListaNube(nubeVm, nube, modo, configurados, usos, resumen = true) { asistente = true }
