@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "verificado": "2026-12-23",
+  "verificado": "2026-12-24",
   "whisper": [
     {
       "id": "ggml-base-q8_0",
@@ -638,6 +638,58 @@
       "contextoMax": 4096,
       "notas": [
         "contexto_corto"
+      ]
+    },
+    {
+      "id": "qwen3.5-2b",
+      "nombre": "Qwen3.5 2B",
+      "calidad": "RAPIDO",
+      "url": "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm",
+      "bytes": 2119843840,
+      "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
+      "precision": 3,
+      "velocidad": 4,
+      "ramMb": 2300,
+      "contextoMax": 4096,
+      "soloCpu": true,
+      "notas": [
+        "contexto_corto",
+        "solo_cpu"
+      ]
+    },
+    {
+      "id": "granite-4.2-3b",
+      "nombre": "Granite 4.2 3B (IBM)",
+      "calidad": "EQUILIBRADO",
+      "url": "https://huggingface.co/litert-community/granite-4.2-3b/resolve/main/granite-4.2-3b_int4.litertlm",
+      "bytes": 2190819328,
+      "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
+      "precision": 2,
+      "velocidad": 2,
+      "ramMb": 2500,
+      "contextoMax": 4096,
+      "notas": [
+        "contexto_corto"
+      ],
+      "plantilla": {
+        "enable_thinking": false
+      }
+    },
+    {
+      "id": "qwen3.5-4b",
+      "nombre": "Qwen3.5 4B",
+      "calidad": "PRECISO",
+      "url": "https://huggingface.co/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4.litertlm",
+      "bytes": 2754166784,
+      "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
+      "precision": 4,
+      "velocidad": 2,
+      "ramMb": 4500,
+      "contextoMax": 4096,
+      "soloCpu": true,
+      "notas": [
+        "contexto_corto",
+        "solo_cpu"
       ]
     }
   ],

@@ -57,9 +57,10 @@ class TratamientoWorker @AssistedInject constructor(
         if (trabajos.obtener(idTrabajo)?.estado == Trabajo.CANCELADO) return@withContext Result.success()
         nombreAudio = audio.nombre
         runCatching { setForeground(primerPlano(-1f, texto(R.string.etapa_preparando))) }
-        Condiciones.esperarTemperatura(applicationContext)
-        trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 0f, texto(R.string.etapa_preparando), null)
         try {
+            // Auditoría c31: la espera por calor dentro del try («Cancelar» mientras espera marca el trabajo cancelado).
+            Condiciones.esperarTemperatura(applicationContext)
+            trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 0f, texto(R.string.etapa_preparando), null)
             // «Hacerlo todo» / acción tras grabar: «Mejorar automáticamente» sobre todo el audio original.
             if (inputData.getBoolean(CLAVE_AUTO, false) && tratamiento.activas(audio.id).isEmpty()) {
                 trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 0f, texto(R.string.etapa_analizando), null)

@@ -76,7 +76,7 @@ fun SeccionModelosResumen(vm: ModelosVozViewModel = hiltViewModel(), nubeVm: Nub
                 alPredeterminado = { vm.hacerLlmPredeterminado(m) },
                 detalle = when {
                     m.predeterminado -> stringResource(R.string.modelo_llm_detalle, Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb))
-                    m.ramMb >= 2_500 -> stringResource(R.string.modelo_llm_detalle_grande, Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb))
+                    m.ramMb >= 2_500 && m.precision >= 3 -> stringResource(R.string.modelo_llm_detalle_grande, Formato.tamano(contexto, m.bytes), "%.0f".format(ramGb))
                     else -> com.vozclara.app.comun.TextosModelo.detalle(m)
                 },
                 // Corrección 14: con varios modelos, fichas plegables con sus avisos (contexto corto, licencia…).

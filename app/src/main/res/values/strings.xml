@@ -665,6 +665,7 @@
     <!-- Fase 08 · hablantes -->
     <string name="trabajo_sin_hablantes">Guardada sin hablantes: %1$s</string>
     <string name="trabajo_error_sin_huella">Falta la huella de voz para reconocer hablantes. Descárgala en Transcribir o en Ajustes › Modelos de voz.</string>
+    <string name="trabajo_error_hablantes">El reconocimiento de hablantes falló; la transcripción se ha guardado sin ellos.</string>
     <string name="trabajo_error_hablantes_carga">No se pudieron cargar los modelos de hablantes (archivo dañado o falta memoria). Prueba a borrar la huella de voz y descargarla otra vez.</string>
     <string name="trabajo_error_base">La transcripción ya no existe o está vacía.</string>
     <string name="trabajo_tipo_hablantes">Reconocer hablantes</string>
@@ -1209,7 +1210,7 @@
     <string name="resumen_el_puntos">Puntos clave con su momento</string>
     <string name="resumen_el_palabras">Palabras clave</string>
     <string name="modelos_resumen_local_titulo">En el móvil (sin conexión)</string>
-    <string name="modelos_resumen_local_desc">El modelo elegido (Gemma, Qwen, Ministral…) resume y responde sin enviar nada a internet. Usa la GPU si el móvil lo permite. Compáralos en Ajustes › Laboratorio de modelos › Resúmenes.</string>
+    <string name="modelos_resumen_local_desc">El modelo elegido (Gemma, Qwen, Ministral, Granite…) resume y responde sin enviar nada a internet. Usa la GPU si el móvil y el modelo lo permiten. Compáralos en Ajustes › Laboratorio de modelos › Resúmenes.</string>
     <string name="modelo_llm_detalle">%1$s · recomendado para la mayoría de móviles (este tiene %2$s GB de RAM)</string>
     <string name="modelo_llm_detalle_grande">%1$s · más preciso y más lento; para móviles con 12 GB de RAM o más (este tiene %2$s GB)</string>
     <string name="modelos_resumen_nube_titulo">Servicios de nube para resumir y chatear</string>
@@ -1542,7 +1543,7 @@
     <string name="diag_guia_desc">Cómo funciona cada pantalla y cada modo.</string>
     <string name="diag_acerca">Acerca de y licencias</string>
     <string name="diag_acerca_desc">Versión y software de código abierto.</string>
-    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Qwen3, Ministral 3, huellas WeSpeaker y 3D-Speaker — Apache 2.0 / CC BY 4.0\n• Modelos Whisper (OpenAI) — MIT\n• Parakeet TDT 0.6B v3 (NVIDIA) — CC BY 4.0\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
+    <string name="diag_acerca_texto">VozClara %1$s\n\nSoftware de código abierto:\n• whisper.cpp y ggml — MIT\n• sherpa-onnx — Apache 2.0\n• ONNX Runtime — MIT\n• LiteRT-LM — Apache 2.0\n• Modelos Gemma — Términos de uso de Gemma\n• Qwen3, Qwen3.5, Ministral 3, Granite 4.2, huellas WeSpeaker y 3D-Speaker — Apache 2.0 / CC BY 4.0\n• Modelos Whisper (OpenAI) — MIT\n• Parakeet TDT 0.6B v3 (NVIDIA) — CC BY 4.0\n• Jetpack Compose, Room, WorkManager, Media3, Hilt — Apache 2.0\n• OkHttp, kotlinx.serialization — Apache 2.0\n\nSin analítica ni seguimiento.</string>
 
     <plurals name="aviso_flujo_en_marcha">
         <item quantity="one">%1$d audio en la cola. Sigue el avance en Trabajos.</item>
@@ -1646,11 +1647,15 @@
     <string name="eval_error_sin_motor">modelo no compatible con el vivo</string>
     <string name="eval_error_retraso">el modelo no da abasto y pierde audio</string>
     <string name="eval_error_otro">fallo inesperado (detalle en el registro de diagnóstico)</string>
+    <string name="modelo_error_espacio_descarga">No hay espacio para descargar el modelo: hacen falta %1$s libres. Libera espacio y vuelve a intentarlo.</string>
     <string name="modelo_error_espacio">No hay espacio para descomprimir el modelo: hacen falta %1$s libres. Libera espacio y vuelve a intentarlo (lo ya descargado se conserva).</string>
     <string name="eval_preparando">preparando el audio…</string>
     <string name="eval_resultados">Resultados</string>
     <string name="eval_fallo">No se pudo evaluar: %1$s</string>
-    <string name="eval_terminada">Evaluación terminada: %1$d resultados (abajo).</string>
+    <plurals name="eval_terminada">
+        <item quantity="one">Evaluación terminada: %1$d resultado (abajo).</item>
+        <item quantity="other">Evaluación terminada: %1$d resultados (abajo).</item>
+    </plurals>
     <string name="eval_elige">Elige una grabación y al menos un modelo.</string>
     <string name="eval_error_memoria">no hay memoria suficiente para esta grabación</string>
     <string name="eval_escuchar">Escuchar el trozo evaluado</string>
@@ -1671,6 +1676,7 @@
     </plurals>
     <!-- Corrección 14: laboratorios de hablantes y de resúmenes -->
     <string name="nota_contexto_corto">Contexto corto (4k): resume los audios largos en más partes y tarda más.</string>
+    <string name="nota_solo_cpu">Va solo en el procesador (este archivo no funciona bien en la GPU del móvil): escribe más despacio.</string>
     <string name="nota_solo_ingles">Entrenado con voces en inglés: con otras lenguas puede separar peor.</string>
     <string name="lab_pestana_transcripcion">Transcripción</string>
     <string name="lab_pestana_hablantes">Hablantes</string>

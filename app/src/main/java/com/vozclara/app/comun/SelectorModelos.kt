@@ -211,6 +211,8 @@ object TextosModelo {
             // Corrección 14: modelos de resumen y de hablantes.
             "contexto_corto" -> stringResource(R.string.nota_contexto_corto)
             "solo_ingles" -> stringResource(R.string.nota_solo_ingles)
+            // Corrección 15.
+            "solo_cpu" -> stringResource(R.string.nota_solo_cpu)
             else -> null
         }
     }

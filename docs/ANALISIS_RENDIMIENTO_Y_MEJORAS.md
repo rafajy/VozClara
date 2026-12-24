@@ -531,3 +531,28 @@ Los tramos se calculan una sola vez por reunión y segmentación, así que cada 
 - **Gemma 4 E2B** sigue como predeterminado: es el más rápido en la práctica gracias a MTP y la GPU.
 - El laboratorio de resúmenes permite comparar los cuatro en el móvil con las grabaciones del usuario.
 - **LiteRT-LM** pasa a 0.21.0 en Android, la versión con la que se comprobaron los modelos.
+
+## 15. Corrección 15 · auditoría del código y más modelos de resumen (2026-12-24, compilación 31)
+
+### 15.1 Auditoría
+
+- Revisión a mano de las piezas donde un fallo pierde datos o cierra la app, y barridos de patrones en las ≈34.000 líneas de Kotlin y el C++ propio. Lista de arreglos y de lo revisado sin cambios en `DECISIONES.md` (2026-12-24, «Auditoría del código»).
+- **Queda como propuesta (no es un fallo de código, es una función nueva):** una grabación cortada por el cierre del proceso (sin batería, cierre forzoso) se borra al abrir la app (`limpiarTemporalesInterrumpidos`). En WAV y FLAC se podría recuperar lo grabado arreglando la cabecera; en AAC/M4A (MediaMuxer sin cerrar) no.
+
+### 15.2 Resúmenes: tres modelos más, probados en el PC
+
+- **Prueba:** la misma de §14.2 (`resumen_pc.py`, `litert_lm` 0.21.0, CPU de 4 hilos, reunión de ≈900 palabras, «Ideas, conclusiones y tareas» de ≈250 palabras). Esta vez sin otras tareas en el PC; Gemma 4 E2B repetido como referencia.
+- **Candidatos:** de litert-community con licencia Apache 2.0 y multilingües. Por la línea (≈1,4 MB/s, también con varias conexiones) se bajaron los tres más prometedores; SmolLM3 3B y MiniCPM5 2B quedaron sin probar. Los tiempos de Qwen3.5 4B se midieron con el PC libre, como los demás.
+
+| Modelo | Tamaño | Carga | Lectura | Escritura | Resultado |
+|---|---|---|---|---|---|
+| Gemma 4 E2B (actual) | 2,5 GB | (en caché) | 15,0 s | ≈16,5 fichas/s | 344 palabras; los mismos fallos pequeños que en §14.2 |
+| **Qwen3.5 2B** (int8, solo CPU en Android) | 2,1 GB | 14,2 s | 17,2 s | ≈10,3 fichas/s | 290 palabras; completo y ordenado (tareas de Javier, Carmen, Luis y Andrés bien); un fallo de cifra (ahorro 100 € en vez de 150) y da por acordado compartir carpas |
+| **Granite 4.2 3B** (int4, `enable_thinking: false`) | 2,2 GB | 26,1 s | 87,1 s | ≈6,5 fichas/s | 228 palabras; taller de 11 a 12 (era de 11 a 13), dos tareas atribuidas a quien no era (Luis y Marta). Sin apagar el razonamiento, razonaría antes de responder |
+| **Qwen3.5 4B** (int4 mixto, solo CPU en Android) | 2,75 GB | 37,9 s | 60,6 s | ≈7,1 fichas/s | 290 palabras; **el mejor resumen de todos**: cifras (ahorro 150 €, reserva 50 €), horas y los cinco responsables bien, también Marta con el conservatorio; solo «7:00» por «las siete» (eran las 19:00) |
+
+**Conclusión**
+
+- Se añaden **Qwen3.5 2B** (rápido aun en la CPU, buen resumen), **Qwen3.5 4B** (la opción de más calidad sin la GPU) y **Granite 4.2 3B** (IBM, precisión baja en la prueba: para comparar en el laboratorio).
+- **Gemma 4 E2B** sigue como predeterminado: con la GPU y MTP del móvil, ninguno de los nuevos le gana en velocidad.
+- Las fichas de Qwen3.5 indican que, en Android, sus archivos «normales» van en la CPU (los de GPU, `*_gpu_composite_v0200`, no están comprobados con LiteRT-LM 0.21 en Android): el catálogo los marca «solo CPU» y la app no intenta la GPU con ellos. Sus fichas (y la de Granite) indican además un presupuesto de 4096 fichas en el móvil: los tres llevan `contextoMax: 4096`, y los audios largos se resumen en más partes.

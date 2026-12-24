@@ -56,6 +56,13 @@ data class ModeloWhisper(
     val mtp: Boolean = false,
     /** Corrección 14, modelos de lenguaje: texto que se añade a la instrucción de sistema (p. ej. «/no_think» en Qwen3). */
     val sistemaExtra: String = "",
+    /**
+     * Corrección 15, modelos de lenguaje: variables para la plantilla de chat del modelo (p. ej. `enable_thinking: false`
+     * en Granite 4.2, que si no razona antes de responder y agota la salida del resumen).
+     */
+    val plantilla: Map<String, Boolean> = emptyMap(),
+    /** Corrección 15, modelos de lenguaje: el archivo solo funciona bien en la CPU (Qwen3.5 en Android): no se prueba la GPU. */
+    val soloCpu: Boolean = false,
 ) {
     val esWhisper: Boolean get() = motor == MOTOR_WHISPER
     /** Modelo de sherpa-onnx para transcribir archivos (lo usa [com.vozclara.app.motores.asr.MotorParakeetLocal]). */

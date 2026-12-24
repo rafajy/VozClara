@@ -267,6 +267,13 @@ class TranscripcionWorker @AssistedInject constructor(
                 avisoHablantes = try {
                     reconocer(transcripcionId, pcm, segs, resultado.segmentos, opcionesHablantes, finAsr, mapa); null
                 } catch (e: ErrorTranscripcion) { mensajeHablantes(e) } catch (e: OutOfMemoryError) { texto(R.string.trabajo_error_memoria) }
+                catch (e: CancellationException) { throw e }
+                catch (e: InterruptedException) { throw e }
+                catch (e: Exception) {
+                    // Auditoría c31: un fallo inesperado del motor de hablantes tampoco borra la transcripción.
+                    com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Hablantes", e)
+                    texto(R.string.trabajo_error_hablantes)
+                }
             }
             terminarBien(transcripcionId, audio.id, inicio, avisoHablantes)
             Result.success()
@@ -320,7 +327,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private fun mensajeHablantes(e: ErrorTranscripcion): String = when (e.message) {
         MotorHablantesLocal.HUELLA_NO_INSTALADA -> texto(R.string.trabajo_error_sin_huella)
         MotorHablantesLocal.MODELO_NO_CARGA -> texto(R.string.trabajo_error_hablantes_carga)
-        else -> texto(R.string.trabajo_error_motor)
+        else -> texto(R.string.trabajo_error_hablantes)
     }
 
     /** [cache]: nombre de su caché de 16 kHz, con la firma de la cadena (otra versión → otra caché). */

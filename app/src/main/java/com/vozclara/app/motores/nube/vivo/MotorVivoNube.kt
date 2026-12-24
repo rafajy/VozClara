@@ -72,7 +72,8 @@ class MotorVivoNube(
                 EventoVivo.Fin -> fin.countDown()
                 EventoVivo.Listo -> lista.countDown()
                 is EventoVivo.Error -> {
-                    Log.w(TAG, "${proveedor.id}: ${e.clave} ${e.detalle}")
+                    // Auditoría c31: sin el texto del servidor (algún servicio repite en él parte de la clave).
+                    Log.w(TAG, "${proveedor.id}: ${e.clave}")
                     if (!terminando) { fallido = true; oyente?.error(e.clave, e.detalle) }
                 }
                 else -> if (acumulador.aplicar(e, audioEnviadoMs)) oyente?.texto(acumulador.texto())

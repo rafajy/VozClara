@@ -23,6 +23,26 @@ object PreparadorAsr {
     fun preparar(
         contexto: Context, original: File, destino: File, progreso: (Float) -> Unit, cancelado: () -> Boolean, hastaMs: Long = 0L,
     ): Long {
+        // Auditoría c31: una transcripción y un laboratorio sobre el mismo audio escribían a la vez el mismo «.tmp».
+        // Con el cerrojo, el segundo espera y reutiliza el WAV que deja el primero; mientras espera, «Parar» o
+        // «Cancelar» responden (se mira [cancelado] cada 200 ms).
+        val cerrojo = cerrojos.computeIfAbsent(destino.absolutePath) { java.util.concurrent.locks.ReentrantLock() }
+        while (!cerrojo.tryLock(200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            if (cancelado()) throw InterruptedException("preparación cancelada mientras esperaba")
+        }
+        try {
+            return prepararSinCerrojo(contexto, original, destino, progreso, cancelado, hastaMs)
+        } finally {
+            cerrojo.unlock()
+        }
+    }
+
+    /** Un cerrojo por WAV de destino (uno por audio: pocos, no hace falta vaciarlo). */
+    private val cerrojos = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.locks.ReentrantLock>()
+
+    private fun prepararSinCerrojo(
+        contexto: Context, original: File, destino: File, progreso: (Float) -> Unit, cancelado: () -> Boolean, hastaMs: Long,
+    ): Long {
         if (hastaMs <= 0 && destino.isFile && destino.lastModified() >= original.lastModified() && destino.length() > CABECERA) {
             return duracionMs(destino)
         }

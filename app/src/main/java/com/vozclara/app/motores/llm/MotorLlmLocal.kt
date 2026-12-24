@@ -125,11 +125,14 @@ class MotorLlmLocal @Inject constructor(
                 }
                 // Medida.terminar solo escribe la primera vez: este finally cierra los caminos no previstos (createConversation…).
                 try {
-                val extra = modelos.modelo(modeloId)?.sistemaExtra.orEmpty()
+                val ficha = modelos.modelo(modeloId)
+                val extra = ficha?.sistemaExtra.orEmpty()
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(if (extra.isBlank()) pet.sistema else pet.sistema.trimEnd() + "\n" + extra),
                     samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = (pet.temperatura ?: 0.3f).toDouble(), seed = 0),
                     maxOutputToken = pet.maxTokensSalida,
+                    // Corrección 15: variables de la plantilla de chat del catálogo (Granite: sin razonamiento previo).
+                    extraContext = ficha?.plantilla.orEmpty(),
                 )
                 val conv = m.createConversation(config)
                 val texto = StringBuilder()
@@ -157,7 +160,7 @@ class MotorLlmLocal @Inject constructor(
                     medida?.terminar(0, 0, "$modeloId · cancelado")
                     withContext(NonCancellable) {
                         runCatching { conv.cancelProcess() }
-                        if (withTimeoutOrNull(10_000) { fin.await() } == null && !fin.isCompleted) Log.w(TAG, "Gemma no confirmó la cancelación")
+                        if (withTimeoutOrNull(10_000) { fin.await() } == null && !fin.isCompleted) Log.w(TAG, "$modeloId no confirmó la cancelación")
                     }
                     throw e
                 } catch (e: Throwable) {
@@ -197,7 +200,7 @@ class MotorLlmLocal @Inject constructor(
         liberacion?.cancel()
         liberacion = ambito.launch {
             delay(REPOSO_MS)
-            if (turno.tryLock()) try { cerrar(); Log.i(TAG, "Gemma descargado por reposo") } finally { turno.unlock() }
+            if (turno.tryLock()) try { cerrar(); Log.i(TAG, "Modelo de lenguaje descargado por reposo") } finally { turno.unlock() }
         }
     }
 
@@ -214,13 +217,13 @@ class MotorLlmLocal @Inject constructor(
                 val am = contexto.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                 android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.let { if (it.lowMemory) 0L else it.availMem }
             }.getOrDefault(0L)
-            if (libre < RAM_LIBRE_PRECARGA) { Log.i(TAG, "Sin precarga de Gemma: ${libre shr 20} MB libres"); return@launch }
+            if (libre < RAM_LIBRE_PRECARGA) { Log.i(TAG, "Sin precarga de $modeloId: ${libre shr 20} MB libres"); return@launch }
             if (!turno.tryLock()) return@launch
             try {
                 val t = System.nanoTime()
                 runCatching { cargar(modeloId, fichasPrevistas, 0) {} }
-                    .onSuccess { Log.i(TAG, "Gemma precargado en ${(System.nanoTime() - t) / 1_000_000} ms") }
-                    .onFailure { Log.w(TAG, "Precarga de Gemma fallida", it) }
+                    .onSuccess { Log.i(TAG, "$modeloId precargado en ${(System.nanoTime() - t) / 1_000_000} ms") }
+                    .onFailure { Log.w(TAG, "Precarga de $modeloId fallida", it) }
                 programarLiberacion()
             } finally {
                 turno.unlock()
@@ -261,7 +264,8 @@ class MotorLlmLocal @Inject constructor(
         alCargar()
         val cache = File(contexto.cacheDir, "litertlm").apply { mkdirs() }.path
         // Ajustes › Configuración de rendimiento › Aceleración (AUTO: GPU y, si falla, CPU).
-        val intentos = when (com.vozclara.app.trabajos.Condiciones.rendimiento.aceleracion) {
+        val soloCpu = modelos.modelo(modeloId)?.soloCpu == true
+        val intentos = if (soloCpu) listOf("CPU" to Backend.CPU()) else when (com.vozclara.app.trabajos.Condiciones.rendimiento.aceleracion) {
             com.vozclara.app.datos.ajustes.Aceleracion.CPU -> listOf("CPU" to Backend.CPU())
             com.vozclara.app.datos.ajustes.Aceleracion.GPU -> listOf("GPU" to Backend.GPU())
             com.vozclara.app.datos.ajustes.Aceleracion.AUTO -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
@@ -292,10 +296,10 @@ class MotorLlmLocal @Inject constructor(
                 contextoCargado = tam
                 // Si no cargó con el tamaño pedido (memoria), el máximo baja a ese tamaño para el resto de la sesión.
                 if (tam < objetivo && objetivo > MAX_TOKENS) tokensContexto = minOf(tokensContexto, tam)
-                Log.i(TAG, "Gemma cargado con $nombre ($tam tokens${if (mtp) ", MTP" else ""})")
+                Log.i(TAG, "$modeloId cargado con $nombre ($tam tokens${if (mtp) ", MTP" else ""})")
                 return e
             } catch (t: Throwable) {
-                Log.w(TAG, "No se pudo cargar Gemma con $nombre${if (mtp) " y MTP" else ""}", t)
+                Log.w(TAG, "No se pudo cargar $modeloId con $nombre${if (mtp) " y MTP" else ""}", t)
                 runCatching { e.close() }
                 ultimo = t
             }

@@ -256,7 +256,7 @@ class LaboratorioResumenes @Inject constructor(
         lineas: List<LineaTranscripcion>, textoTrans: String, terminos: List<String>, objetivo: Int,
     ): ResultadoResumenLab {
         var llamadas = 0
-        val t0 = System.nanoTime()
+        var t0 = System.nanoTime()
         var tFinal = 0L
         var tPrimero = 0L
         var detalle = ""
@@ -264,12 +264,23 @@ class LaboratorioResumenes @Inject constructor(
         val oyente: (String) -> Unit = { if (tPrimero == 0L && it.isNotEmpty()) tPrimero = System.nanoTime() }
         val texto = if (id.startsWith(LOCAL)) {
             val m = id.removePrefix(LOCAL)
-            Resumidor(textos, local.maxTokensEntrada(m), null, m) { pet, alTexto ->
+            fun resumidor(limite: Int) = Resumidor(textos, limite, null, m) { pet, alTexto ->
                 llamadas++
                 tFinal = System.nanoTime(); tPrimero = 0L
                 local.generar(m, pet, alTexto, ajustarContexto = true, etapa = "$ETAPA · llamada $llamadas").texto
                     .also { detalle = listOf(local.backend, if (local.especulativa) "MTP" else "").filter { d -> d.isNotBlank() }.joinToString(" + ") }
-            }.resumir(peticion, lineas, alTexto = oyente)
+            }
+            // Auditoría c31: como en ResumenWorker, si el modelo solo cargó con menos contexto del previsto (memoria),
+            // los trozos no caben y se repite una vez con el límite real en vez de dar error.
+            val limite = local.maxTokensEntrada(m)
+            try {
+                resumidor(limite).resumir(peticion, lineas, alTexto = oyente)
+            } catch (e: IllegalStateException) {
+                if (e.message != MotorLlmLocal.NO_CABE || local.maxTokensEntrada(m) >= limite) throw e
+                // El tiempo y las llamadas cuentan solo el intento que vale (la carga ya está hecha).
+                t0 = System.nanoTime(); llamadas = 0; tFinal = 0L; tPrimero = 0L
+                resumidor(local.maxTokensEntrada(m)).resumir(peticion, lineas, alTexto = oyente)
+            }
         } else {
             val (pid, modelo) = nubeDe(id)
             gestorNube.catalogo.deResumen(pid) ?: throw IllegalStateException("sin proveedor")

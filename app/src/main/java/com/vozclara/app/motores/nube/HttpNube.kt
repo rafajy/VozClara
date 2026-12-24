@@ -151,8 +151,24 @@ object HttpNube {
     /** Mensaje legible del cuerpo de error (campo `message`/`error`/`detail` si es JSON), recortado. */
     fun mensajeProveedor(cuerpo: String): String {
         val m = Regex("\"(message|detail|error|err_msg)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(cuerpo)
-        return (m?.groupValues?.get(2) ?: cuerpo).replace("\\\"", "\"").replace(Regex("\\s+"), " ").trim().take(200)
+        return ocultarClaves((m?.groupValues?.get(2) ?: cuerpo).replace("\\\"", "\"").replace(Regex("\\s+"), " ").trim()).take(200)
     }
+
+    /**
+     * Auditoría c31: algunos servicios repiten parte de la clave en el mensaje de error («Incorrect API key provided:
+     * sk-…»). Ese texto llega a la pantalla y al registro de errores: se ocultan las palabras con un prefijo de clave
+     * conocido y los tramos de ≥ 16 letras y cifras sin guiones ni puntos. Los nombres de modelo («whisper-large-v3-turbo»,
+     * «gemini-2.5-flash-preview-05-20») se quedan: se parten en tramos cortos y el usuario necesita verlos.
+     */
+    fun ocultarClaves(texto: String): String =
+        Regex("[A-Za-z0-9_\\-*.]{16,}").replace(texto) { r ->
+            val v = r.value
+            val conPrefijo = PREFIJOS_CLAVE.any { v.startsWith(it) }
+            val tramoLargo = v.split('-', '.').any { t -> t.length >= 16 && t.any(Char::isDigit) && t.any(Char::isLetter) }
+            if (conPrefijo || tramoLargo) "[…]" else v
+        }
+
+    private val PREFIJOS_CLAVE = listOf("sk-", "sk_", "gsk_", "AIza", "xai-", "pk_", "key_", "Bearer")
 
     /** Cuerpo JSON `prefijo + base64(archivo) + sufijo` escrito por partes (sin cargar el audio en memoria). */
     class JsonConArchivo(private val prefijo: String, private val archivo: File, private val sufijo: String) : RequestBody() {

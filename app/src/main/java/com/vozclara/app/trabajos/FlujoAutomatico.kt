@@ -105,8 +105,11 @@ class FlujoAutomatico @Inject constructor(
                 if (tratamiento.activas(audioId).isNotEmpty()) continuar(audioId, resto)
                 else cola.encolarTratamiento(audioId, autoMejora = true, flujo = codificar(resto))
             PasoFlujo.TRANSCRIBIR ->
-                // Ya transcrito: no se repite (ni se gasta cupo de nube); se pasa al siguiente paso.
-                if (transcripciones.observarActiva(audioId).first()?.enCurso == false) continuar(audioId, resto)
+                // Ya transcrito: no se repite (ni se gasta cupo de nube); se pasa al siguiente paso. Auditoría c31: el texto
+                // en vivo es preliminar y no cuenta (decisión de la fase 07): antes, tras grabar con texto en vivo, «Hacerlo
+                // todo» no transcribía con calidad.
+                if (transcripciones.observarActiva(audioId).first()?.let { !it.enCurso && it.tipo != com.vozclara.app.datos.bd.Transcripcion.TIPO_VIVO } == true)
+                    continuar(audioId, resto)
                 else transcribir(audioId, audio.duracionMs, audio.nombre, resto)
             PasoFlujo.RESUMIR ->
                 // Con un resumen hecho o en marcha no se pide otro.

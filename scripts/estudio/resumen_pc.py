@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Estudio de modelos de resumen en el PC (corrección 14) con LiteRT-LM de Python (CPU, 4 hilos).
 
-Para cada .litertlm: carga (prueba contexto 8k y, si falla, 4k), resume una transcripción de reunión con las
+Para cada .litertlm: carga (prueba contexto 16k, 8k y, si falla, 4k), resume una transcripción de reunión con las
 instrucciones de la app (tipo «Ideas», unas 250 palabras) y mide carga, lectura, escritura y el texto. Uso:
   python -I resumen_pc.py <transcripcion.txt> <salida.md> <modelo.litertlm> [más modelos…]
 """
@@ -23,14 +23,16 @@ INSTRUCCIONES = ("Usa dos secciones: «## Ideas principales» (viñetas) y «## 
 def main():
     trans = open(sys.argv[1], encoding="utf-8").read()
     salida = open(sys.argv[2], "a", encoding="utf-8")
+    cache = os.path.join(tempfile.gettempdir(), "litertlm_cache")
+    os.makedirs(cache, exist_ok=True)
     for ruta in sys.argv[3:]:
         nombre = ruta.rsplit("/", 1)[-1]
         sistema = SISTEMA + (" /no_think" if "Qwen3-1.7B" in nombre or "Qwen3-0.6B" in nombre else "")
         motor = None
-        for ctx in (8192, 4096):
+        for ctx in (16384, 8192, 4096):
             t0 = time.time()
             try:
-                motor = lm.Engine(ruta, backend=lm.interfaces.CPU(thread_count=4), max_num_tokens=ctx, cache_dir=os.path.join(tempfile.gettempdir(), "litertlm_cache"))
+                motor = lm.Engine(ruta, backend=lm.interfaces.CPU(thread_count=4), max_num_tokens=ctx, cache_dir=cache)
                 motor.__enter__() if hasattr(motor, "__enter__") else None
                 carga = time.time() - t0
                 break
@@ -41,7 +43,9 @@ def main():
             salida.write(f"\n## {nombre}\nNo carga.\n")
             continue
         try:
-            conv = motor.create_conversation(system_message=sistema, max_output_tokens=900)
+            # Corrección 15: Granite 4.2 razona antes de responder si no se apaga en la plantilla (enable_thinking).
+            extra = {"enable_thinking": False} if "granite" in nombre.lower() else None
+            conv = motor.create_conversation(system_message=sistema, max_output_tokens=900, extra_context=extra)
             usuario = INSTRUCCIONES + "\n\nTRANSCRIPCIÓN:\n" + trans
             t1 = time.time()
             primero = None

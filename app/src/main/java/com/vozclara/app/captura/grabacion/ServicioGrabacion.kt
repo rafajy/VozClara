@@ -85,15 +85,16 @@ class ServicioGrabacion : Service() {
         when (intent?.action) {
             ACCION_INICIAR -> {
                 val config = intent.getStringExtra(EXTRA_CONFIG)?.let { runCatching { json.decodeFromString(ConfigGrabacion.serializer(), it) }.getOrNull() }
-                if (hilo != null) return START_NOT_STICKY
-                // Si hay un audio sonando se pausa: el micrófono lo recogería.
-                reproductor.pausar()
                 // startForeground siempre antes de validar: si no, Android cierra la app (ForegroundServiceDidNotStartInTime).
+                // Auditoría c31: también si ya hay una grabación (o se está guardando): cada startForegroundService lo exige.
                 ServiceCompat.startForeground(
                     this, ID_NOTIF, notificacion(),
                     // En Android 10 el tipo se toma del manifiesto; la constante existe desde Android 11.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0,
                 )
+                if (hilo != null) return START_NOT_STICKY
+                // Si hay un audio sonando se pausa: el micrófono lo recogería.
+                reproductor.pausar()
                 if (config == null) { control.avisar(AvisoGrabacion.MICRO_NO_DISPONIBLE); detener() } else iniciar(config)
             }
             ACCION_PAUSAR -> if (hilo != null) { pausada = true; control.publicar { it.copy(fase = FaseGrabacion.PAUSADA) }; refrescar() }

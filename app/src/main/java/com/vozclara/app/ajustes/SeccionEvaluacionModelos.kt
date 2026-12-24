@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -368,7 +369,7 @@ internal fun BarraLab(
             } else {
                 error?.let { Text(stringResource(R.string.eval_fallo, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 if (error == null && resultados > 0)
-                    Text(stringResource(R.string.eval_terminada, resultados), style = MaterialTheme.typography.bodyMedium)
+                    Text(pluralStringResource(R.plurals.eval_terminada, resultados, resultados), style = MaterialTheme.typography.bodyMedium)
                 if (!puedeEmpezar) Text(stringResource(R.string.eval_elige), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

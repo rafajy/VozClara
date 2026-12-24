@@ -42,6 +42,19 @@ class DescargaModeloWorker @AssistedInject constructor(
         val modelo = gestor.modelo(id) ?: return@withContext Result.failure()
         if (gestor.instalado(id)) return@withContext Result.success()
         runCatching { setForeground(info(modelo, 0L)) }
+        // Auditoría c31: sin espacio, la escritura fallaba y tras 5 reintentos se decía «error de red». Se comprueba antes
+        // (lo que falta por bajar más 100 MB de margen); lo ya descargado se conserva.
+        val yaBajado = runCatching { gestor.bytesDescargados(id) }.getOrDefault(0L)
+        val necesario = (modelo.bytes - yaBajado).coerceAtLeast(0L) + MARGEN_ESPACIO
+        // Con la caché que Android puede liberar (getAllocatableBytes); si falla, el espacio libre sin más.
+        val libre = gestor.archivo(id).parentFile?.apply { mkdirs() }?.let { dir ->
+            runCatching {
+                val sm = applicationContext.getSystemService(android.os.storage.StorageManager::class.java)
+                sm.getAllocatableBytes(sm.getUuidForPath(dir))
+            }.getOrElse { dir.usableSpace }
+        } ?: 0L
+        if (libre in 1 until necesario) return@withContext fallo(modelo, applicationContext.getString(R.string.modelo_error_espacio_descarga,
+            android.text.format.Formatter.formatShortFileSize(applicationContext, necesario)))
         if (modelo.paquete != null) return@withContext try { descargarPaquete(modelo, modelo.paquete) } catch (e: IOException) {
             if (runAttemptCount < 5) Result.retry() else fallo(modelo, applicationContext.getString(R.string.modelo_error_red))
         }
@@ -201,6 +214,7 @@ class DescargaModeloWorker @AssistedInject constructor(
         const val CLAVE_LEIDOS = "leidos"
         const val CLAVE_VERIFICANDO = "verificando"
         const val CLAVE_ERROR = "error"
+        private const val MARGEN_ESPACIO = 100L shl 20
 
         private val cliente by lazy {
             OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).followRedirects(true).build()

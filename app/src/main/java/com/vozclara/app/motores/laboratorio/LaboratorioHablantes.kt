@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -191,8 +192,13 @@ class LaboratorioHablantes @Inject constructor(
 
     private suspend fun evaluar(p: PeticionLabHablantes) {
         val wav = File(archivos.carpeta(p.audio.id), ArchivosAudio.NOMBRE_PCM16K)
+        // Auditoría c31: «Parar» también corta la preparación del audio (antes había que esperar a que terminara).
         val durMs = withContext(Dispatchers.IO) {
-            PreparadorAsr.preparar(contexto, archivos.absoluta(p.audio.rutaOriginal), wav, {}, { false })
+            try {
+                PreparadorAsr.preparar(contexto, archivos.absoluta(p.audio.rutaOriginal), wav, {}, { !isActive })
+            } catch (e: InterruptedException) {
+                ensureActive(); throw e
+            }
         }
         // Trozo al azar con voz (en una conversación caben pausas: hasta 5 s de silencio).
         val (desde, hasta) = withContext(Dispatchers.Default) { ComunLab.elegirVentana(wav, durMs, p.duracionS * 1000L, MAX_SILENCIO_MS) }

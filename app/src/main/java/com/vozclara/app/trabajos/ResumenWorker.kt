@@ -87,9 +87,13 @@ class ResumenWorker @AssistedInject constructor(
         nombreAudio = audio.nombre
         guardados = r.transcripcionId?.let { ParcialesGuardados.deTranscripcion(applicationContext.filesDir, it) }?.also { it.usado() }
         runCatching { ParcialesGuardados.limpiarViejos(applicationContext.filesDir) }
-        Condiciones.esperarTemperatura(applicationContext)
-        val inicio = System.currentTimeMillis()
+        // Auditoría c31: primer plano desde el principio (con condiciones de batería no es urgente y la espera por calor
+        // puede durar 10 min) y la espera dentro del try, para que «Cancelar» mientras espera no deje el resumen colgado.
+        runCatching { setForeground(primerPlano(-1f, texto(R.string.etapa_preparando))) }
+        var inicio = System.currentTimeMillis()
         try {
+            Condiciones.esperarTemperatura(applicationContext)
+            inicio = System.currentTimeMillis()
             val p = json.decodeFromString(PeticionResumen.serializer(), r.peticionJson)
             val t = r.transcripcionId?.let { transcripciones.obtener(it) } ?: throw ErrorResumen(texto(R.string.resumen_error_sin_texto))
             val doc = Documento(transcripciones.segmentos(t.id), hablantes.deTranscripcion(t.id))
