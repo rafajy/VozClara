@@ -1,10 +1,40 @@
-# VozClara · Paquete para desarrollar la app con Claude Code
+# VozClara
+
+**VozClara** es una app Android para grabar o importar audio, mejorarlo, pasarlo a texto en español, saber quién habla y resumirlo con inteligencia artificial. Funciona **en el propio móvil, sin conexión y sin enviar nada a internet**; si quieres más velocidad o calidad, puedes usar también servicios de la nube con tu propia clave (se da prioridad a los gratuitos).
+
+Está pensada para reuniones, clases, entrevistas, notas de voz o cualquier conversación que quieras tener por escrito.
+
+## Qué hace
+
+- **Grabar e importar:** grabación con pausa y marcadores (AAC, FLAC, Opus o WAV), también con la pantalla apagada; importa audio y vídeo de otras apps.
+- **Tratar el audio:** quita ruido, zumbidos y clics, iguala el volumen y realza la voz (filtros clásicos y mejora de voz por IA), con pre‑escucha y perfiles. El original nunca se modifica.
+- **Transcribir:** en el móvil con 18 modelos (Whisper, Parakeet, Canary, Moonshine, FastConformer…) o en la nube (Groq, Gemini, Mistral, Deepgram, AssemblyAI, ElevenLabs, OpenAI…). También **en vivo** mientras grabas.
+- **Hablantes:** separa quién dice qué y reconoce voces conocidas.
+- **Ver y editar el texto:** búsqueda, marcas de tiempo, corrección de hablantes y exportación a TXT, Markdown, DOCX, PDF, SRT y VTT.
+- **Resumir y preguntar:** resúmenes (ideas, conclusiones, tareas…) y chat con el audio, con modelos locales (Gemma 4, Qwen3, Qwen3.5, Ministral 3, Granite 4.2) o de la nube (Gemini, Groq, Mistral, OpenRouter, Claude, OpenAI…).
+- **«Hacerlo todo»:** trata, transcribe, separa hablantes y resume con un solo botón; los trabajos siguen en segundo plano con notificación.
+- **Gestión:** biblioteca de audios con filtros, etiquetas, favoritos, papelera, búsqueda en todas las transcripciones y copias de seguridad en un ZIP.
+- **Tres modos de uso:** *Simple* (un botón y listo), *Medio* y *Avanzado* (todos los parámetros y laboratorios para comparar modelos en tu móvil).
+
+## Instalar
+
+1. Descarga el APK de la [última versión](https://github.com/rafajy/VozClara/releases/latest) en el móvil y ábrelo (Android pedirá permiso para instalar apps de origen desconocido).
+2. Requisitos: Android 10 o posterior, procesador de 64 bits (arm64). Para los modelos locales de resumen conviene un móvil de gama alta con 8–12 GB de RAM.
+3. Los modelos de IA no van dentro del APK: la app te propone descargarlos la primera vez (Ajustes › Modelos). Las claves de la nube son opcionales y se guardan cifradas en el móvil.
+
+## Cómo está hecha
+
+Kotlin y Jetpack Compose (Material 3), Hilt, Room, WorkManager y Media3; **whisper.cpp** y un motor de audio propio en C++ (JNI), **sherpa-onnx** para voz, hablantes y mejora de audio, y **LiteRT-LM** para los modelos de lenguaje locales. La especificación, la arquitectura y todas las decisiones están en [`docs/`](docs/).
+
+La app se desarrolló íntegramente con **Claude Code**, fase a fase, siguiendo el método que se describe a continuación.
+
+## Desarrollo con Claude Code
 
 Claude Code desarrolla la app Android VozClara en tu PC Linux **fase a fase**, sin pedirte permisos mientras programa,
 y **se detiene** cuando necesita el móvil y al final de cada fase para que pruebes y corrijas.
 El informe PDF explica la app y cada paso con detalle.
 
-## Preparación (una vez)
+### Preparación (una vez)
 ```bash
 unzip VozClara_paquete_ClaudeCode.zip -d ~ && cd ~/VozClara
 bash host/instalar_entorno_linux.sh --comprobar   # informe de lo que ya tienes (no cambia nada)
@@ -12,7 +42,7 @@ bash host/instalar_entorno_linux.sh               # instala solo lo que falte, t
 ```
 En el móvil: Opciones de desarrollador › Depuración USB activada (no hace falta tenerlo conectado ahora).
 
-## Desarrollo
+### Desarrollo
 ```bash
 cd ~/VozClara
 bash scripts/iniciar.sh            # abre Claude Code y empieza/continúa la fase actual (/fase)
@@ -38,7 +68,7 @@ Más prudente (sin preguntas pero con comprobaciones de seguridad): `MODO=auto b
 Límite: 20 compilaciones (16 fases + 4 de reserva). Reinstalar no cuenta. Si pides correcciones, Claude Code te
 ofrecerá hacerlas ya (gasta una reserva) o incluirlas en la siguiente fase (no gasta).
 
-## Contenido
+### Contenido
 | Ruta | Para qué |
 |---|---|
 | `CLAUDE.md` | Reglas y protocolo de fases con pausas |
