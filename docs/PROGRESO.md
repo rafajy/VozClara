@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: terminada (16 de 16) · 31 compilaciones de 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23): quedan 9
+Fase actual: desarrollo terminado (16 de 16, versión final c32) · 32 compilaciones de 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23): quedan 8
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -28,6 +28,11 @@ Fase actual: terminada (16 de 16) · 31 compilaciones de 40 (el usuario levantó
 (Ninguna.)
 
 ## Avisos para el usuario
+
+- **Versión final · desarrollo terminado (compilación 32, release, 2026-12-25):** el usuario da por terminado el desarrollo. La c32 incluye los arreglos hechos tras la c31 (Qwen3.5 con contexto de 4k, nombres de modelo visibles en los errores de la nube, «Parar» que responde mientras otro trabajo prepara el mismo audio, aviso propio de fallo de hablantes, Granite sin «más preciso», «1 resultado»). **APK final:** `entregas/VozClara_c32_fase16.apk`.
+  - **Probado en el móvil (c32):** instalación y prueba de humo bien; en Modelos de resumen, Qwen3.5 2B, Qwen3.5 4B y Granite 4.2 (ya descargados por el usuario) muestran «Contexto corto (4k)», y Granite sale como «Velocidad 2/5» en vez de «más preciso y más lento». 0 cierres.
+  - **Guardar fuera del PC:** la carpeta `firma/` (clave de firma y su contraseña; sin ella no se puede actualizar la app instalada sin desinstalarla y perder sus datos) y una copia del repositorio git (no tiene remoto).
+  - **Sin hacer, por si se retoma:** recuperar grabaciones cortadas por un cierre del proceso; «Evaluación parada» al cancelar un laboratorio; recordar el número de personas en el laboratorio de hablantes; streaming en la nube sin probar con claves reales.
 
 - **Corrección 15 · auditoría del código y más modelos de resumen (compilación 31, release):**
   - **Incluye lo pendiente tras c30:** el laboratorio pasa a primer plano con un trabajo de WorkManager (notificación con paso, progreso y «Cancelar»), y los arreglos del verificador de la corrección 14.
