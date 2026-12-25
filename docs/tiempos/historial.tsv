@@ -334,3 +334,9 @@
 16	correccion15	5	Instalación y prueba de humo	movil	3	0.4
 16	correccion15	6	Comprobación de las correcciones en el móvil	movil	8	3.3
 16	correccion15	7	Revisión e informe	revision	5	11.6
+16	correccion16	2.1	Versión final: arreglos tras c31 y documentos	dev	5	0.0
+16	correccion16	3	Verificación interna (compilar, tests, lint)	dev	10	0.3
+16	correccion16	4	Compilación del APK	dev	5	3.3
+16	correccion16	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion16	6	Comprobación de las correcciones en el móvil	movil	2	0.2
+16	correccion16	7	Revisión e informe	revision	5	0.0
