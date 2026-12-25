@@ -51,3 +51,8 @@ ofrecerá hacerlas ya (gasta una reserva) o incluirlas en la siguiente fase (no 
 | `scripts/compilar.sh` / `instalar_y_probar.sh` | Compilar (cuenta, máx. 20) / instalar y probar en el móvil (no cuenta) |
 | `scripts/avisar.sh` | Aviso en el escritorio con sonido |
 | `host/instalar_entorno_linux.sh` | Comprueba tu PC e instala solo lo que falte |
+
+## Licencia
+VozClara se publica bajo **Creative Commons Reconocimiento-NoComercial 4.0 Internacional (CC BY-NC 4.0)**: puedes copiar, modificar y compartir el código y los documentos citando al autor ([rafajy](https://github.com/rafajy)) y enlazando la licencia, pero **no con fines comerciales**. Texto completo en [`LICENSE`](LICENSE) y en <https://creativecommons.org/licenses/by-nc/4.0/deed.es>.
+
+Los componentes de terceros conservan sus licencias y no quedan cubiertos por CC BY-NC: whisper.cpp (MIT), Arm KleidiAI (Apache 2.0 / BSD-3), cabeceras de ONNX Runtime (MIT), las bibliotecas que se descargan al compilar (sherpa-onnx, LiteRT-LM, AndroidX…) y los modelos de IA que descarga la app, cada uno con la suya.
