@@ -45,6 +45,8 @@ data class ConfigGrabacion(
     val dispositivo: String? = null, val gananciaDb: Float = 0f, val pararPorSilencio: Boolean = false,
     val umbralSilencioDb: Float = AjustesGrabacionEscritorio.UMBRAL_SILENCIO_DEFECTO,
     val minutosSilencio: Int = AjustesGrabacionEscritorio.MINUTOS_SILENCIO_DEFECTO,
+    /** Texto en vivo (fase E4): motor y modelo elegidos al empezar; null = sin vivo. */
+    val vivo: com.vozclara.app.motores.asr.vivo.ConfigVivo? = null,
 )
 
 fun bitrateDe(formato: FormatoGrabacion, canales: Int, frecuencia: Int = 48_000): Int = when (formato) {

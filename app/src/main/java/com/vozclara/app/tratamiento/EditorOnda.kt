@@ -272,7 +272,7 @@ fun EditorOnda(
                 }
                 // Con ratón (PC o ratón en Android): Ctrl+rueda = zoom alrededor del puntero; Mayús+rueda o rueda horizontal
                 // = desplazar. La rueda sola sigue desplazando la página.
-                .pointerInput(Unit) {
+                .pointerInput(vista) {
                     awaitPointerEventScope {
                         while (true) {
                             val ev = awaitPointerEvent()

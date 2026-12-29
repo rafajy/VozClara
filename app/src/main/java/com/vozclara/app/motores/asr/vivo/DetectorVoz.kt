@@ -19,10 +19,12 @@ interface DetectorVoz {
 
 /** Silero VAD (sherpa-onnx, modelo en `assets/vad/silero_vad.onnx`). Con estado: una instancia por sesión. */
 class VadSilero(assets: AssetManager) : DetectorVoz {
+    // En el PC el modelo se abre por ruta (AssetsNativos); en Android, desde los assets.
+    private val rutaArchivo = com.vozclara.app.comun.AssetsNativos.ruta(assets, MODELO)
     private val vad = Vad(
-        assets,
+        if (rutaArchivo != null) null else assets,
         VadModelConfig(
-            sileroVadModelConfig = SileroVadModelConfig(model = MODELO, windowSize = DetectorVoz.VENTANA),
+            sileroVadModelConfig = SileroVadModelConfig(model = rutaArchivo ?: MODELO, windowSize = DetectorVoz.VENTANA),
             sampleRate = DetectorVoz.FRECUENCIA,
             numThreads = 1,
         ),

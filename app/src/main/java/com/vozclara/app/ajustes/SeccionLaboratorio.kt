@@ -70,6 +70,8 @@ fun SeccionLaboratorio(
     Column(Modifier.verticalScroll(rememberScrollState())) {
         aislar()
         HorizontalDivider()
+        // En el PC el grabador no simula (se prueba con «Importar»).
+        if (!com.vozclara.app.comun.Plataforma.PC) {
         ListItem(
             headlineContent = { Text(stringResource(R.string.lab_simular)) },
             supportingContent = {
@@ -84,6 +86,7 @@ fun SeccionLaboratorio(
         )
         FilledTonalButton(onClick = { elegir.launch(arrayOf("audio/*")) }, modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp)) {
             Text(stringResource(R.string.lab_simular_elegir))
+        }
         }
         HorizontalDivider(Modifier.padding(top = 16.dp))
         val avisos = LocalAvisos.current

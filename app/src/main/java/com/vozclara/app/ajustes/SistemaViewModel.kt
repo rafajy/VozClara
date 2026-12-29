@@ -202,11 +202,11 @@ class SistemaViewModel @Inject constructor(
         val nativo = if (Nativo.disponible()) runCatching { Whisper.infoSistema() }.getOrDefault("") else ""
         return listOf(
             R.string.diag_modelo to "${Build.MANUFACTURER} ${Build.MODEL}",
-            R.string.diag_android to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            R.string.diag_android to if (com.vozclara.app.comun.Plataforma.PC) Build.VERSION.RELEASE else "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             R.string.diag_ram to android.text.format.Formatter.formatShortFileSize(contexto, mem.totalMem),
             R.string.diag_cpu to contexto.getString(R.string.diag_cpu_valor, Runtime.getRuntime().availableProcessors(), Cpu.nucleosGrandes(), modeloSoc()),
             R.string.diag_abi to Build.SUPPORTED_ABIS.joinToString(", "),
-            R.string.diag_aceleracion to (listOf("NEON", "DOTPROD", "I8MM", "FP16_VA").filter { nativo.contains("$it = 1") }.joinToString(" · ").ifEmpty { "—" }),
+            R.string.diag_aceleracion to ((if (com.vozclara.app.comun.Plataforma.PC) listOf("SSE3", "AVX", "AVX2", "FMA", "F16C", "AVX512") else listOf("NEON", "DOTPROD", "I8MM", "FP16_VA")).filter { nativo.contains("$it = 1") }.joinToString(" · ").ifEmpty { "—" }),
             R.string.diag_version to com.vozclara.app.BuildConfig.VERSION_NAME,
         )
     }

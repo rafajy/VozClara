@@ -41,4 +41,5 @@
     <string name="esc_dialogo_carpeta">Elegir carpeta</string>
     <!-- En Android lo define el build (resValue); aquí, el nombre de la app. -->
     <string name="app_name">VozClara</string>
+    <string name="esc_vivo_error_guardar">La grabación se guardó, pero no se pudo guardar el texto en vivo.</string>
 </resources>

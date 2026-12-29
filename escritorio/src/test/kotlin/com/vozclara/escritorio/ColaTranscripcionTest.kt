@@ -23,28 +23,42 @@ import kotlin.test.assertTrue
  * build/modelos (pruebas en el PC de la versión Android); si no está, la prueba no hace nada.
  */
 class ColaTranscripcionTest {
-    @Test fun transcripcionLocalPorLaCola() = runBlocking {
-        val modelo = File("../build/modelos/ggml-base-q5_1.bin")
-        if (!modelo.isFile) { println("Sin ${modelo.path}: se omite"); return@runBlocking }
+    /** Enlaza (o copia) los archivos de un modelo ya descargado a la carpeta de modelos de la app de prueba. */
+    private fun instalar(gestor: GestorModelos, id: String, origen: File) {
+        val destino = gestor.archivo(id)
+        val pares = if (origen.isDirectory) origen.listFiles()!!.map { it to File(destino, it.name) } else listOf(origen to destino)
+        pares.forEach { (o, d) ->
+            d.parentFile.mkdirs()
+            if (!d.exists()) runCatching { Files.createLink(d.toPath(), o.toPath()) }.onFailure { o.copyTo(d) }
+        }
+        gestor.refrescar()
+    }
+
+    private fun transcribir(id: String, origen: File, fusion: Map<String, File> = emptyMap()) = runBlocking {
+        if (!origen.exists() || fusion.values.any { !it.exists() }) { println("Sin modelos: se omite"); return@runBlocking }
         val app = EstadoApp()
         try {
-            val gestor = Inyector.obtener(GestorModelos::class.java)
-            val destino = gestor.archivo("ggml-base-q5_1")
-            if (!destino.exists()) runCatching { Files.createLink(destino.toPath(), modelo.toPath()) }.onFailure { modelo.copyTo(destino) }
-            gestor.refrescar()
-            val id = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, OrigenAudio.IMPORTADO)
+            instalar(Inyector.obtener(GestorModelos::class.java), id, origen)
+            fusion.forEach { (f, o) -> instalar(Inyector.obtener(GestorModelos::class.java), f, o) }
+            val audio = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, OrigenAudio.IMPORTADO)
             val cola = Inyector.obtener(ColaTrabajos::class.java)
-            cola.encolarTranscripcion(id, OpcionesAsr(modelo = "ggml-base-q5_1", hilos = 4), null, null)
+            cola.encolarTranscripcion(audio, OpcionesAsr(modelo = id, hilos = 4, fusion = fusion.keys.toList()), null, null)
             val fin = withTimeout(600_000) {
-                cola.ultimo(id, Trabajo.TIPO_TRANSCRIBIR).first { it != null && it.estado in setOf(Trabajo.HECHO, Trabajo.ERROR, Trabajo.CANCELADO) }
+                cola.ultimo(audio, Trabajo.TIPO_TRANSCRIBIR).first { it != null && it.estado in setOf(Trabajo.HECHO, Trabajo.ERROR, Trabajo.CANCELADO) }
             }!!
             assertEquals(Trabajo.HECHO, fin.estado, "trabajo: ${fin.estado} ${fin.error}")
-            val dao = Inyector.obtener(TranscripcionDao::class.java)
-            val texto = dao.segmentos(fin.resultadoId!!).joinToString(" ") { it.texto }
-            println("Transcripción: $texto")
+            val texto = Inyector.obtener(TranscripcionDao::class.java).segmentos(fin.resultadoId!!).joinToString(" ") { it.texto }
+            println("Transcripción ($id): $texto")
             assertTrue(texto.length > 200, "texto corto: $texto")
+            assertTrue("presupuesto" in texto.lowercase(), "falta «presupuesto»: $texto")
         } finally {
             app.cerrar()
         }
     }
+
+    @Test fun whisperPorLaCola() = transcribir("ggml-base-q5_1", File("../build/modelos/ggml-base-q5_1.bin"))
+    /** Transcripción fusionada (corrección 16): Parakeet de base y whisper base. */
+    @Test fun fusionPorLaCola() = transcribir("parakeet-tdt-0.6b-v3-int8", File("../build/pc_parakeet"),
+        mapOf("ggml-base-q5_1" to File("../build/modelos/ggml-base-q5_1.bin")))
+    @Test fun parakeetPorLaCola() = transcribir("parakeet-tdt-0.6b-v3-int8", File("../build/pc_parakeet"))
 }

@@ -243,8 +243,39 @@ kotlin {
 }
 
 // Textos: el mismo strings.xml de la app Android (Compose Multiplatform lo lee igual: Res.string.x, Res.plurals.x).
+/**
+ * Textos de Android adaptados al PC al copiarlos: los de textos/textos_pc.xml sustituyen a los de igual nombre, y en el
+ * resto «en el móvil» pasa a «en el PC» (y variantes). strings.xml de Android no cambia.
+ */
+val textosPc: Map<String, String> = Regex("""<string name="([^"]+)">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+    .findAll(file("textos/textos_pc.xml").readText()).associate { it.groupValues[1] to it.groupValues[2] }
+val cambiosPc = listOf(
+    "En el móvil" to "En el PC", "en el móvil" to "en el PC", "Este móvil" to "Este PC", "este móvil" to "este PC",
+    "del móvil" to "del PC", "Del móvil" to "Del PC", "tu móvil" to "tu PC", "para el móvil" to "para el PC",
+    "el móvil" to "el PC", "El móvil" to "El PC",
+    // Con ratón se hace clic (las pulsaciones largas sí funcionan igual con el ratón).
+    "toca para" to "haz clic para", "Toca para" to "Haz clic para", "Toca una" to "Haz clic en una", "toca una" to "haz clic en una",
+    "Toca uno" to "Haz clic en uno", "toca uno" to "haz clic en uno", "Toca el" to "Haz clic en el", "toca el" to "haz clic en el",
+    "Toca «" to "Haz clic en «", "toca «" to "haz clic en «", "Toca otra vez" to "Haz clic otra vez",
+)
+fun lineaPc(linea: String): String {
+    val nombre = Regex("""<string name="([^"]+)"""").find(linea)?.groupValues?.get(1)
+    textosPc[nombre]?.let { nuevo ->
+        val r = Regex("""(<string name="[^"]+"[^>]*>).*?(</string>)""")
+        check(r.containsMatchIn(linea)) { "textos_pc.xml: «$nombre» ocupa varias líneas en strings.xml" }
+        return linea.replace(r) { m -> m.groupValues[1] + nuevo + m.groupValues[2] }
+    }
+    return cambiosPc.fold(linea) { t, (a, b) -> t.replace(a, b) }
+}
 val textosApp = tasks.register<Sync>("textosApp") {
-    from(rootProject.file("app/src/main/res/values/strings.xml")) { into("values") }
+    inputs.file("textos/textos_pc.xml")
+    from(rootProject.file("app/src/main/res/values/strings.xml")) { into("values"); filter { lineaPc(it) } }
+    // Cada texto de textos_pc.xml debe existir en strings.xml de Android (si no, la sustitución no haría nada).
+    doFirst {
+        val android = rootProject.file("app/src/main/res/values/strings.xml").readText()
+        val faltan = textosPc.keys.filter { "<string name=\"$it\"" !in android }
+        check(faltan.isEmpty()) { "textos_pc.xml: no existen en strings.xml: $faltan" }
+    }
     from("textos/strings_escritorio.xml") { into("values") }
     // Iconos vectoriales de Android (logo, atajos): Compose para escritorio lee el mismo XML.
     from(rootProject.file("app/src/main/res/drawable")) { into("drawable") }

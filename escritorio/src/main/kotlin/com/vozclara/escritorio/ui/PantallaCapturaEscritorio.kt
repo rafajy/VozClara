@@ -88,7 +88,7 @@ private fun TarjetaGrabar(app: EstadoApp, modo: ModoUso, a: AjustesGrabacionEscr
                 }
                 val descBoton = stringResource(if (grabando) Res.string.cd_parar_grabacion else Res.string.cd_empezar_grabacion)
                 FilledIconButton(
-                    onClick = { if (grabando) g.detener() else g.iniciar(a.efectiva(modo), plantilla) },
+                    onClick = { if (grabando) g.detener() else app.empezarGrabacion() },
                     enabled = e.fase != FaseGrabacion.GUARDANDO,
                     shape = CircleShape,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -98,6 +98,22 @@ private fun TarjetaGrabar(app: EstadoApp, modo: ModoUso, a: AjustesGrabacionEscr
             }
             if (e.marcadores > 0) Text(pluralStringResource(Res.plurals.grabar_marcadores, e.marcadores, e.marcadores))
         }
+    }
+    // Texto en vivo (fase E4): el de Android, con el motor elegido como en el móvil.
+    val vivo = remember { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.escritorio.captura.VivoEscritorio::class.java) }
+    val estadoVivo by vivo.control.estado.collectAsState()
+    estadoVivo.vivo?.let { com.vozclara.app.captura.TextoEnVivo(it) }
+    val global = remember { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.comun.EstadoGlobal::class.java) }
+    val ajustesAndroid by global.ajustes.collectAsState()
+    val eleccion by vivo.eleccion.collectAsState()
+    val modelosVivo by vivo.modelosInstalados.collectAsState()
+    ajustesAndroid?.let { aa ->
+        com.vozclara.app.captura.OpcionesVivo(
+            modo = modo, a = aa.grabacion, eleccion = eleccion, etiqueta = eleccion?.let { vivo.etiqueta(it) }.orEmpty(),
+            proveedores = vivo.proveedores, modelos = modelosVivo,
+            habilitadas = !grabando && e.fase != FaseGrabacion.GUARDANDO,
+            alCambiar = { cambio -> app.cambiarGrabacionAndroid(cambio) },
+        )
     }
     OpcionesGrabacion(app, modo, a, bloqueadas = grabando || e.fase == FaseGrabacion.GUARDANDO)
 }

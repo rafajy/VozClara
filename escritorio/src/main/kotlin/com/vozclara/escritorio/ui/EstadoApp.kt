@@ -1,5 +1,6 @@
 package com.vozclara.escritorio.ui
 
+import com.vozclara.escritorio.captura.efectiva
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.TemaApp
 import com.vozclara.app.datos.ajustes.AjustesApariencia
@@ -64,7 +65,13 @@ class EstadoApp {
     val archivos = com.vozclara.app.datos.archivos.ArchivosAudio(contexto)
     val reproductor = ReproductorEscritorio()
 
-    init { enlazarInyector() }
+    /** Últimos ajustes de Android leídos (para piezas que los consultan sin suspender). */
+    @Volatile private var repoAjustesActual: com.vozclara.app.datos.ajustes.Ajustes? = null
+
+    init {
+        enlazarInyector()
+        ambito.launch { repoAjustes.android.ajustes.collect { repoAjustesActual = it } }
+    }
 
     /**
      * Lo que en Android da Hilt (ModuloDatos y @ApplicationContext): las pantallas, ViewModels y trabajos compartidos
@@ -84,12 +91,37 @@ class EstadoApp {
             @Suppress("UNCHECKED_CAST")
             i.proveedor(m.returnType as Class<Any>) { m.invoke(bd) }
         }
-        i.proveedor(com.vozclara.app.motores.modelos.GestorModelos::class.java) { com.vozclara.app.motores.modelos.GestorModelos(contexto) }
+        // Huella y segmentación elegidas en Ajustes › Modelos de hablantes (como lee el GestorModelos de Android).
+        val hablantes = { repoAjustesActual?.transcripcion?.hablantes }
+        i.proveedor(com.vozclara.app.motores.modelos.GestorModelos::class.java) {
+            com.vozclara.app.motores.modelos.GestorModelos(contexto, { hablantes()?.huella }, { hablantes()?.segmentacion })
+        }
     }
     val importador: ImportadorEscritorio by lazy {
         ImportadorEscritorio(bd.audioDao(), archivos, ambito) { id -> repoAjustes.cambiarAudioActivo(id) }
     }
-    private val grabadorLazy = lazy { GrabadorEscritorio(bd.audioDao(), bd.marcadorDao(), archivos) }
+    private val grabadorLazy = lazy {
+        GrabadorEscritorio(bd.audioDao(), bd.marcadorDao(), archivos,
+            vivo = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.escritorio.captura.VivoEscritorio::class.java))
+    }
+
+    /**
+     * Empieza a grabar con los ajustes de grabación y, si «Transcribir mientras grabo» está activado, el motor en vivo
+     * elegido como en Android.
+     */
+    fun empezarGrabacion() {
+        // Un solo arranque a la vez (doble clic, «Grabar ahora», --grabar): elegir el motor en vivo tarda un momento.
+        if (grabador.ocupado() || !empezando.compareAndSet(false, true)) return
+        ambito.launch {
+            try {
+                val a = ajustes.value
+                val v = runCatching { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.escritorio.captura.VivoEscritorio::class.java).config() }
+                    .onFailure { System.err.println("VozClara: no se pudo preparar el texto en vivo: ${it.javaClass.name}") }.getOrNull()
+                grabador.iniciar(a.grabacion.efectiva(a.modo).copy(vivo = v), a.generales.plantillaNombre)
+            } finally { empezando.set(false) }
+        }
+    }
+    private val empezando = java.util.concurrent.atomic.AtomicBoolean(false)
     val grabador: GrabadorEscritorio by grabadorLazy
     /** Hay una grabación en curso o guardándose (cerrar ahora la perdería). */
     fun grabacionOcupada() = grabadorLazy.isInitialized() && grabador.ocupado()
@@ -117,6 +149,9 @@ class EstadoApp {
 
     fun cambiarAudioActivo(id: Long?) = escribir { repoAjustes.cambiarAudioActivo(id) }
     fun cambiarGrabacion(cambio: (AjustesGrabacionEscritorio) -> AjustesGrabacionEscritorio) = escribir { repoAjustes.cambiarGrabacion(cambio) }
+    /** Ajustes de grabación de Android (texto en vivo: motor, modelo, latencia…). */
+    fun cambiarGrabacionAndroid(cambio: (com.vozclara.app.captura.AjustesGrabacion) -> com.vozclara.app.captura.AjustesGrabacion) =
+        escribir { repoAjustes.android.cambiarGrabacion(cambio) }
     fun cambiarGenerales(cambio: (AjustesGenerales) -> AjustesGenerales) = escribir { repoAjustes.cambiarGenerales(cambio) }
 
     /** Reproduce el original de [audio] en el mini-reproductor. */

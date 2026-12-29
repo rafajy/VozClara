@@ -54,5 +54,12 @@ class CapturasTest {
         app.cambiarAudioActivo(id)
         kotlinx.coroutines.withTimeout(5_000) { app.ajustes.first { it.audioActivoId == id && it.modo == com.vozclara.app.comun.ModoUso.AVANZADO } }
     }
+    /** Fase E4: Transcribir de Android con un audio activo (modo Avanzado). */
+    @Test fun transcribirAvanzado() = capturar("transcribir_avanzado", TemaApp.CLARO, destino = DestinoEscritorio.TRANSCRIBIR) { app ->
+        app.cambiarModo(com.vozclara.app.comun.ModoUso.AVANZADO)
+        val id = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+        app.cambiarAudioActivo(id)
+        kotlinx.coroutines.withTimeout(5_000) { app.ajustes.first { it.audioActivoId == id && it.modo == com.vozclara.app.comun.ModoUso.AVANZADO } }
+    }
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
 }

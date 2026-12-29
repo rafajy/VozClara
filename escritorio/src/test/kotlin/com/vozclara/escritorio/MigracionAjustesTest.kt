@@ -47,5 +47,9 @@ class MigracionAjustesTest {
         RepositorioAjustesEscritorio.migrar()
         assertEquals(ModoUso.AVANZADO, RepositorioAjustesEscritorio(contexto).ajustes.first().modo)
         cerrarPreferencias()
+        // No dejar estos ajustes a las demás pruebas (comparten la carpeta de datos de prueba).
+        java.io.File(Carpetas.ajustes, "ajustes.preferences_pb").delete()
+        java.io.File(Carpetas.ajustes, "escritorio.preferences_pb").delete()
+        Unit
     }
 }

@@ -132,12 +132,13 @@ internal fun SeccionInfoProceso(a: Ajustes, vm: AjustesViewModel, alHistorial: (
         FilaInterruptor(stringResource(R.string.proceso_resumen_tecnico), stringResource(R.string.proceso_resumen_tecnico_desc), p.resumenTecnico) { v ->
             vm.cambiarProceso { it.copy(resumenTecnico = v) }
         }
-        FilaInterruptor(stringResource(R.string.proceso_notif_progreso), stringResource(R.string.proceso_notif_progreso_desc), p.notifProgreso) { v ->
+        // En el PC no hay notificación de progreso (se ve en la app) ni vibración.
+        if (!com.vozclara.app.comun.Plataforma.PC) FilaInterruptor(stringResource(R.string.proceso_notif_progreso), stringResource(R.string.proceso_notif_progreso_desc), p.notifProgreso) { v ->
             vm.cambiarProceso { it.copy(notifProgreso = v) }
         }
         Cabecera(stringResource(R.string.proceso_al_terminar))
         FilaInterruptor(stringResource(R.string.proceso_sonido), null, p.sonidoAlTerminar) { v -> vm.cambiarProceso { it.copy(sonidoAlTerminar = v) } }
-        FilaInterruptor(stringResource(R.string.proceso_vibrar), null, p.vibrarAlTerminar) { v -> vm.cambiarProceso { it.copy(vibrarAlTerminar = v) } }
+        if (!com.vozclara.app.comun.Plataforma.PC) FilaInterruptor(stringResource(R.string.proceso_vibrar), null, p.vibrarAlTerminar) { v -> vm.cambiarProceso { it.copy(vibrarAlTerminar = v) } }
         FilaAccion(stringResource(R.string.proceso_historial), stringResource(R.string.proceso_historial_desc), Icons.Rounded.History, alTocar = alHistorial)
     }
 }
@@ -169,6 +170,8 @@ internal fun SeccionRendimientoConfig(a: Ajustes, vm: AjustesViewModel) {
             r.aceleracion,
         ) { v -> vm.cambiarRendimiento { it.copy(aceleracion = v) } }
         FilaInterruptor(stringResource(R.string.rend_mtp), stringResource(R.string.rend_mtp_desc), r.mtp) { v -> vm.cambiarRendimiento { it.copy(mtp = v) } }
+        // Solo en el móvil: KleidiAI (ARM), batería, pantalla, carga, calor y Wi‑Fi (el PC no los tiene o no los vigila).
+        if (!com.vozclara.app.comun.Plataforma.PC) {
         FilaInterruptor(stringResource(R.string.rend_kleidiai), stringResource(R.string.rend_kleidiai_desc), r.kleidiai) { v -> vm.cambiarRendimiento { it.copy(kleidiai = v) } }
         Cabecera(stringResource(R.string.rend_largos))
         Text(
@@ -187,6 +190,7 @@ internal fun SeccionRendimientoConfig(a: Ajustes, vm: AjustesViewModel) {
         Cabecera(stringResource(R.string.rend_red))
         FilaInterruptor(stringResource(R.string.rend_nube_wifi), stringResource(R.string.rend_nube_wifi_desc), r.nubeSoloWifi) { v -> vm.cambiarRendimiento { it.copy(nubeSoloWifi = v) } }
         FilaInterruptor(stringResource(R.string.rend_descargas_wifi), stringResource(R.string.rend_descargas_wifi_desc), r.descargasSoloWifi) { v -> vm.cambiarRendimiento { it.copy(descargasSoloWifi = v) } }
+        }
         Cabecera(stringResource(R.string.rend_simultaneos))
         Text(
             stringResource(R.string.rend_simultaneos_desc),

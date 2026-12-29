@@ -69,6 +69,8 @@ class GrabadorEscritorio(
     private val audioDao: AudioDao,
     private val marcadorDao: MarcadorDao,
     private val archivos: ArchivosEscritorio,
+    /** Texto en vivo (fase E4); null en las pruebas sin vivo. */
+    private val vivo: VivoEscritorio? = null,
     private val abrirFuente: (ConfigGrabacion) -> FuenteCaptura = { c -> abrirLinea(c).let { (l, f) -> FuenteJavaSound(l, f) } },
 ) {
     private val _estado = MutableStateFlow(EstadoGrabacion())
@@ -115,8 +117,9 @@ class GrabadorEscritorio(
     fun ocupado(): Boolean = grabando() || _estado.value.fase == FaseGrabacion.GUARDANDO || hilo?.isAlive == true
 
     /** Empieza a grabar. [plantilla] = Ajustes generales › plantilla de nombres. */
+    @Synchronized
     fun iniciar(c: ConfigGrabacion, plantilla: String) {
-        if (grabando() || _estado.value.fase == FaseGrabacion.GUARDANDO) return
+        if (ocupado()) return
         if (c.formato != FormatoGrabacion.WAV && !Ffmpeg.disponible()) { _estado.value = EstadoGrabacion(aviso = AvisoGrabacion.FFMPEG_FALTA); return }
         val fuente = try { abrirFuente(c) } catch (e: Exception) {
             System.err.println("VozClara: micrófono no disponible: ${e.message}")
@@ -126,7 +129,9 @@ class GrabadorEscritorio(
         val inicio = System.currentTimeMillis()
         val tmp = archivos.carpetaTemporal(ArchivosEscritorio.PREFIJO_GRABACION)
         _estado.value = EstadoGrabacion(fase = FaseGrabacion.GRABANDO)
-        hilo = Thread({ bucle(fuente, c, tmp, inicio, plantilla) }, "VozClara-grabacion").apply { isDaemon = false; start() }
+        val sesion = c.vivo?.let { v -> vivo?.empezar(v, c.frecuencia) }
+        sesion?.arrancar()
+        hilo = Thread({ bucle(fuente, c, tmp, inicio, plantilla, sesion) }, "VozClara-grabacion").apply { isDaemon = false; start() }
     }
 
     fun pausar() { if (_estado.value.fase == FaseGrabacion.GRABANDO) { pausado = true; _estado.update { it.copy(fase = FaseGrabacion.PAUSA) } } }
@@ -144,7 +149,7 @@ class GrabadorEscritorio(
     /** Espera a que termine de guardarse la grabación (pruebas y cierre de la app). */
     fun esperar(msMax: Long = 0) { hilo?.join(msMax) }
 
-    private fun bucle(fuente: FuenteCaptura, c: ConfigGrabacion, tmp: File, inicio: Long, plantilla: String) {
+    private fun bucle(fuente: FuenteCaptura, c: ConfigGrabacion, tmp: File, inicio: Long, plantilla: String, sesion: com.vozclara.app.captura.grabacion.SesionVivo?) {
         val formato = fuente.formato
         val fr = c.frecuencia; val ch = c.canales
         val bytesPorMuestra = formato.sampleSizeInBits / 8
@@ -179,6 +184,7 @@ class GrabadorEscritorio(
                 }
                 escritor.escribir(muestras, cuantas)
                 onda.anadir(muestras, cuantas, ch)
+                sesion?.alimentar(muestras, cuantas, ch)
                 tramas += cuantas / ch
                 msGrabados = tramas * 1000 / fr
                 val rmsDb = (10 * log10(max(suma / max(cuantas, 1), 1e-12))).toFloat()
@@ -202,9 +208,20 @@ class GrabadorEscritorio(
             runCatching { escritor.cerrar() }
         }
         _estado.update { it.copy(fase = FaseGrabacion.GUARDANDO, ms = msGrabados) }
+        // Primero la grabación (como en Android: nunca depende del texto en vivo) y después el texto pendiente del vivo.
         val id = runCatching { guardar(c, tmp, wav, onda, inicio, plantilla) }.onFailure {
-            System.err.println("VozClara: no se pudo guardar la grabación: ${it.message}")
+            System.err.println("VozClara: no se pudo guardar la grabación: ${it.javaClass.name}")
         }.getOrNull()
+        val v = vivo
+        if (sesion != null && v != null) {
+            if (id == null || c.vivo == null) runCatching { sesion.cancelar() }
+            else {
+                val texto = v.terminar(sesion)
+                runCatching { runBlocking { v.guardar(id, c.vivo, texto, msGrabados, sesion.audioEnviadoMs) } }
+                    .onFailure { System.err.println("VozClara: no se pudo guardar el texto en vivo: ${it.javaClass.name}"); v.avisarError() }
+            }
+        }
+        vivo?.limpiar()
         if (tmp.exists()) tmp.deleteRecursively()
         val aviso = when {
             id == null && msGrabados < MIN_MS -> AvisoGrabacion.DEMASIADO_CORTA

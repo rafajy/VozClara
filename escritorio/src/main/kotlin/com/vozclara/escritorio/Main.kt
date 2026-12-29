@@ -1,5 +1,7 @@
 package com.vozclara.escritorio
 
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -54,6 +56,11 @@ fun main(args: Array<String>) {
             title = stringResource(Res.string.esc_titulo_ventana),
             state = estado,
             icon = remember { Arranque.icono() },
+            // Escape = «atrás» de Android (BackHandler): cierra lo último abierto.
+            onPreviewKeyEvent = { e ->
+                e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Escape &&
+                    androidx.activity.compose.PilaAtras.atras()
+            },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)
             TemaEscritorio(ajustes.tema, ajustes.apariencia, ajustes.colorDinamico) {

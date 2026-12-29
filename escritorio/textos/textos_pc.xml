@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Textos de la app Android que en el PC dicen otra cosa (la tarea textosApp los sustituye al copiar strings.xml; Android
+  no cambia). Además, en todos los textos «en el móvil» → «en el PC», «este móvil» → «este PC», etc. (ver build.gradle.kts).
+-->
+<resources>
+    <string name="ajustes_color_dinamico">Color de acento del escritorio</string>
+    <string name="ajustes_color_dinamico_desc">Usa el color de acento de KDE (Preferencias del sistema › Colores)</string>
+    <string name="ajustes_acento_dinamico">Con el color de acento del escritorio activado se usa el de KDE. Apágalo para elegir uno.</string>
+    <string name="bienvenida_2_titulo">Tu voz, en tu PC</string>
+    <string name="modelo_llm_detalle">%1$s · recomendado para la mayoría de equipos (este tiene %2$s GB de RAM)</string>
+    <string name="modelo_llm_detalle_grande">%1$s · más preciso y más lento; para equipos con 12 GB de RAM o más (este tiene %2$s GB)</string>
+    <string name="largo_texto">En este PC tardará unos %1$s. Puedes seguir usando la app mientras tanto; si la cierras, lo hecho queda como interrumpido.</string>
+    <string name="aviso_sin_micro_externo">No hay otro micrófono conectado: se usa el predeterminado del sistema.</string>
+    <string name="eval_sim_altavoz">Por los altavoces y el micrófono del PC</string>
+    <string name="rend_nube_wifi_desc">Sin Wi‑Fi se trabaja en el PC.</string>
+    <string name="nota_solo_cpu">Va solo en el procesador (este archivo no funciona bien con la GPU): escribe más despacio.</string>
+    <string name="diag_android">Sistema</string>
+    <string name="proceso_sonido">Sonido en el aviso del escritorio</string>
+</resources>

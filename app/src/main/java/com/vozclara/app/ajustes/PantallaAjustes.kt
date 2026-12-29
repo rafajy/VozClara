@@ -1,5 +1,7 @@
 package com.vozclara.app.ajustes
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.ListItemDefaults
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -82,14 +84,24 @@ class AjustesViewModel @Inject constructor(
 }
 
 @Composable
-fun PantallaAjustes(alAbrir: (SeccionAjustes) -> Unit, vm: AjustesViewModel = hiltViewModel()) {
+fun PantallaAjustes(
+    alAbrir: (SeccionAjustes) -> Unit,
+    /** En dos paneles (PC): la sección abierta a la derecha, marcada en la lista. En el móvil, null. */
+    seleccionada: SeccionAjustes? = null,
+    vm: AjustesViewModel = hiltViewModel(),
+) {
     val compacta = com.vozclara.app.comun.tema.LocalApariencia.current.compacta
     LazyColumn(Modifier.fillMaxSize()) {
         items(SeccionAjustes.entries) { s ->
+            val marcada = s == seleccionada
             ListItem(
                 leadingContent = { Icon(s.icono, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 supportingContent = if (compacta) null else { { Text(stringResource(s.descripcion)) } },
-                modifier = Modifier.clickable(role = Role.Button) { alAbrir(s) },
+                colors = if (marcada) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
+                modifier = Modifier
+                    .clickable(role = Role.Button) { alAbrir(s) }
+                    // Solo en dos paneles (PC): en el móvil la lista no tiene selección y TalkBack no debe decir «no seleccionado».
+                    .then(if (seleccionada != null) Modifier.semantics { selected = marcada } else Modifier),
             ) { Text(stringResource(s.titulo)) }
         }
         item {

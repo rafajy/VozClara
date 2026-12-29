@@ -18,7 +18,6 @@ import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.awtTransferable
 import kotlinx.coroutines.launch
-import com.vozclara.escritorio.captura.efectiva
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +44,24 @@ enum class DestinoEscritorio(
     AJUSTES(Res.string.destino_ajustes, null, Icons.Outlined.Settings, Icons.Rounded.Settings, null, null),
 }
 
+/** Navegación del PC: destino de la barra lateral y, encima, una pantalla secundaria (como las rutas de Android). */
+class NavEscritorio(inicial: DestinoEscritorio) {
+    private var principal by mutableStateOf(inicial)
+    var secundaria by mutableStateOf<Secundaria?>(null)
+    /** Ir a un destino cierra la secundaria abierta. */
+    var destino: DestinoEscritorio
+        get() = principal
+        set(v) { principal = v; secundaria = null }
+}
+
+/** Pantallas que se abren encima del destino (con flecha «atrás»), como las rutas secundarias de Android. */
+enum class Secundaria(val titulo: Int) {
+    TRABAJOS(com.vozclara.app.R.string.destino_trabajos),
+    PAPELERA(com.vozclara.app.R.string.destino_papelera),
+    CHAT(com.vozclara.app.R.string.destino_chat),
+    BUSQUEDA(com.vozclara.app.R.string.destino_busqueda),
+}
+
 fun ModoUso.nombre(): StringResource = when (this) {
     ModoUso.SIMPLE -> Res.string.modo_simple
     ModoUso.MEDIO -> Res.string.modo_medio
@@ -59,10 +76,14 @@ val LocalAvisos = staticCompositionLocalOf<(String) -> Unit> { {} }
 @Composable
 fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscritorio.INICIO, grabarAlAbrir: Boolean = false) {
     val ajustes by app.ajustes.collectAsState()
-    var destino by remember { mutableStateOf(if (grabarAlAbrir) DestinoEscritorio.GRABAR else inicial) }
+    val nav = remember { NavEscritorio(if (grabarAlAbrir) DestinoEscritorio.GRABAR else inicial) }
+    androidx.activity.compose.BackHandler(enabled = nav.secundaria != null) { nav.secundaria = null }
+    // Sección de Ajustes abierta en el panel derecho (Transcribir › «Modelos» abre Modelos de voz…).
+    var seccionAjustes by remember { mutableStateOf(com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA) }
+    var elegirAudio by remember { mutableStateOf(false) }
     if (grabarAlAbrir) LaunchedEffect(Unit) {
         val a = app.ajustes.value
-        if (!app.grabador.ocupado()) app.grabador.iniciar(a.grabacion.efectiva(a.modo), a.generales.plantillaNombre)
+        app.empezarGrabacion()
     }
     val grabacion by app.grabador.estado.collectAsState()
     val enCurso = grabacion.fase == com.vozclara.escritorio.captura.FaseGrabacion.GRABANDO || grabacion.fase == com.vozclara.escritorio.captura.FaseGrabacion.PAUSA
@@ -81,7 +102,7 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
                 val archivos = archivosSoltados(event)
                 if (archivos.isEmpty()) return false
                 app.importador.importar(archivos)
-                destino = DestinoEscritorio.GRABAR
+                nav.destino = DestinoEscritorio.GRABAR
                 return true
             }
         }
@@ -118,13 +139,13 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
         NavigationRail(Modifier.fillMaxHeight()) {
             Spacer(Modifier.height(8.dp))
             DestinoEscritorio.entries.filter { it != DestinoEscritorio.AJUSTES }.forEach { d ->
-                val sel = d == destino
+                val sel = d == nav.destino
                 val etiqueta = stringResource(d.etiqueta)
                 // Grabando fuera de «Grabar»: punto rojo y cronómetro en su entrada de la barra lateral.
                 val grabandoAqui = d == DestinoEscritorio.GRABAR && enCurso
                 val descGrabando = stringResource(Res.string.esc_grabando_lateral)
                 NavigationRailItem(
-                    selected = sel, onClick = { destino = d },
+                    selected = sel, onClick = { nav.destino = d },
                     icon = {
                         if (grabandoAqui) BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) }) {
                             Icon(if (sel) d.iconoSel else d.icono, contentDescription = descGrabando)
@@ -135,7 +156,7 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
             }
             Spacer(Modifier.weight(1f))
             NavigationRailItem(
-                selected = destino == DestinoEscritorio.AJUSTES, onClick = { destino = DestinoEscritorio.AJUSTES },
+                selected = nav.destino == DestinoEscritorio.AJUSTES, onClick = { nav.destino = DestinoEscritorio.AJUSTES },
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                 label = { Text(stringResource(Res.string.destino_ajustes)) },
             )
@@ -143,40 +164,69 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
         }
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(if (destino == DestinoEscritorio.INICIO) stringResource(Res.string.esc_titulo_ventana) else stringResource(destino.etiqueta))
+                val vmTrabajos: com.vozclara.app.trabajos.TrabajosViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+                val activos by vmTrabajos.activos.collectAsState()
+                val sec = nav.secundaria
+                com.vozclara.app.comun.ui.BarraSuperior(
+                    titulo = when {
+                        sec != null -> androidx.compose.ui.res.stringResource(sec.titulo)
+                        nav.destino == DestinoEscritorio.INICIO -> stringResource(Res.string.esc_titulo_ventana)
+                        else -> stringResource(nav.destino.etiqueta)
                     },
-                    actions = { SelectorModo(ajustes.modo) { app.cambiarModo(it) } },
+                    modo = ajustes.modo,
+                    mostrarAtras = sec != null,
+                    alAtras = { nav.secundaria = null },
+                    alLogo = { nav.destino = DestinoEscritorio.INICIO },
+                    alBuscar = { nav.secundaria = Secundaria.BUSQUEDA },
+                    alTrabajos = { nav.secundaria = Secundaria.TRABAJOS },
+                    alCambiarModo = { m -> app.cambiarModo(m) },
+                    alAjustes = { nav.destino = DestinoEscritorio.AJUSTES },
+                    trabajosActivos = activos.size,
                 )
             },
-            bottomBar = { MiniReproductor(app.reproductor) { id -> app.cambiarAudioActivo(id); destino = DestinoEscritorio.TEXTO } },
+            bottomBar = { MiniReproductor(app.reproductor) { id -> app.cambiarAudioActivo(id); nav.destino = DestinoEscritorio.TEXTO } },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { relleno ->
             Box(Modifier.padding(relleno).fillMaxSize()) {
-                when (destino) {
-                    DestinoEscritorio.INICIO -> PantallaInicioEscritorio(app) { destino = it }
-                    DestinoEscritorio.GRABAR -> PantallaCapturaEscritorio(app) { destino = it }
-                    DestinoEscritorio.AJUSTES -> PantallaAjustesEscritorio(app)
-                    // Fase E3: la pantalla Tratar de Android, tal cual (su ViewModel lo crea el Inyector).
-                    DestinoEscritorio.TRATAR -> {
-                        // «Elegir audio»: el selector con búsqueda (Gestión completa llega en E8).
-                        var elegir by remember { mutableStateOf(false) }
-                        if (elegir) DialogoElegirAudio(app, onCerrar = { elegir = false }) { app.cambiarAudioActivo(it.id); elegir = false }
-                        com.vozclara.app.tratamiento.PantallaTratamiento(
-                            alElegirAudio = { elegir = true }, alGrabarImportar = { destino = DestinoEscritorio.GRABAR },
-                        )
-                    }
-                    DestinoEscritorio.TRANSCRIBIR, DestinoEscritorio.TEXTO, DestinoEscritorio.RESUMIR -> {
-                        val vacio = when (destino) {
-                            DestinoEscritorio.TRANSCRIBIR -> Res.string.vacio_transcribir
-                            DestinoEscritorio.TEXTO -> Res.string.vacio_texto
-                            else -> Res.string.vacio_resumir
-                        }
-                        val d = destino
-                        ConAudioActivo(app, vacio, alGrabarImportar = { destino = DestinoEscritorio.GRABAR }) { Proximamente(d) }
-                    }
-                    else -> Proximamente(destino)
+                val grabarImportar = { nav.destino = DestinoEscritorio.GRABAR }
+                val abrirElegir = { elegirAudio = true }
+                if (elegirAudio) DialogoElegirAudio(app, onCerrar = { elegirAudio = false }) { app.cambiarAudioActivo(it.id); elegirAudio = false }
+                val sec = nav.secundaria
+                if (sec != null) when (sec) {
+                    Secundaria.TRABAJOS -> com.vozclara.app.trabajos.PantallaTrabajos()
+                    Secundaria.PAPELERA -> com.vozclara.app.gestion.PantallaPapelera()
+                    Secundaria.CHAT -> com.vozclara.app.chat.PantallaChat(
+                        abrirElegir, grabarImportar,
+                        alTranscribir = { nav.destino = DestinoEscritorio.TRANSCRIBIR },
+                        alAjustes = { seccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.MODELOS_RESUMEN; nav.destino = DestinoEscritorio.AJUSTES },
+                    )
+                    Secundaria.BUSQUEDA -> com.vozclara.app.busqueda.PantallaBusqueda(alAbrir = { d ->
+                        nav.destino = if (d == com.vozclara.app.busqueda.DestinoBusqueda.RESUMIR) DestinoEscritorio.RESUMIR else DestinoEscritorio.TEXTO
+                    })
+                } else when (nav.destino) {
+                    DestinoEscritorio.INICIO -> PantallaInicioEscritorio(app) { nav.destino = it }
+                    DestinoEscritorio.GRABAR -> PantallaCapturaEscritorio(app) { nav.destino = it }
+                    DestinoEscritorio.AJUSTES -> PantallaAjustesEscritorio(
+                        seccionAjustes, alSeccion = { seccionAjustes = it },
+                        alTrabajos = { nav.secundaria = Secundaria.TRABAJOS }, alPapelera = { nav.secundaria = Secundaria.PAPELERA },
+                    )
+                    // Las pantallas de Android, tal cual (sus ViewModels los crea el Inyector).
+                    DestinoEscritorio.TRATAR -> com.vozclara.app.tratamiento.PantallaTratamiento(abrirElegir, grabarImportar)
+                    DestinoEscritorio.TRANSCRIBIR -> com.vozclara.app.transcripcion.PantallaTranscripcion(
+                        abrirElegir, grabarImportar, alVerTexto = { nav.destino = DestinoEscritorio.TEXTO },
+                        alAbrirModelos = { seccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.MODELOS_VOZ; nav.destino = DestinoEscritorio.AJUSTES },
+                    )
+                    DestinoEscritorio.TEXTO -> com.vozclara.app.texto.PantallaTexto(
+                        abrirElegir, grabarImportar, alTranscribir = { nav.destino = DestinoEscritorio.TRANSCRIBIR },
+                        alPreguntar = { nav.secundaria = Secundaria.CHAT },
+                    )
+                    DestinoEscritorio.RESUMIR -> com.vozclara.app.resumen.PantallaResumen(
+                        abrirElegir, grabarImportar,
+                        alTranscribir = { nav.destino = DestinoEscritorio.TRANSCRIBIR },
+                        alAjustesResumen = { seccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.MODELOS_RESUMEN; nav.destino = DestinoEscritorio.AJUSTES },
+                        alPreguntar = { nav.secundaria = Secundaria.CHAT },
+                    )
+                    DestinoEscritorio.GESTION -> com.vozclara.app.gestion.PantallaGestion(grabarImportar, alPapelera = { nav.secundaria = Secundaria.PAPELERA })
                 }
                 if (encima) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)) {
                     Box(contentAlignment = Alignment.Center) {
@@ -188,7 +238,13 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
     }
     }
     // Avisos de la grabación y diálogo «Grabación guardada» en cualquier pantalla (se puede grabar y navegar).
-    CompositionLocalProvider(LocalAvisos provides avisar) { AvisosGrabacion(app) { destino = it } }
+    CompositionLocalProvider(LocalAvisos provides avisar) { AvisosGrabacion(app) { nav.destino = it } }
+    // Base de datos de otra versión apartada al abrir (BaseDatosEscritorio): se avisa una vez, con su nombre.
+    val apartada = com.vozclara.escritorio.datos.BaseDatosEscritorio.apartada
+    val textoApartada = apartada?.let { stringResource(Res.string.esc_bd_incompatible, it.name) }
+    LaunchedEffect(textoApartada) { if (textoApartada != null) avisar(textoApartada) }
+    // Escape = «atrás»: cierra la pantalla secundaria abierta (Trabajos, Papelera, Chat, Búsqueda). Se registra antes
+    // que las pantallas, así que lo que abran ellas (selección, búsqueda…) se cierra primero.
     // Error del reproductor (archivo que no se puede leer).
     val rep by app.reproductor.estado.collectAsState()
     val textoError = stringResource(Res.string.aviso_no_se_puede_reproducir)
@@ -205,37 +261,6 @@ private fun archivosSoltados(event: DragAndDropEvent): List<java.io.File> {
     return lista.filter { it.isFile && it.extension.lowercase() in com.vozclara.escritorio.captura.ImportadorEscritorio.EXTENSIONES }
 }
 
-@Composable
-private fun SelectorModo(modo: ModoUso, alCambiar: (ModoUso) -> Unit) {
-    var abierto by remember { mutableStateOf(false) }
-    val descripcion = stringResource(Res.string.cd_modo, stringResource(modo.nombre()))
-    Box {
-        AssistChip(
-            onClick = { abierto = true },
-            label = { Text(stringResource(Res.string.esc_modo_chip, stringResource(modo.nombre()))) },
-            leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null) },
-            modifier = Modifier.padding(end = 12.dp).semantics(mergeDescendants = true) { contentDescription = descripcion },
-        )
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            ModoUso.entries.forEach { m ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(stringResource(m.nombre()))
-                            Text(stringResource(when (m) {
-                                ModoUso.SIMPLE -> Res.string.modo_simple_desc
-                                ModoUso.MEDIO -> Res.string.modo_medio_desc
-                                ModoUso.AVANZADO -> Res.string.modo_avanzado_desc
-                            }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
-                    leadingIcon = { RadioButton(selected = m == modo, onClick = null) },
-                    onClick = { abierto = false; alCambiar(m) },
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun PantallaInicioEscritorio(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
@@ -249,7 +274,7 @@ private fun PantallaInicioEscritorio(app: EstadoApp, alIr: (DestinoEscritorio) -
             ExtendedFloatingActionButton(
                 onClick = {
                     alIr(DestinoEscritorio.GRABAR)
-                    if (!app.grabador.grabando()) app.grabador.iniciar(ajustes.grabacion.efectiva(ajustes.modo), ajustes.generales.plantillaNombre)
+                    if (!app.grabador.grabando()) app.empezarGrabacion()
                 },
                 icon = { Icon(Icons.Rounded.Mic, null) }, text = { Text(stringResource(Res.string.inicio_grabar_ahora)) },
             )
@@ -298,15 +323,3 @@ private fun Recientes(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
     }
 }
 
-@Composable
-private fun Proximamente(d: DestinoEscritorio) {
-    Column(Modifier.fillMaxSize().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center) {
-        Icon(d.iconoSel, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.esc_proximamente_titulo, d.fase.orEmpty()), style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(8.dp))
-        d.pendiente?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-}
