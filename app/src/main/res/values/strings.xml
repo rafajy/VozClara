@@ -675,7 +675,7 @@
     <!-- Fase 08 · hablantes -->
     <string name="trabajo_fusion_fallos">No se pudo fusionar con: %1$s (se usaron los demás modelos).</string>
     <string name="trabajo_sin_hablantes">Guardada sin hablantes: %1$s</string>
-    <string name="trabajo_error_sin_huella">Falta la huella de voz para reconocer hablantes. Descárgala en Transcribir o en Ajustes › Modelos de voz.</string>
+    <string name="trabajo_error_sin_huella">Falta la huella de voz para reconocer hablantes. Descárgala en Transcribir o en Ajustes › Modelos de hablantes.</string>
     <string name="trabajo_error_hablantes">El reconocimiento de hablantes falló; la transcripción se ha guardado sin ellos.</string>
     <string name="trabajo_error_hablantes_carga">No se pudieron cargar los modelos de hablantes (archivo dañado o falta memoria). Prueba a borrar la huella de voz y descargarla otra vez.</string>
     <string name="trabajo_error_base">La transcripción ya no existe o está vacía.</string>

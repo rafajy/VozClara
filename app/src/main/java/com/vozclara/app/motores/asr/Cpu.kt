@@ -77,10 +77,17 @@ object Cpu {
         runCatching { File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq").readText().trim().toLong() / 1000 }.getOrDefault(0L).toInt()
     }
 
+    /** Núcleos físicos entre [indices] (los hilos hermanos de hiperhilo comparten thread_siblings_list). */
+    private fun fisicos(indices: List<Int>): Int = indices.map { i ->
+        runCatching { File("/sys/devices/system/cpu/cpu$i/topology/thread_siblings_list").readText().trim() }.getOrDefault("$i")
+    }.distinct().size
+
     /** Núcleos «grandes» (2–8). */
     fun nucleosGrandes(): Int {
         val total = Runtime.getRuntime().availableProcessors()
-        val n = indicesGrandes().size.takeIf { it > 0 } ?: (total / 2)
+        val grandes = indicesGrandes()
+        // En el PC (hiperhilo) dos hilos lógicos comparten núcleo: se cuentan los físicos (medido: un 10 % más rápido).
+        val n = (if (com.vozclara.app.comun.Plataforma.PC) fisicos(grandes) else grandes.size).takeIf { it > 0 } ?: (total / 2)
         return n.coerceIn(2, 8)
     }
 

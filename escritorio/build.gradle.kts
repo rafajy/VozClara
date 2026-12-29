@@ -232,6 +232,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("vozclara.nativo.ruta", dirNativo.get().file("libvozclara_nativo.so").asFile.path)
     // Las pruebas nunca escriben en ~/.local/share, ~/.config ni ~/.cache.
     environment("VOZCLARA_DATOS", layout.buildDirectory.dir("tmp/datos-pruebas").get().asFile.path)
+    environment("VOZCLARA_SIN_AVISOS", "1") // las pruebas no lanzan avisos al escritorio
 }
 
 kotlin {
@@ -257,6 +258,8 @@ val cambiosPc = listOf(
     "toca para" to "haz clic para", "Toca para" to "Haz clic para", "Toca una" to "Haz clic en una", "toca una" to "haz clic en una",
     "Toca uno" to "Haz clic en uno", "toca uno" to "haz clic en uno", "Toca el" to "Haz clic en el", "toca el" to "haz clic en el",
     "Toca «" to "Haz clic en «", "toca «" to "haz clic en «", "Toca otra vez" to "Haz clic otra vez",
+    "Mantén pulsada una frase" to "Haz clic derecho en una frase", "mantén pulsada para elegir varias" to "mantén pulsado el botón del ratón para elegir varias",
+    "Sigue en marcha aunque salgas de la app." to "Sigue en marcha mientras la app esté abierta.",
 )
 fun lineaPc(linea: String): String {
     val nombre = Regex("""<string name="([^"]+)"""").find(linea)?.groupValues?.get(1)

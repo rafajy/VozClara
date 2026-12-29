@@ -74,12 +74,15 @@ val LocalAvisos = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** Ventana principal: barra lateral (en el PC hay sitio a lo ancho), barra superior y el destino actual. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscritorio.INICIO, grabarAlAbrir: Boolean = false) {
+fun ContenidoVentana(
+    app: EstadoApp, inicial: DestinoEscritorio = DestinoEscritorio.INICIO, grabarAlAbrir: Boolean = false,
+    seccionInicial: com.vozclara.app.ajustes.SeccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA,
+) {
     val ajustes by app.ajustes.collectAsState()
     val nav = remember { NavEscritorio(if (grabarAlAbrir) DestinoEscritorio.GRABAR else inicial) }
     androidx.activity.compose.BackHandler(enabled = nav.secundaria != null) { nav.secundaria = null }
     // Sección de Ajustes abierta en el panel derecho (Transcribir › «Modelos» abre Modelos de voz…).
-    var seccionAjustes by remember { mutableStateOf(com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA) }
+    var seccionAjustes by remember { mutableStateOf(seccionInicial) }
     var elegirAudio by remember { mutableStateOf(false) }
     if (grabarAlAbrir) LaunchedEffect(Unit) {
         val a = app.ajustes.value

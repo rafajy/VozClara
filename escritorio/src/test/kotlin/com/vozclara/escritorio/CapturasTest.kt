@@ -22,12 +22,13 @@ import kotlin.test.assertTrue
 class CapturasTest {
     private fun capturar(
         nombre: String, tema: TemaApp, ancho: Int = 1200, destino: DestinoEscritorio = DestinoEscritorio.INICIO,
+        seccion: com.vozclara.app.ajustes.SeccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA,
         preparar: suspend (EstadoApp) -> Unit = {},
     ) {
         val app = EstadoApp()
         kotlinx.coroutines.runBlocking { preparar(app) }
         ImageComposeScene(ancho, 800, Density(1f)) {
-            TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino) }
+            TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino, seccionInicial = seccion) }
         }.use { escena ->
             var imagen = escena.render(0)
             for (t in 1..10) { imagen = escena.render(t * 50_000_000L); Thread.sleep(60) } // deja cargar textos y datos
@@ -61,5 +62,32 @@ class CapturasTest {
         app.cambiarAudioActivo(id)
         kotlinx.coroutines.withTimeout(5_000) { app.ajustes.first { it.audioActivoId == id && it.modo == com.vozclara.app.comun.ModoUso.AVANZADO } }
     }
+    /** Fase E5: Ajustes › Modelos de hablantes (catálogo, descargas y elección). */
+    @Test fun ajustesHablantes() = capturar("ajustes_hablantes", TemaApp.CLARO, destino = DestinoEscritorio.AJUSTES,
+        seccion = com.vozclara.app.ajustes.SeccionAjustes.MODELOS_HABLANTES)
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
+    /** Fase E5: Texto de Android con hablantes (la conversación de 3 voces transcrita por la cola, modo Avanzado). */
+    @Test fun textoHablantes() {
+        val huella = File("../build/pc_hablantes/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
+        val asr = File("../build/modelos/ggml-base-q5_1.bin")
+        org.junit.Assume.assumeTrue("Sin modelos de prueba", huella.isFile && asr.isFile)
+        capturar("texto_hablantes", TemaApp.CLARO, destino = DestinoEscritorio.TEXTO) { app ->
+            val di = com.vozclara.escritorio.di.Inyector
+            val gestor = di.obtener(com.vozclara.app.motores.modelos.GestorModelos::class.java)
+            for ((o, id) in listOf(huella to "campplus-sv-zh-en-advanced", asr to "ggml-base-q5_1")) {
+                val d = gestor.archivo(id); d.parentFile.mkdirs(); if (!d.exists()) java.nio.file.Files.createLink(d.toPath(), o.toPath())
+            }
+            gestor.refrescar()
+            app.cambiarModo(com.vozclara.app.comun.ModoUso.AVANZADO)
+            val id = app.importador.importarUno(File("../pruebas/audios/conversacion_3voces.wav"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+            val cola = di.obtener(com.vozclara.app.trabajos.ColaTrabajos::class.java)
+            cola.encolarTranscripcion(id, com.vozclara.app.motores.asr.OpcionesAsr(modelo = "ggml-base-q5_1", hilos = 4, conHablantes = true), null, null,
+                hablantes = com.vozclara.app.motores.hablantes.OpcionesHablantes())
+            kotlinx.coroutines.withTimeout(600_000) {
+                cola.ultimo(id, com.vozclara.app.datos.bd.Trabajo.TIPO_TRANSCRIBIR).first { it?.estado == com.vozclara.app.datos.bd.Trabajo.HECHO }
+            }
+            app.cambiarAudioActivo(id)
+            kotlinx.coroutines.withTimeout(5_000) { app.ajustes.first { it.audioActivoId == id } }
+        }
+    }
 }

@@ -65,13 +65,7 @@ class EstadoApp {
     val archivos = com.vozclara.app.datos.archivos.ArchivosAudio(contexto)
     val reproductor = ReproductorEscritorio()
 
-    /** Últimos ajustes de Android leídos (para piezas que los consultan sin suspender). */
-    @Volatile private var repoAjustesActual: com.vozclara.app.datos.ajustes.Ajustes? = null
-
-    init {
-        enlazarInyector()
-        ambito.launch { repoAjustes.android.ajustes.collect { repoAjustesActual = it } }
-    }
+    init { enlazarInyector() }
 
     /**
      * Lo que en Android da Hilt (ModuloDatos y @ApplicationContext): las pantallas, ViewModels y trabajos compartidos
@@ -92,7 +86,7 @@ class EstadoApp {
             i.proveedor(m.returnType as Class<Any>) { m.invoke(bd) }
         }
         // Huella y segmentación elegidas en Ajustes › Modelos de hablantes (como lee el GestorModelos de Android).
-        val hablantes = { repoAjustesActual?.transcripcion?.hablantes }
+        val hablantes = { i.obtener(com.vozclara.app.comun.EstadoGlobal::class.java).ajustes.value?.transcripcion?.hablantes }
         i.proveedor(com.vozclara.app.motores.modelos.GestorModelos::class.java) {
             com.vozclara.app.motores.modelos.GestorModelos(contexto, { hablantes()?.huella }, { hablantes()?.segmentacion })
         }

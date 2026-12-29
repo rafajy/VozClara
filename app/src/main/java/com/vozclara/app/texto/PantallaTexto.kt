@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -469,6 +470,17 @@ private fun BloqueTexto(
                         onTap = { o -> segmentoTocado(o)?.let(tocar) },
                         onLongPress = { o -> segmentoTocado(o)?.let(mantener) },
                     )
+                }
+                // Con ratón (PC), el botón derecho abre las opciones de la frase, como mantener pulsado.
+                .pointerInput(rangos) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                                e.changes.firstOrNull()?.let { c -> segmentoTocado(c.position)?.let(mantener); c.consume() }
+                            }
+                        }
+                    }
                 }
                 .semantics {
                     onClick(label = etiquetaReproducir) { b.segmentos.firstOrNull()?.let(tocar); true }

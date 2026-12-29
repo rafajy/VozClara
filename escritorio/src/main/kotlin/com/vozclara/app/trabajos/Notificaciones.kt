@@ -23,7 +23,7 @@ object Notificaciones {
     @Volatile var alAvisar: (titulo: String, texto: String, accion: String?) -> Unit = { _, _, _ -> }
 
     private val notifySend: String? by lazy {
-        System.getenv("PATH").orEmpty().split(':').map { java.io.File(it, "notify-send") }.firstOrNull { it.canExecute() }?.path
+        if (System.getenv("VOZCLARA_SIN_AVISOS") != null) null else System.getenv("PATH").orEmpty().split(':').map { java.io.File(it, "notify-send") }.firstOrNull { it.canExecute() }?.path
     }
 
     fun crearCanales(contexto: Context) {}

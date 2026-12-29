@@ -17,4 +17,5 @@
     <string name="nota_solo_cpu">Va solo en el procesador (este archivo no funciona bien con la GPU): escribe más despacio.</string>
     <string name="diag_android">Sistema</string>
     <string name="proceso_sonido">Sonido en el aviso del escritorio</string>
+    <string name="ajustes_rendimiento_config_desc">Hilos, aceleración y trabajos a la vez</string>
 </resources>

@@ -508,6 +508,8 @@ class TranscripcionWorker @AssistedInject constructor(
     private suspend fun marcarParada(transcripcionId: Long?, audioId: Long? = null) = withContext(NonCancellable) {
         publicador.cerrar()
         val t = trabajos.obtener(idTrabajo)
+        // Ya terminado (la app se cerró justo después de guardarlo): no se marca como interrumpido ni se borra nada.
+        if (t != null && t.estado in setOf(Trabajo.HECHO, Trabajo.ERROR)) return@withContext
         // Cancelar desde la notificación no pasa por ColaTrabajos: WorkManager ya habrá dejado el trabajo como CANCELLED.
         val canceladoEnWm = runCatching {
             androidx.work.WorkManager.getInstance(applicationContext).getWorkInfoByIdFlow(id).first()?.state == WorkInfo.State.CANCELLED
