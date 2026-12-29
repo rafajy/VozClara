@@ -340,3 +340,11 @@
 16	correccion16	5	Instalación y prueba de humo	movil	3	0.3
 16	correccion16	6	Comprobación de las correcciones en el móvil	movil	2	0.2
 16	correccion16	7	Revisión e informe	revision	5	0.0
+16	correccion17	1	Análisis de las correcciones	dev	5	4.8
+16	correccion17	2.1	Referencia elegible y matriz de errores en el laboratorio	dev	40	4.5
+16	correccion17	2.4	Fusión en el laboratorio, documentos y revisión	dev	30	0.7
+16	correccion17	3	Verificación interna (compilar, tests, lint)	dev	10	2.3
+16	correccion17	4	Compilación del APK	dev	5	5.2
+16	correccion17	5	Instalación y prueba de humo	movil	3	0.3
+16	correccion17	6	Comprobación de las correcciones en el móvil	movil	6	3.5
+16	correccion17	7	Revisión e informe	revision	5	10.5
