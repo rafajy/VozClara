@@ -44,7 +44,7 @@ object Ffmpeg {
     /** Formato, frecuencia, canales, duración (de la cabecera) y si hay vídeo. */
     fun probar(archivo: File): InfoMedia {
         val exe = ffprobe ?: throw FfmpegNoDisponible()
-        val p = ProcessBuilder(exe.path, "-v", "error", "-print_format", "json", "-show_streams", "-show_format", archivo.path)
+        val p = ProcessBuilder(exe.path, "-v", "error", "-print_format", "json", "-show_streams", "-show_format", "file:" + archivo.absolutePath)
             .redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val lectura = java.util.concurrent.CompletableFuture.supplyAsync { p.inputStream.bufferedReader().readText() }
         if (!p.waitFor(60, TimeUnit.SECONDS)) { p.destroyForcibly(); throw FormatoNoCompatible("ffprobe no responde con ${archivo.name}") }

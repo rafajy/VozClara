@@ -35,11 +35,158 @@ val fuentesCompartidas = listOf(
     "com/vozclara/app/datos/bd/TranscripcionDao.kt",
     "com/vozclara/app/datos/bd/TratamientoDao.kt",
     "com/vozclara/app/datos/bd/UsoDao.kt",
+    "com/vozclara/app/datos/archivos/ArchivosAudio.kt",
+    "com/vozclara/app/comun/RegistroRendimiento.kt",
+    "com/vozclara/app/reproductor/MiniReproductor.kt",
+    "com/vozclara/app/Rutas.kt",
+    "com/vozclara/app/ajustes/LaboratoriosNuevos.kt",
+    "com/vozclara/app/ajustes/PantallaAjustes.kt",
+    "com/vozclara/app/ajustes/SeccionAjustes.kt",
+    "com/vozclara/app/ajustes/SeccionEvaluacionModelos.kt",
+    "com/vozclara/app/ajustes/SeccionLaboratorio.kt",
+    "com/vozclara/app/ajustes/SeccionModelosResumen.kt",
+    "com/vozclara/app/ajustes/SeccionesGenerales.kt",
+    "com/vozclara/app/ajustes/SeccionesSistema.kt",
+    "com/vozclara/app/ajustes/SistemaViewModel.kt",
+    "com/vozclara/app/bienvenida/PantallaBienvenida.kt",
+    "com/vozclara/app/busqueda/PantallaBusqueda.kt",
+    "com/vozclara/app/captura/TarjetaVivo.kt",
+    "com/vozclara/app/captura/importacion/ImportadorAudios.kt",
+    "com/vozclara/app/chat/PantallaChat.kt",
+    "com/vozclara/app/comun/Bloqueo.kt",
+    "com/vozclara/app/comun/tema/Tema.kt",
+    "com/vozclara/app/comun/ui/BarraSuperior.kt",
+    "com/vozclara/app/comun/ui/Tutorial.kt",
+    "com/vozclara/app/datos/copia/CopiaSeguridad.kt",
+    "com/vozclara/app/datos/copia/CopiaWorker.kt",
+    "com/vozclara/app/gestion/PantallaGestion.kt",
+    "com/vozclara/app/inicio/PantallaInicio.kt",
+    "com/vozclara/app/motores/asr/PruebaRendimiento.kt",
+    "com/vozclara/app/motores/asr/vivo/MedidorVivo.kt",
+    "com/vozclara/app/motores/modelos/DescargaModeloWorker.kt",
+    "com/vozclara/app/motores/nube/vivo/MotorVivoNube.kt",
+    "com/vozclara/app/motores/nube/vivo/ProtocolosVivo.kt",
+    "com/vozclara/app/resumen/PantallaResumen.kt",
+    "com/vozclara/app/texto/DialogosTexto.kt",
+    "com/vozclara/app/texto/PantallaTexto.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivoMoonshine.kt",
+    "com/vozclara/app/motores/asr/vivo/FabricaVivo.kt",
+    "com/vozclara/app/motores/laboratorio/LaboratorioModelos.kt",
+    "com/vozclara/app/captura/OpcionesGrabacion.kt",
+    "com/vozclara/app/comun/Temperaturas.kt",
+    "com/vozclara/app/datos/RepositorioAudios.kt",
+    "com/vozclara/app/exportar/Pdf.kt",
     // E3: tratamiento
     "com/vozclara/app/tratamiento/Herramientas.kt",
     "com/vozclara/app/tratamiento/AutoMejora.kt",
     "com/vozclara/app/tratamiento/Registro.kt",
     "com/vozclara/app/tratamiento/MapaTiempos.kt",
+    "com/vozclara/app/motores/modelos/CatalogoModelos.kt",
+    "com/vozclara/app/motores/modelos/Paquetes.kt",
+    "com/vozclara/app/motores/mejora/MotorMejoraVoz.kt",
+    "com/vozclara/app/motores/mejora/BandaCompleta.kt",
+    "com/vozclara/app/motores/asr/Cpu.kt",
+    "com/vozclara/app/tratamiento/MotorTratamiento.kt",
+    "com/vozclara/app/tratamiento/PuntoTratamiento.kt",
+    // E3: ajustes y estado global de Android (fuente única también en el PC)
+    "com/vozclara/app/datos/ajustes/RepositorioAjustes.kt",
+    "com/vozclara/app/comun/EstadoGlobal.kt",
+    "com/vozclara/app/captura/ConfigGrabacion.kt",
+    "com/vozclara/app/motores/asr/AjustesTranscripcion.kt",
+    "com/vozclara/app/motores/nube/AjustesNube.kt",
+    "com/vozclara/app/resumen/ModeloResumen.kt",
+    "com/vozclara/app/motores/hablantes/OpcionesHablantes.kt",
+    "com/vozclara/app/busqueda/BuscadorGlobal.kt",
+    "com/vozclara/app/resumen/MarkdownResumen.kt",
+    "com/vozclara/app/resumen/ExportadorResumen.kt",
+    "com/vozclara/app/exportar/ExportadorTexto.kt",
+    "com/vozclara/app/busqueda/BusquedaViewModel.kt",
+    "com/vozclara/app/comun/PeticionesApp.kt",
+    "com/vozclara/app/resumen/ResumenViewModel.kt",
+    "com/vozclara/app/texto/TextoViewModel.kt",
+    "com/vozclara/app/ajustes/SeccionNube.kt",
+    "com/vozclara/app/motores/laboratorio/ServicioLaboratorio.kt",
+    "com/vozclara/app/gestion/ComponentesGestion.kt",
+    "com/vozclara/app/gestion/GestionViewModel.kt",
+    "com/vozclara/app/motores/asr/ConfigSherpa.kt",
+    "com/vozclara/app/motores/hablantes/Agrupador.kt",
+    "com/vozclara/app/motores/laboratorio/ComunLab.kt",
+    "com/vozclara/app/captura/grabacion/ControlGrabacion.kt",
+    "com/vozclara/app/motores/asr/vivo/DetectorVoz.kt",
+    "com/vozclara/app/motores/asr/MotorParakeetLocal.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivoFrases.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivoSherpa.kt",
+    "com/vozclara/app/motores/nube/ParseoNube.kt",
+    "com/vozclara/app/motores/asr/vivo/SegmentadorVoz.kt",
+    "com/vozclara/app/motores/asr/TextoAsr.kt",
+    "com/vozclara/app/motores/nube/TroceadoNube.kt",
+    "com/vozclara/app/motores/asr/CargaWhisper.kt",
+    "com/vozclara/app/gestion/PantallaPapelera.kt",
+    "com/vozclara/app/motores/hablantes/AlineadorHablantes.kt",
+    "com/vozclara/app/motores/nube/ApisNube.kt",
+    "com/vozclara/app/transcripcion/TranscripcionViewModel.kt",
+    "com/vozclara/app/motores/nube/MotorNube.kt",
+    "com/vozclara/app/comun/SelectorModelos.kt",
+    "com/vozclara/app/motores/hablantes/ColoresHablantes.kt",
+    "com/vozclara/app/motores/nube/HttpNube.kt",
+    "com/vozclara/app/texto/Documento.kt",
+    "com/vozclara/app/resumen/Resumidor.kt",
+    "com/vozclara/app/motores/hablantes/MotorHablantes.kt",
+    "com/vozclara/app/busqueda/LogicaBusqueda.kt",
+    "com/vozclara/app/trabajos/MensajesNube.kt",
+    "com/vozclara/app/motores/hablantes/MotorHablantesLocal.kt",
+    "com/vozclara/app/motores/llm/MotorLlmLocal.kt",
+    "com/vozclara/app/motores/llm/MotorLlmNube.kt",
+    "com/vozclara/app/motores/asr/MotorWhisperLocal.kt",
+    "com/vozclara/app/resumen/ParcialesGuardados.kt",
+    "com/vozclara/app/motores/llm/ApisLlm.kt",
+    "com/vozclara/app/motores/audio/PreparadorAsr.kt",
+    "com/vozclara/app/ajustes/SeccionModelosVoz.kt",
+    "com/vozclara/app/captura/grabacion/SesionVivo.kt",
+    "com/vozclara/app/chat/ChatViewModel.kt",
+    "com/vozclara/app/chat/GestorChat.kt",
+    "com/vozclara/app/trabajos/PantallaTrabajos.kt",
+    "com/vozclara/app/motores/audio/DecodificacionParalela.kt",
+    "com/vozclara/app/resumen/Capitulos.kt",
+    "com/vozclara/app/exportar/Exportadores.kt",
+    "com/vozclara/app/motores/laboratorio/LaboratorioHablantes.kt",
+    "com/vozclara/app/motores/laboratorio/LaboratorioResumenes.kt",
+    "com/vozclara/app/motores/asr/vivo/SelectorVivo.kt",
+    "com/vozclara/app/motores/asr/TextoParakeet.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivoVosk.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivoLocal.kt",
+    "com/vozclara/app/motores/nube/CatalogoProveedores.kt",
+    "com/vozclara/app/transcripcion/PantallaTranscripcion.kt",
+    "com/vozclara/app/motores/nube/GestorNube.kt",
+    "com/vozclara/app/comun/ui/Componentes.kt",
+    "com/vozclara/app/resumen/Prompts.kt",
+    "com/vozclara/app/comun/Red.kt",
+    "com/vozclara/app/trabajos/ResumenWorker.kt",
+    "com/vozclara/app/trabajos/TranscripcionWorker.kt",
+    "com/vozclara/app/chat/PromptsChat.kt",
+    "com/vozclara/app/ajustes/ComponentesAjustes.kt",
+    "com/vozclara/app/motores/nube/LogicaCupos.kt",
+    "com/vozclara/app/motores/asr/SelectorMotores.kt",
+    "com/vozclara/app/resumen/SelectorResumen.kt",
+    "com/vozclara/app/gestion/LogicaGestion.kt",
+    "com/vozclara/app/motores/nube/ContadorUso.kt",
+    "com/vozclara/app/motores/asr/EstimacionTiempo.kt",
+    // E3: trabajos (WorkManager de escritorio) y pantalla Tratar
+    "com/vozclara/app/trabajos/ColaTrabajos.kt",
+    "com/vozclara/app/trabajos/Condiciones.kt",
+    "com/vozclara/app/trabajos/TratamientoWorker.kt",
+    "com/vozclara/app/trabajos/PublicadorAvance.kt",
+    "com/vozclara/app/trabajos/PuntoControl.kt",
+    "com/vozclara/app/trabajos/FlujoAutomatico.kt",
+    "com/vozclara/app/comun/RegistroErrores.kt",
+    "com/vozclara/app/tratamiento/TratamientoViewModel.kt",
+    "com/vozclara/app/tratamiento/PantallaTratamiento.kt",
+    "com/vozclara/app/tratamiento/EditorOnda.kt",
+    "com/vozclara/app/tratamiento/TarjetasFase11.kt",
+    "com/vozclara/app/tratamiento/Perfiles.kt",
+    "com/vozclara/app/tratamiento/PreEscucha.kt",
+    "com/vozclara/app/motores/asr/vivo/AcumuladorVivo.kt",
+    "com/vozclara/app/motores/asr/vivo/MotorVivo.kt",
 )
 
 // Se copian a build/compartido para que entren exactamente esos archivos (el resto de app/ no compilaría aquí).
@@ -69,7 +216,7 @@ val compilarNativo = tasks.register<Exec>("compilarNativo") {
 }
 /** Recursos que van junto a la app (Compose los deja en compose.application.resources.dir). */
 val recursosApp = tasks.register<Sync>("recursosApp") {
-    dependsOn(descargarSherpaLinux)
+    dependsOn(descargarSherpaLinux, prepararMoonshineLinux)
     from(compilarNativo) { into("linux-x64") }
     from("libs/linux-x64") { include("*.so*"); into("linux-x64") }
     into(layout.buildDirectory.dir("recursos-app"))
@@ -78,10 +225,11 @@ tasks.matching { it.name in setOf("prepareAppResources", "run", "createDistribut
     .configureEach { dependsOn(recursosApp) }
 
 tasks.withType<Test>().configureEach {
-    dependsOn(compilarNativo, descargarSherpaLinux)
+    dependsOn(compilarNativo, descargarSherpaLinux, prepararMoonshineLinux)
     // sherpa-onnx hace System.loadLibrary("sherpa-onnx-jni"): se busca en java.library.path.
     systemProperty("java.library.path", file("libs/linux-x64").path)
     environment("VOZCLARA_NATIVO", dirNativo.get().file("libvozclara_nativo.so").asFile.path)
+    systemProperty("vozclara.nativo.ruta", dirNativo.get().file("libvozclara_nativo.so").asFile.path)
     // Las pruebas nunca escriben en ~/.local/share, ~/.config ni ~/.cache.
     environment("VOZCLARA_DATOS", layout.buildDirectory.dir("tmp/datos-pruebas").get().asFile.path)
 }
@@ -89,6 +237,8 @@ tasks.withType<Test>().configureEach {
 kotlin {
     jvmToolchain(21)
     sourceSets["main"].kotlin.srcDir(sincronizarCompartido)
+    // En Android ClipEntry no es experimental; en escritorio sí (lo usan las pantallas compartidas para copiar texto).
+    compilerOptions.optIn.add("androidx.compose.ui.ExperimentalComposeUiApi")
     sourceSets["main"].kotlin.srcDir(rootProject.file("nativo/src/main/java"))
 }
 
@@ -96,6 +246,8 @@ kotlin {
 val textosApp = tasks.register<Sync>("textosApp") {
     from(rootProject.file("app/src/main/res/values/strings.xml")) { into("values") }
     from("textos/strings_escritorio.xml") { into("values") }
+    // Iconos vectoriales de Android (logo, atajos): Compose para escritorio lee el mismo XML.
+    from(rootProject.file("app/src/main/res/drawable")) { into("drawable") }
     into(layout.buildDirectory.dir("textos"))
 }
 // sherpa-onnx (E3): las clases de la API Kotlin salen de la misma AAR que usa Android (app/libs, scripts/descargar_sherpa.sh);
@@ -105,23 +257,44 @@ val clasesSherpa = tasks.register<Copy>("clasesSherpa") {
     into(layout.buildDirectory.dir("sherpa"))
     rename { "sherpa-onnx-2.0.4.jar" }
 }
+// Clases Java de Moonshine (ai.moonshine.voice.JNI) de la AAR de Android; las bibliotecas nativas para Linux, de
+// scripts/preparar_moonshine_linux.sh (biblioteca C oficial + la misma capa JNI compilada para x86_64).
+val clasesMoonshine = tasks.register<Copy>("clasesMoonshine") {
+    from(zipTree(rootProject.file("app/libs/moonshine-voice-0.1.6-vozclara.aar"))) { include("classes.jar") }
+    into(layout.buildDirectory.dir("moonshine"))
+    rename { "moonshine-voice-0.1.6.jar" }
+}
 val descargarSherpaLinux = tasks.register<Exec>("descargarSherpaLinux") {
     outputs.file("libs/linux-x64/.sherpa-2.0.4")
     commandLine(rootProject.file("scripts/descargar_sherpa_linux.sh").path)
+}
+val prepararMoonshineLinux = tasks.register<Exec>("prepararMoonshineLinux") {
+    outputs.file("libs/linux-x64/.moonshine-0.1.6")
+    commandLine(rootProject.file("scripts/preparar_moonshine_linux.sh").path)
+}
+
+// Assets de la app Android (catálogo de modelos, GTCRN, VAD…) dentro del JAR, en /assets (android.content.res.AssetManager).
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("app/src/main/assets")) { into("assets") }
 }
 
 // «R» de escritorio (fase E3): el código compartido de Android usa R.string.x / R.plurals.x (enteros). Se genera un R con
 // el mismo nombre de paquete y una tabla de enteros a recursos de Compose (TablaR), para compilar ese código sin copiarlo.
 val generarR = tasks.register("generarR") {
     val entradas = listOf(rootProject.file("app/src/main/res/values/strings.xml"), file("textos/strings_escritorio.xml"))
+    inputs.dir(rootProject.file("app/src/main/res/drawable"))
     val salida = layout.buildDirectory.dir("generado/r")
     inputs.files(entradas)
+    inputs.property("version", versionApp)
     outputs.dir(salida)
+    val versionR = versionApp
     doLast {
-        val nombres = linkedMapOf("string" to sortedSetOf<String>(), "plurals" to sortedSetOf<String>(), "array" to sortedSetOf<String>())
-        val patron = Regex("""<(string|plurals|string-array)\s+name="([A-Za-z0-9_]+)"""")
+        val nombres: MutableMap<String, java.util.SortedSet<String>> = linkedMapOf("string" to sortedSetOf(), "plurals" to sortedSetOf(), "array" to sortedSetOf())
+        val patron = Regex("""<(string|plurals|string-array)\s+name="([\p{L}0-9_]+)"""")
         entradas.forEach { f -> patron.findAll(f.readText()).forEach { m ->
             nombres.getValue(if (m.groupValues[1] == "string-array") "array" else m.groupValues[1]) += m.groupValues[2] } }
+        // Dibujos de Android (iconos de notificaciones y del logo): solo sus enteros; en el PC no se dibujan con ellos.
+        nombres["drawable"] = rootProject.file("app/src/main/res/drawable").listFiles().orEmpty().map { f -> f.nameWithoutExtension }.toSortedSet()
         val dir = salida.get().asFile.apply { deleteRecursively(); mkdirs() }
         File(dir, "R.kt").writeText(buildString {
             appendLine("// Generado por la tarea generarR de escritorio/build.gradle.kts. No editar.")
@@ -134,9 +307,21 @@ val generarR = tasks.register("generarR") {
             }
             appendLine("}")
         })
+        // BuildConfig del código compartido: DEBUG solo con -Dvozclara.depuracion=true (o el entorno VOZCLARA_DEPURACION=1).
+        File(dir, "BuildConfig.kt").writeText(buildString {
+            appendLine("// Generado por la tarea generarR de escritorio/build.gradle.kts. No editar.")
+            appendLine("package com.vozclara.app\n")
+            appendLine("object BuildConfig {")
+            appendLine("    @JvmField val DEBUG: Boolean = System.getProperty(\"vozclara.depuracion\") == \"true\" || System.getenv(\"VOZCLARA_DEPURACION\") == \"1\"")
+            appendLine("    const val VERSION_NAME = \"$versionR\"")
+            appendLine("    const val APPLICATION_ID = \"com.vozclara.app\"")
+            appendLine("    const val BUILD_TYPE = \"release\"")
+            appendLine("}")
+        })
         File(dir, "TablaR.kt").writeText(buildString {
             appendLine("// Generado por la tarea generarR de escritorio/build.gradle.kts. No editar.")
             appendLine("package com.vozclara.escritorio.recursos\n")
+            appendLine("import org.jetbrains.compose.resources.DrawableResource")
             appendLine("import org.jetbrains.compose.resources.PluralStringResource")
             appendLine("import org.jetbrains.compose.resources.StringArrayResource")
             appendLine("import org.jetbrains.compose.resources.StringResource\n")
@@ -154,6 +339,7 @@ val generarR = tasks.register("generarR") {
             tabla("string", "StringResource", "string", nombres.getValue("string"))
             tabla("plurals", "PluralStringResource", "plurals", nombres.getValue("plurals"))
             tabla("array", "StringArrayResource", "array", nombres.getValue("array"))
+            tabla("drawable", "DrawableResource", "drawable", nombres.getValue("drawable"))
             appendLine("}")
         })
     }
@@ -169,10 +355,21 @@ compose.resources {
 room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
+    // Resumen local (LiteRT-LM para JVM, mismo paquete que en Android) y texto en vivo con Vosk (API org.vosk, con JNA).
+    implementation(libs.litertlm.jvm)
+    implementation(libs.vosk.jvm)
+    // Exportar a PDF (android.graphics.pdf.PdfDocument de escritorio).
+    implementation(libs.pdfbox)
+    implementation(libs.jb.lifecycle.viewmodel.compose)
+    implementation(libs.jb.lifecycle.runtime.compose)
+    implementation(libs.okhttp)
+    implementation(libs.commons.compress)
     implementation(files(clasesSherpa.map { it.destinationDir.resolve("sherpa-onnx-2.0.4.jar") }).builtBy(clasesSherpa))
+    implementation(files(clasesMoonshine.map { it.destinationDir.resolve("moonshine-voice-0.1.6.jar") }).builtBy(clasesMoonshine))
     implementation(libs.androidx.annotation.jvm)
     implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
+    // Misma versión de Material 3 que Android (androidx material3 1.5): las pantallas compartidas usan su API.
+    implementation(libs.jb.material3)
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
     implementation(libs.kotlinx.coroutines.swing)

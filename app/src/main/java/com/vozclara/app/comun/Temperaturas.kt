@@ -45,13 +45,13 @@ data class Temperaturas(
             return Temperaturas(bateria, zonas.maxOfOrNull { it.second }, zonas, runCatching { pm?.currentThermalStatus }.getOrNull(), margen)
         }
 
-        /** Zonas térmicas del procesador legibles (tipo con «cpu», «soc», «tsens», «ap» o «mtk»), en °C. */
+        /** Zonas térmicas del procesador legibles (tipo con «cpu», «soc», «tsens», «ap», «mtk» o, en un PC, «x86_pkg»), en °C. */
         fun zonasCpu(): List<Pair<String, Float>> = runCatching {
             File("/sys/class/thermal").listFiles { f -> f.name.startsWith("thermal_zone") }.orEmpty().mapNotNull { z ->
                 runCatching {
                     val tipo = File(z, "type").readText().trim()
                     val t = tipo.lowercase(Locale.ROOT)
-                    if (!(t.contains("cpu") || t.contains("soc") || t.contains("tsens") || t.startsWith("ap") || t.contains("mtk"))) return@runCatching null
+                    if (!(t.contains("cpu") || t.contains("soc") || t.contains("tsens") || t.startsWith("ap") || t.contains("mtk") || t.startsWith("x86_pkg"))) return@runCatching null
                     val v = File(z, "temp").readText().trim().toFloat()
                     // Milésimas de grado (lo normal) o grados.
                     val c = if (v > 1000f) v / 1000f else v

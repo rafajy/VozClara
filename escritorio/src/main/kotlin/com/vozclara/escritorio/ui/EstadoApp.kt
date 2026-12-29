@@ -40,7 +40,12 @@ class EstadoApp {
 
     private val bdPerezosa = lazy { BaseDatosEscritorio.abrir(Carpetas.baseDatos) }
     val bd: BaseDatosEscritorio by bdPerezosa
-    private val repoAjustes = RepositorioAjustesEscritorio(java.io.File(Carpetas.ajustes, "ajustes.preferences_pb"), ambitoAjustes)
+    /** El Context de los sustitutos de Android: datos en ~/.local/share/VozClara y caché en ~/.cache/VozClara. */
+    val contexto = android.content.Context(Carpetas.datos, Carpetas.cache)
+
+    // Ajustes de E1–E2 al formato de Android antes de abrir el repositorio (una sola fuente para la ventana y las pantallas).
+    init { runBlocking { runCatching { RepositorioAjustesEscritorio.migrar() } } }
+    private val repoAjustes = RepositorioAjustesEscritorio(contexto)
 
     /** Se leen antes de abrir la ventana para que no parpadee el tema. */
     val ajustes: StateFlow<AjustesEscritorio> = repoAjustes.ajustes.let { flujo ->
@@ -56,8 +61,31 @@ class EstadoApp {
     // Fase E2: archivos, importación, grabación y reproductor.
     /** Ámbito de la app para trabajos (importar…); se cancela al cerrar. */
     val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val archivos = ArchivosEscritorio()
+    val archivos = com.vozclara.app.datos.archivos.ArchivosAudio(contexto)
     val reproductor = ReproductorEscritorio()
+
+    init { enlazarInyector() }
+
+    /**
+     * Lo que en Android da Hilt (ModuloDatos y @ApplicationContext): las pantallas, ViewModels y trabajos compartidos
+     * piden sus dependencias al [Inyector], que crea el resto por su constructor @Inject.
+     */
+    private fun enlazarInyector() {
+        val i = com.vozclara.escritorio.di.Inyector
+        i.reiniciar()
+        i.enlazar(android.content.Context::class.java, contexto)
+        i.enlazar(com.vozclara.app.datos.archivos.ArchivosAudio::class.java, archivos)
+        i.enlazar(ReproductorEscritorio::class.java, reproductor)
+        i.enlazar(com.vozclara.app.datos.ajustes.RepositorioAjustes::class.java, repoAjustes.android)
+        i.enlazar(androidx.work.WorkManager::class.java, androidx.work.GestorTrabajosEscritorio.unico)
+        i.proveedor(BaseDatosEscritorio::class.java) { bd }
+        // Los DAO, como los @Provides de ModuloDatos: los métodos xxxDao() de la base de datos.
+        BaseDatosEscritorio::class.java.methods.filter { it.parameterCount == 0 && it.name.endsWith("Dao") }.forEach { m ->
+            @Suppress("UNCHECKED_CAST")
+            i.proveedor(m.returnType as Class<Any>) { m.invoke(bd) }
+        }
+        i.proveedor(com.vozclara.app.motores.modelos.GestorModelos::class.java) { com.vozclara.app.motores.modelos.GestorModelos(contexto) }
+    }
     val importador: ImportadorEscritorio by lazy {
         ImportadorEscritorio(bd.audioDao(), archivos, ambito) { id -> repoAjustes.cambiarAudioActivo(id) }
     }
@@ -66,10 +94,25 @@ class EstadoApp {
     /** Hay una grabación en curso o guardándose (cerrar ahora la perdería). */
     fun grabacionOcupada() = grabadorLazy.isInitialized() && grabador.ocupado()
 
+    /**
+     * ViewModels de las pantallas compartidas (Ventana lo da como LocalViewModelStoreOwner). Se limpia al empezar a
+     * cerrar: así paran la pre-escucha y lo que tengan en marcha antes de cerrar la base de datos.
+     */
+    val almacenViewModels = androidx.lifecycle.ViewModelStore()
+
     init {
         // Temporales de importaciones o grabaciones cortadas por un cierre anterior.
         val arranque = System.currentTimeMillis()
         ambito.launch(Dispatchers.IO) { runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) } }
+        // Ajustes › Información de procesamiento para los avisos de los trabajos (sonido al terminar).
+        ambito.launch { repoAjustes.android.ajustes.collect { com.vozclara.app.trabajos.Notificaciones.proceso = it.proceso } }
+        // Trabajos que quedaron a medias al cerrar (o tras un cuelgue): «interrumpido», como en Android al arrancar.
+        ambito.launch(Dispatchers.IO) {
+            runCatching {
+                com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.trabajos.ColaTrabajos::class.java)
+                    .repararInterrumpidos(contexto.getString(com.vozclara.app.R.string.trabajo_interrumpido))
+            }
+        }
     }
 
     fun cambiarAudioActivo(id: Long?) = escribir { repoAjustes.cambiarAudioActivo(id) }
@@ -83,17 +126,21 @@ class EstadoApp {
 
     fun cambiarModo(m: ModoUso) = escribir { repoAjustes.cambiarModo(m) }
     fun cambiarTema(t: TemaApp) = escribir { repoAjustes.cambiarTema(t) }
+    fun cambiarColorDinamico(activo: Boolean) = escribir { repoAjustes.cambiarColorDinamico(activo) }
     fun cambiarApariencia(cambio: (AjustesApariencia) -> AjustesApariencia) = escribir { repoAjustes.cambiarApariencia(cambio) }
 
     /** Espera (como mucho 3 s) a que se guarden los ajustes, cierra la base de datos si se abrió y para DataStore. */
     fun cerrar() {
+        runCatching { almacenViewModels.clear() }
         reproductor.parar()
+        androidx.work.GestorTrabajosEscritorio.unico.cerrar()
         // Sin límite: cerrar la base de datos mientras se guarda perdería la grabación (Main lo hace fuera de la interfaz
         // y con el aviso «Guardando la grabación…»).
         if (grabacionOcupada()) { grabador.detener(); grabador.esperar() }
         runBlocking(Dispatchers.IO) {
             withTimeoutOrNull(3_000) { escrituras.toList().joinAll() }
             ambitoAjustes.coroutineContext[Job]?.cancelAndJoin()
+            androidx.datastore.preferences.cerrarPreferencias()
         }
         ambito.coroutineContext[Job]?.cancel()
         if (bdPerezosa.isInitialized()) runCatching { bd.close() }

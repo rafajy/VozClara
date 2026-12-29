@@ -29,6 +29,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -266,6 +270,30 @@ fun EditorOnda(
                         CustomAccessibilityAction(accTodo) { alSeleccionarTodo(); true },
                     )
                 }
+                // Con ratón (PC o ratón en Android): Ctrl+rueda = zoom alrededor del puntero; Mayús+rueda o rueda horizontal
+                // = desplazar. La rueda sola sigue desplazando la página.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            if (ev.type != PointerEventType.Scroll) continue
+                            val c = ev.changes.firstOrNull() ?: continue
+                            val d = c.scrollDelta
+                            val mods = ev.keyboardModifiers
+                            when {
+                                mods.isCtrlPressed && d.y != 0f -> {
+                                    vista.zoom(if (d.y > 0) 1.25 else 0.8, vista.inicioMs + c.position.x / size.width * vista.anchoMs)
+                                    ev.changes.forEach { it.consume() }
+                                }
+                                mods.isShiftPressed || d.x != 0f -> {
+                                    val paso = if (d.x != 0f) d.x else d.y
+                                    vista.desplazar(paso * vista.anchoMs * 0.1)
+                                    ev.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    }
+                }
                 .pointerInput(duracionMs) {
                     val zonaCabezal = 24.dp.toPx()
                     val zonaTirador = 24.dp.toPx()
@@ -340,7 +368,8 @@ fun EditorOnda(
                                 }
                             }
                             else -> {
-                                val larga = resultado == 0
+                                // Con ratón (PC o ratón en Android), arrastrar sobre la onda selecciona sin esperar la pulsación larga.
+                                val larga = resultado == 0 || (abajo.type == PointerType.Mouse && objetivo == Objetivo.VACIO)
                                 if (larga) haptica.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val anclaSel = ajustar(xATiempo(x0))
                                 val selIni = sel

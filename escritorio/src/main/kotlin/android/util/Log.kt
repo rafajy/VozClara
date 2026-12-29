@@ -6,7 +6,8 @@ package android.util
  */
 object Log {
     private fun escribir(nivel: Char, etiqueta: String?, mensaje: String?, t: Throwable? = null): Int {
-        System.err.println("$nivel/$etiqueta: $mensaje" + (t?.let { " (${it.javaClass.simpleName}: ${it.message})" } ?: ""))
+        // De la excepción, solo la clase: el mensaje de un error de la nube puede repetir parte de la clave.
+        System.err.println("$nivel/$etiqueta: $mensaje" + (t?.let { " (${it.javaClass.name})" } ?: ""))
         return 0
     }
     @JvmStatic fun v(etiqueta: String?, mensaje: String): Int = 0

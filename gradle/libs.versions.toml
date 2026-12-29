@@ -32,6 +32,11 @@ okhttp = "5.5.1"
 litertlm = "0.21.0"
 
 [libraries]
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.8" }
+vosk-jvm = { module = "com.alphacephei:vosk", version = "0.3.45" }
+jb-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.13.0" }
+jb-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version = "2.11.0" }
+jb-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
 androidx-annotation-jvm = { group = "androidx.annotation", name = "annotation-jvm", version = "1.11.0" }
 room-runtime-jvm = { module = "androidx.room:room-runtime-jvm", version.ref = "room" }
 sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqliteBundled" }

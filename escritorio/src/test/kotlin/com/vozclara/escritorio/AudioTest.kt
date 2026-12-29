@@ -2,7 +2,8 @@ package com.vozclara.escritorio
 
 import com.vozclara.app.motores.audio.GeneradorOnda
 import com.vozclara.app.motores.audio.LectorWav
-import com.vozclara.escritorio.audio.AnalizadorEscritorio
+import com.vozclara.app.motores.audio.AnalizadorAudio
+import com.vozclara.app.motores.audio.Recorte
 import com.vozclara.escritorio.audio.Ffmpeg
 import java.io.File
 import java.nio.file.Files
@@ -22,7 +23,7 @@ class AudioTest {
             for ((nombre, formato) in listOf("monologo.mp3" to "MP3", "conversacion_3voces.m4a" to "M4A-AAC",
                 "conversacion_3voces.wav" to "WAV", "conversacion_ruido.ogg" to "Opus")) {
                 val onda = File(dir, "$nombre.onda")
-                val info = AnalizadorEscritorio.analizar(File(audios, nombre), onda)
+                val info = AnalizadorAudio.analizar(null, File(audios, nombre), onda)
                 assertEquals(formato, info.formato, nombre)
                 assertTrue(info.duracionMs > 5_000, "$nombre: ${info.duracionMs} ms")
                 val o = assertNotNull(GeneradorOnda.leer(onda), nombre)
@@ -37,7 +38,7 @@ class AudioTest {
             val origen = File(audios, "conversacion_3voces.wav")
             val total = Ffmpeg.probar(origen).duracionMs
             val salida = File(dir, "r.wav")
-            AnalizadorEscritorio.aWav(origen, salida, AnalizadorEscritorio.Recorte(2_000, 3_000))
+            AnalizadorAudio.aWav(null, origen, salida, Recorte(2_000, 3_000))
             val wav = assertNotNull(LectorWav.abrir(salida))
             val ms = wav.tramas * 1000 / wav.frecuencia
             assertTrue(kotlin.math.abs(ms - (total - 5_000)) < 60, "duración recortada $ms (total $total)")

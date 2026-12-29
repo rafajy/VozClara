@@ -36,4 +36,9 @@
     <string name="esc_dispositivo_detalle">%1$s — %2$s</string>
     <string name="esc_grabando_lateral">Grabando</string>
     <string name="esc_accion_grabar">Grabar</string>
+    <string name="esc_dialogo_abrir">Abrir</string>
+    <string name="esc_dialogo_guardar">Guardar como</string>
+    <string name="esc_dialogo_carpeta">Elegir carpeta</string>
+    <!-- En Android lo define el build (resValue); aquí, el nombre de la app. -->
+    <string name="app_name">VozClara</string>
 </resources>

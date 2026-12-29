@@ -21,6 +21,13 @@ echo "▶ Preparando el AppDir…"
 if [ -d "$APPDIR" ]; then rm -r -- "$APPDIR"; fi
 mkdir -p "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp -a "$DIST" "$APPDIR/vozclara"
+# Las bibliotecas nativas de otras plataformas (Windows, macOS, Linux ARM) que traen dentro los jar de LiteRT-LM y Vosk
+# no sirven en este AppImage (solo x86_64): se quitan de la copia (≈190 MB menos). La app solo carga las de linux-x86-64.
+for jar in "$APPDIR"/vozclara/lib/app/litertlm-jvm-*.jar "$APPDIR"/vozclara/lib/app/vosk-*.jar; do
+  [ -f "$jar" ] || continue
+  zip -q -d "$jar" 'com/google/ai/edge/litertlm/jni/linux-aarch64/*' 'com/google/ai/edge/litertlm/jni/darwin-*' \
+    'com/google/ai/edge/litertlm/jni/windows-*' 'win32-*' 'darwin/*' >/dev/null 2>&1 || true
+done
 cp escritorio/empaquetado/vozclara.desktop "$APPDIR/vozclara.desktop"
 cp escritorio/empaquetado/vozclara.desktop "$APPDIR/usr/share/applications/vozclara.desktop"
 cp escritorio/empaquetado/vozclara.png "$APPDIR/vozclara.png"

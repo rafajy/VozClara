@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.vozclara.app.comun.Formato
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.alMenos
-import com.vozclara.escritorio.audio.AnalizadorEscritorio
+import com.vozclara.app.motores.audio.AnalizadorAudio
+import com.vozclara.app.motores.audio.Recorte
 import com.vozclara.escritorio.audio.Ffmpeg
 import com.vozclara.escritorio.captura.*
 import com.vozclara.escritorio.recursos.*
@@ -304,7 +305,7 @@ private fun TarjetaImportar(app: EstadoApp, modo: ModoUso) {
                         val elegidos = try { withContext(Dispatchers.IO) { SelectorArchivos.elegirVarios(titulo, ImportadorEscritorio.EXTENSIONES) } }
                             finally { eligiendo = false }
                         val recorte = if (recortar && modo.alMenos(ModoUso.MEDIO))
-                            AnalizadorEscritorio.Recorte((quitarInicio.toLongOrNull() ?: 0) * 1000, (quitarFinal.toLongOrNull() ?: 0) * 1000) else null
+                            Recorte((quitarInicio.toLongOrNull() ?: 0) * 1000, (quitarFinal.toLongOrNull() ?: 0) * 1000) else null
                         app.importador.importar(elegidos, recorte)
                     }
                 },

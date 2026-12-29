@@ -46,8 +46,13 @@ abstract class BaseDatosEscritorio : RoomDatabase() {
         @Volatile var apartada: File? = null
             private set
 
+        /** Archivo de la base de datos abierta (lo usa la copia de seguridad para su conexión directa). */
+        @Volatile var ruta: String? = null
+            private set
+
         fun abrir(archivo: File): BaseDatosEscritorio {
             archivo.parentFile?.mkdirs()
+            ruta = archivo.absolutePath
             val bd = construir(archivo)
             val error = runCatching { runBlocking { bd.audioDao().contarGrabadosDesde(0, OrigenAudio.IMPORTADO) } }.exceptionOrNull()
                 ?: return bd

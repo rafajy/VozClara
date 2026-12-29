@@ -1,17 +1,25 @@
-package com.vozclara.escritorio.audio
+package com.vozclara.app.motores.audio
 
-import com.vozclara.app.motores.audio.GeneradorOnda
+import android.content.Context
+import com.vozclara.escritorio.audio.Ffmpeg
 import java.io.File
 
-/** Duración, formato y onda de un audio; recorte y extracción del audio de vídeos (como AnalizadorAudio de Android). */
-object AnalizadorEscritorio {
-    data class Info(val duracionMs: Long, val formato: String, val frecuencia: Int, val canales: Int)
+/** Datos técnicos de un audio ya copiado al almacenamiento de la app. */
+data class InfoAudio(val duracionMs: Long, val formato: String, val frecuencia: Int, val canales: Int)
 
-    /** Recorte al importar: milisegundos que se quitan del inicio y del final. */
-    data class Recorte(val inicioMs: Long, val finalMs: Long) { val vacio: Boolean get() = inicioMs <= 0 && finalMs <= 0 }
+/** Recorte al importar: milisegundos que se quitan del inicio y del final. */
+data class Recorte(val inicioMs: Long, val finalMs: Long) {
+    val vacio: Boolean get() = inicioMs <= 0 && finalMs <= 0
+}
+
+/**
+ * Versión de escritorio de AnalizadorAudio (misma API, con ffmpeg): duración exacta, formato y onda de un audio;
+ * recorte y extracción del audio de vídeos. El contexto no hace falta en el PC.
+ */
+object AnalizadorAudio {
 
     /** Decodifica todo el audio (duración exacta contando muestras) y escribe la onda en [destinoOnda]. */
-    fun analizar(archivo: File, destinoOnda: File): Info {
+    fun analizar(contexto: Context?, archivo: File, destinoOnda: File): InfoAudio {
         val info = Ffmpeg.probar(archivo)
         var onda: GeneradorOnda? = null
         var fr = info.frecuencia; var ch = info.canales
@@ -22,11 +30,11 @@ object AnalizadorEscritorio {
         val g = onda ?: throw FormatoNoCompatible("Audio vacío")
         if (g.muestrasTotales == 0L) throw FormatoNoCompatible("Audio vacío")
         g.escribir(destinoOnda)
-        return Info(g.muestrasTotales * 1000 / fr, info.formato, fr, ch)
+        return InfoAudio(g.muestrasTotales * 1000 / fr, info.formato, fr, ch)
     }
 
     /** WAV de 16 bits con [recorte] quitado. */
-    fun aWav(origen: File, destino: File, recorte: Recorte?) {
+    fun aWav(contexto: Context?, origen: File, destino: File, recorte: Recorte?) {
         val info = Ffmpeg.probar(origen)
         val r = recorte ?: Recorte(0, 0)
         val hasta = if (r.finalMs > 0) info.duracionMs - r.finalMs else null
@@ -40,7 +48,7 @@ object AnalizadorEscritorio {
     }
 
     /** Audio de un vídeo: se copia sin recodificar si es AAC u Opus (como en Android); si no, a WAV. */
-    fun extraerDeVideo(video: File, carpeta: File): File {
+    fun extraerDeVideo(contexto: Context?, video: File, carpeta: File): File {
         val info = Ffmpeg.probar(video)
         val salida = when (info.formato) {
             "AAC", "M4A-AAC" -> File(carpeta, "original.m4a")
@@ -51,6 +59,6 @@ object AnalizadorEscritorio {
             runCatching { Ffmpeg.convertir(video, salida, argsSalida = listOf("-vn", "-sn", "-dn", "-map", "0:a:0", "-c:a", "copy")) }
                 .onSuccess { return salida }
         }
-        return File(carpeta, "original.wav").also { aWav(video, it, null) }
+        return File(carpeta, "original.wav").also { aWav(contexto, video, it, null) }
     }
 }

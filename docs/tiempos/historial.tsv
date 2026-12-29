@@ -359,3 +359,13 @@ E1	fase	3	Verificación interna (compilar, tests)	dev	10	2.6
 E1	fase	4	AppImage	dev	5	0.2
 E1	fase	5	Prueba en este PC	dev	10	0.4
 E1	fase	6	Revisión del verificador e informe	revision	10	6.6
+E2	fase	1	Planificación de la fase	dev	5	0.1
+E2	fase	2.1	Motor de audio con ffmpeg (analizar, decodificar, onda)	dev	25	1.7
+E2	fase	2.2	Importar (diálogo, arrastrar, recorte, cola)	dev	20	1.1
+E2	fase	2.3	Grabación con Java Sound (niveles, pausa, marcadores, silencio)	dev	30	2.2
+E2	fase	2.5	Reproductor y mini-reproductor	dev	20	3.6
+E2	fase	2.6	Inicio: Grabar ahora, recientes y audio activo	dev	15	0.9
+E2	fase	3	Verificación interna (compilar, tests)	dev	10	0.0
+E2	fase	4	AppImage	dev	5	0.2
+E2	fase	5	Prueba en este PC	dev	10	8.3
+E2	fase	6	Revisión del verificador e informe	revision	10	0.1

@@ -41,7 +41,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,8 +64,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -389,20 +386,6 @@ private fun TarjetaImportar(
 }
 
 private fun segundosAMs(texto: String): Long = ((texto.replace(',', '.').toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceAtLeast(0)
-
-@Composable
-fun FilaInterruptor(texto: String, valor: Boolean, habilitada: Boolean = true, alCambiar: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics(mergeDescendants = true) { toggleableState = ToggleableState(valor) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(texto, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = valor, onCheckedChange = alCambiar, enabled = habilitada)
-    }
-}
 
 @Composable
 private fun DialogoNota(alCancelar: () -> Unit, alAceptar: (String) -> Unit) {

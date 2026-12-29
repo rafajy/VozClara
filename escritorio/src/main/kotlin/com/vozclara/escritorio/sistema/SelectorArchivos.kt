@@ -27,8 +27,8 @@ object SelectorArchivos {
     fun guardarComo(titulo: String, nombre: String, carpeta: File = File(System.getProperty("user.home"))): File? {
         val inicial = File(carpeta, nombre)
         return when {
-            existe("kdialog") -> ejecutar(listOf("kdialog", "--title", titulo, "--getsavefilename", inicial.path)).firstOrNull()
-            existe("zenity") -> ejecutar(listOf("zenity", "--file-selection", "--save", "--confirm-overwrite", "--title=$titulo", "--filename=${inicial.path}")).firstOrNull()
+            existe("kdialog") -> ejecutar(listOf("kdialog", "--title", titulo, "--getsavefilename", inicial.path), existentes = false).firstOrNull()
+            existe("zenity") -> ejecutar(listOf("zenity", "--file-selection", "--save", "--confirm-overwrite", "--title=$titulo", "--filename=${inicial.path}"), existentes = false).firstOrNull()
             else -> FileDialog(null as Frame?, titulo, FileDialog.SAVE).run {
                 directory = carpeta.path; file = nombre; isVisible = true
                 if (file == null) null else File(directory, file)
@@ -36,18 +36,43 @@ object SelectorArchivos {
         }
     }
 
-    private fun ejecutar(cmd: List<String>): List<File> = runCatching {
+    /** Elegir una carpeta. null si se cancela. */
+    fun elegirCarpeta(titulo: String, carpeta: File = File(System.getProperty("user.home"))): File? = when {
+        existe("kdialog") -> ejecutar(listOf("kdialog", "--title", titulo, "--getexistingdirectory", carpeta.path), carpetas = true).firstOrNull()
+        existe("zenity") -> ejecutar(listOf("zenity", "--file-selection", "--directory", "--title=$titulo", "--filename=${carpeta.path}/"), carpetas = true).firstOrNull()
+        else -> javax.swing.JFileChooser(carpeta).run {
+            dialogTitle = titulo; fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+            if (showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) selectedFile else null
+        }
+    }
+
+    /** Elegir un archivo (sin [extensiones]: cualquiera). */
+    fun elegirUno(titulo: String, extensiones: Set<String>, carpeta: File = File(System.getProperty("user.home"))): File? {
+        val patrones = if (extensiones.isEmpty()) "*" else extensiones.sorted().joinToString(" ") { "*.$it *.${it.uppercase()}" }
+        return when {
+            existe("kdialog") -> ejecutar(listOf("kdialog", "--title", titulo, "--getopenfilename", carpeta.path, "$patrones|$titulo")).firstOrNull()
+            existe("zenity") -> ejecutar(listOf("zenity", "--file-selection", "--title=$titulo", "--filename=${carpeta.path}/", "--file-filter=$titulo | $patrones")).firstOrNull()
+            else -> awt(titulo, extensiones, carpeta, multiple = false).firstOrNull()
+        }
+    }
+
+    /**
+     * [existentes]: solo archivos que existen (abrir); al guardar el archivo aún no existe. [carpetas]: el resultado
+     * es una carpeta.
+     */
+    private fun ejecutar(cmd: List<String>, existentes: Boolean = true, carpetas: Boolean = false): List<File> = runCatching {
         val p = ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val salida = p.inputStream.bufferedReader().readText()
         p.waitFor(1, TimeUnit.HOURS)
-        if (p.exitValue() != 0) emptyList() else salida.lines().filter { it.isNotBlank() }.map(::File).filter { it.isFile }
+        if (p.exitValue() != 0) emptyList() else salida.lines().filter { it.isNotBlank() }.map(::File)
+            .filter { when { carpetas -> it.isDirectory; existentes -> it.isFile; else -> it.parentFile?.isDirectory == true } }
     }.getOrDefault(emptyList())
 
     private fun awt(titulo: String, extensiones: Set<String>, carpeta: File, multiple: Boolean): List<File> =
         FileDialog(null as Frame?, titulo, FileDialog.LOAD).run {
             directory = carpeta.path
             isMultipleMode = multiple
-            setFilenameFilter { _, n -> n.substringAfterLast('.', "").lowercase() in extensiones }
+            if (extensiones.isNotEmpty()) setFilenameFilter { _, n -> n.substringAfterLast('.', "").lowercase() in extensiones }
             isVisible = true
             files.toList()
         }

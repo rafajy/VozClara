@@ -56,7 +56,7 @@ fun main(args: Array<String>) {
             icon = remember { Arranque.icono() },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)
-            TemaEscritorio(ajustes.tema, ajustes.apariencia) {
+            TemaEscritorio(ajustes.tema, ajustes.apariencia, ajustes.colorDinamico) {
                 ContenidoVentana(app, grabarAlAbrir = grabarAlAbrir)
                 if (cerrando && app.grabacionOcupada()) {
                     androidx.compose.material3.AlertDialog(
@@ -69,4 +69,6 @@ fun main(args: Array<String>) {
             }
         }
     }
+    // Hilos que no son demonio (p. ej. de bibliotecas nativas) no deben dejar el proceso vivo tras cerrar la ventana.
+    kotlin.system.exitProcess(0)
 }

@@ -86,7 +86,34 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
             }
         }
     }
-    CompositionLocalProvider(LocalAvisos provides avisar) {
+    val avisosAndroid = remember(avisar) {
+        com.vozclara.app.comun.ui.Avisos { t, accion, alAccion ->
+            ambito.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val r = snackbar.showSnackbar(t, actionLabel = accion, withDismissAction = true,
+                    duration = if (accion == null) androidx.compose.material3.SnackbarDuration.Short else androidx.compose.material3.SnackbarDuration.Long)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) alAccion?.invoke()
+            }
+        }
+    }
+    // Toast de Android y avisos de los trabajos (Notificaciones) también salen como avisos de la ventana.
+    DisposableEffect(avisar) {
+        com.vozclara.escritorio.sistema.AccionesEscritorio.avisar = avisar
+        com.vozclara.app.trabajos.Notificaciones.alAvisar = { titulo, texto, _ -> avisar(if (texto.isBlank()) titulo else "$titulo · $texto") }
+        onDispose {
+            com.vozclara.escritorio.sistema.AccionesEscritorio.avisar = {}
+            com.vozclara.app.trabajos.Notificaciones.alAvisar = { _, _, _ -> }
+        }
+    }
+    val actividad = remember { android.app.Activity(app.contexto) }
+    val duenoVm = remember(app) { object : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = app.almacenViewModels } }
+    CompositionLocalProvider(
+        LocalAvisos provides avisar,
+        com.vozclara.app.comun.ui.LocalAvisos provides avisosAndroid,
+        androidx.activity.compose.LocalActivity provides actividad,
+        androidx.compose.ui.platform.LocalContext provides app.contexto,
+        androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides duenoVm,
+    ) {
     Row(Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = destinoSoltar)) {
         NavigationRail(Modifier.fillMaxHeight()) {
             Spacer(Modifier.height(8.dp))
@@ -131,9 +158,17 @@ fun ContenidoVentana(app: EstadoApp, inicial: DestinoEscritorio = DestinoEscrito
                     DestinoEscritorio.INICIO -> PantallaInicioEscritorio(app) { destino = it }
                     DestinoEscritorio.GRABAR -> PantallaCapturaEscritorio(app) { destino = it }
                     DestinoEscritorio.AJUSTES -> PantallaAjustesEscritorio(app)
-                    DestinoEscritorio.TRATAR, DestinoEscritorio.TRANSCRIBIR, DestinoEscritorio.TEXTO, DestinoEscritorio.RESUMIR -> {
+                    // Fase E3: la pantalla Tratar de Android, tal cual (su ViewModel lo crea el Inyector).
+                    DestinoEscritorio.TRATAR -> {
+                        // «Elegir audio»: el selector con búsqueda (Gestión completa llega en E8).
+                        var elegir by remember { mutableStateOf(false) }
+                        if (elegir) DialogoElegirAudio(app, onCerrar = { elegir = false }) { app.cambiarAudioActivo(it.id); elegir = false }
+                        com.vozclara.app.tratamiento.PantallaTratamiento(
+                            alElegirAudio = { elegir = true }, alGrabarImportar = { destino = DestinoEscritorio.GRABAR },
+                        )
+                    }
+                    DestinoEscritorio.TRANSCRIBIR, DestinoEscritorio.TEXTO, DestinoEscritorio.RESUMIR -> {
                         val vacio = when (destino) {
-                            DestinoEscritorio.TRATAR -> Res.string.vacio_tratar
                             DestinoEscritorio.TRANSCRIBIR -> Res.string.vacio_transcribir
                             DestinoEscritorio.TEXTO -> Res.string.vacio_texto
                             else -> Res.string.vacio_resumir

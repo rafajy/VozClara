@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.vozclara.app.R
 import com.vozclara.app.comun.ModoUso
@@ -188,4 +191,19 @@ private fun FilaDeslizador(texto: String, valor: Float, rango: ClosedFloatingPoi
 internal fun khz(frecuencia: Int): String {
     val decimas = (frecuencia % 1000) / 100
     return if (decimas == 0) "${frecuencia / 1000}" else "${frecuencia / 1000},$decimas"
+}
+
+/** Fila con un texto y un interruptor (objetivo táctil de 48 dp; se lee como un único control). */
+@Composable
+fun FilaInterruptor(texto: String, valor: Boolean, habilitada: Boolean = true, alCambiar: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) { toggleableState = ToggleableState(valor) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(texto, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = valor, onCheckedChange = alCambiar, enabled = habilitada)
+    }
 }

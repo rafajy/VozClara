@@ -32,6 +32,9 @@ object Formato {
     }
 
     /** «7,6 MB» (base 1000, como Android). */
+    /** Como en Android (el contexto no hace falta en el PC). */
+    fun tamano(contexto: android.content.Context, bytes: Long): String = tamano(bytes)
+
     fun tamano(bytes: Long): String {
         val unidades = listOf("B", "kB", "MB", "GB", "TB")
         var v = bytes.toDouble(); var i = 0

@@ -3,7 +3,8 @@ package com.vozclara.escritorio.captura
 import com.vozclara.app.datos.bd.Audio
 import com.vozclara.app.datos.bd.AudioDao
 import com.vozclara.app.datos.bd.OrigenAudio
-import com.vozclara.escritorio.audio.AnalizadorEscritorio
+import com.vozclara.app.motores.audio.AnalizadorAudio
+import com.vozclara.app.motores.audio.Recorte
 import com.vozclara.escritorio.audio.Ffmpeg
 import com.vozclara.escritorio.datos.ArchivosEscritorio
 import kotlinx.coroutines.CancellationException
@@ -37,7 +38,7 @@ class ImportadorEscritorio(
     val estado: StateFlow<EstadoImportacion> = _estado
     private val cerrojo = Mutex()
 
-    fun importar(ficheros: List<File>, recorte: AnalizadorEscritorio.Recorte? = null, origen: OrigenAudio = OrigenAudio.IMPORTADO) {
+    fun importar(ficheros: List<File>, recorte: Recorte? = null, origen: OrigenAudio = OrigenAudio.IMPORTADO) {
         if (ficheros.isEmpty()) return
         ambito.launch(Dispatchers.IO) {
             cerrojo.withLock {
@@ -64,22 +65,22 @@ class ImportadorEscritorio(
 
     fun limpiarResultado() { if (!_estado.value.activa) _estado.value = EstadoImportacion() }
 
-    suspend fun importarUno(origenArchivo: File, recorte: AnalizadorEscritorio.Recorte?, origen: OrigenAudio): Long {
+    suspend fun importarUno(origenArchivo: File, recorte: Recorte?, origen: OrigenAudio): Long {
         val tmp = archivos.carpetaTemporal(ArchivosEscritorio.PREFIJO_IMPORTACION)
         try {
             val (nombre, extension) = nombreYExtension(origenArchivo)
             val entrada = File(tmp, "entrada.$extension")
             origenArchivo.inputStream().use { i -> entrada.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }
             val esVideo = Ffmpeg.probar(entrada).tieneVideo
-            var original = if (esVideo) AnalizadorEscritorio.extraerDeVideo(entrada, tmp) else File(tmp, "original.$extension").also { entrada.renameTo(it) }
+            var original = if (esVideo) AnalizadorAudio.extraerDeVideo(null, entrada, tmp) else File(tmp, "original.$extension").also { entrada.renameTo(it) }
             if (esVideo) entrada.delete()
             if (recorte != null && !recorte.vacio) {
                 val recortado = File(tmp, "recortado.wav")
-                AnalizadorEscritorio.aWav(original, recortado, recorte)
+                AnalizadorAudio.aWav(null, original, recortado, recorte)
                 original.delete()
                 original = File(tmp, "original.wav").also { recortado.renameTo(it) }
             }
-            val info = AnalizadorEscritorio.analizar(original, File(tmp, ArchivosEscritorio.NOMBRE_ONDA))
+            val info = AnalizadorAudio.analizar(null, original, File(tmp, ArchivosEscritorio.NOMBRE_ONDA))
             val id = audioDao.insertar(
                 Audio(nombre = nombre, rutaOriginal = "", duracionMs = info.duracionMs, formato = info.formato,
                     frecuencia = info.frecuencia, canales = info.canales, tamanoBytes = original.length(), origen = origen),
