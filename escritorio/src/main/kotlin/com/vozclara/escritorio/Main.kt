@@ -9,6 +9,10 @@ import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vozclara.escritorio.recursos.esc_cerrar_guardando
+import com.vozclara.escritorio.recursos.grabar_guardando
 import com.vozclara.escritorio.recursos.Res
 import com.vozclara.escritorio.recursos.esc_titulo_ventana
 import com.vozclara.escritorio.recursos.esc_ya_abierta
@@ -21,7 +25,7 @@ import com.vozclara.escritorio.ui.EstadoApp
 import com.vozclara.escritorio.ui.TemaEscritorio
 import org.jetbrains.compose.resources.stringResource
 
-fun main() {
+fun main(args: Array<String>) {
     if (!Carpetas.bloquearInstancia()) {
         val texto = runBlocking { getString(Res.string.esc_ya_abierta) }
         javax.swing.JOptionPane.showMessageDialog(null, texto, "VozClara", javax.swing.JOptionPane.INFORMATION_MESSAGE)
@@ -29,17 +33,40 @@ fun main() {
     }
     Arranque.prepararNativo()
     val app = EstadoApp()
+    // «Abrir con VozClara» (archivos pasados por el escritorio, %F en vozclara.desktop): se importan.
+    val abiertos = args.map { java.io.File(it) }.filter { it.isFile }
+    if (abiertos.isNotEmpty()) app.importador.importar(abiertos)
+    // Acción «Grabar» del icono (vozclara.desktop › [Desktop Action Grabar]): empieza a grabar al abrir.
+    val grabarAlAbrir = "--grabar" in args
     application {
+        var cerrando by remember { mutableStateOf(false) }
+        val cerrar: () -> Unit = {
+            if (!cerrando) {
+                cerrando = true
+                // Fuera del hilo de la interfaz: si se está guardando una grabación, la ventana sigue respondiendo y avisa.
+                Thread({ app.cerrar(); exitApplication() }, "VozClara-cierre").start()
+            }
+        }
         val ajustes by app.ajustes.collectAsState()
         val estado = rememberWindowState(size = DpSize(1200.dp, 800.dp), position = WindowPosition.PlatformDefault)
         Window(
-            onCloseRequest = { app.cerrar(); exitApplication() },
+            onCloseRequest = cerrar,
             title = stringResource(Res.string.esc_titulo_ventana),
             state = estado,
             icon = remember { Arranque.icono() },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)
-            TemaEscritorio(ajustes.tema, ajustes.apariencia) { ContenidoVentana(app) }
+            TemaEscritorio(ajustes.tema, ajustes.apariencia) {
+                ContenidoVentana(app, grabarAlAbrir = grabarAlAbrir)
+                if (cerrando && app.grabacionOcupada()) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = {},
+                        title = { androidx.compose.material3.Text(stringResource(Res.string.grabar_guardando)) },
+                        text = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_guardando)) },
+                        confirmButton = {},
+                    )
+                }
+            }
         }
     }
 }

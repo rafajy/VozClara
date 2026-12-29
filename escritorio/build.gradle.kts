@@ -20,6 +20,9 @@ val fuentesCompartidas = listOf(
     "com/vozclara/app/comun/ModoUso.kt",
     "com/vozclara/app/comun/tema/Paletas.kt",
     "com/vozclara/app/datos/ajustes/AjustesExtra.kt",
+    "com/vozclara/app/motores/audio/GeneradorOnda.kt",
+    "com/vozclara/app/motores/audio/LectorWav.kt",
+    "com/vozclara/app/captura/grabacion/NombresAuto.kt",
     "com/vozclara/app/motores/asr/FusionTranscripciones.kt",
     "com/vozclara/app/motores/asr/MotorTranscripcion.kt",
     "com/vozclara/app/motores/laboratorio/LogicaLaboratorio.kt",
@@ -32,6 +35,11 @@ val fuentesCompartidas = listOf(
     "com/vozclara/app/datos/bd/TranscripcionDao.kt",
     "com/vozclara/app/datos/bd/TratamientoDao.kt",
     "com/vozclara/app/datos/bd/UsoDao.kt",
+    // E3: tratamiento
+    "com/vozclara/app/tratamiento/Herramientas.kt",
+    "com/vozclara/app/tratamiento/AutoMejora.kt",
+    "com/vozclara/app/tratamiento/Registro.kt",
+    "com/vozclara/app/tratamiento/MapaTiempos.kt",
 )
 
 // Se copian a build/compartido para que entren exactamente esos archivos (el resto de app/ no compilaría aquí).
@@ -61,14 +69,18 @@ val compilarNativo = tasks.register<Exec>("compilarNativo") {
 }
 /** Recursos que van junto a la app (Compose los deja en compose.application.resources.dir). */
 val recursosApp = tasks.register<Sync>("recursosApp") {
+    dependsOn(descargarSherpaLinux)
     from(compilarNativo) { into("linux-x64") }
+    from("libs/linux-x64") { include("*.so*"); into("linux-x64") }
     into(layout.buildDirectory.dir("recursos-app"))
 }
 tasks.matching { it.name in setOf("prepareAppResources", "run", "createDistributable", "packageAppImage") }
     .configureEach { dependsOn(recursosApp) }
 
 tasks.withType<Test>().configureEach {
-    dependsOn(compilarNativo)
+    dependsOn(compilarNativo, descargarSherpaLinux)
+    // sherpa-onnx hace System.loadLibrary("sherpa-onnx-jni"): se busca en java.library.path.
+    systemProperty("java.library.path", file("libs/linux-x64").path)
     environment("VOZCLARA_NATIVO", dirNativo.get().file("libvozclara_nativo.so").asFile.path)
     // Las pruebas nunca escriben en ~/.local/share, ~/.config ni ~/.cache.
     environment("VOZCLARA_DATOS", layout.buildDirectory.dir("tmp/datos-pruebas").get().asFile.path)
@@ -86,6 +98,68 @@ val textosApp = tasks.register<Sync>("textosApp") {
     from("textos/strings_escritorio.xml") { into("values") }
     into(layout.buildDirectory.dir("textos"))
 }
+// sherpa-onnx (E3): las clases de la API Kotlin salen de la misma AAR que usa Android (app/libs, scripts/descargar_sherpa.sh);
+// las bibliotecas nativas para Linux, de scripts/descargar_sherpa_linux.sh (escritorio/libs/linux-x64).
+val clasesSherpa = tasks.register<Copy>("clasesSherpa") {
+    from(zipTree(rootProject.file("app/libs/sherpa-onnx-2.0.4.aar"))) { include("classes.jar") }
+    into(layout.buildDirectory.dir("sherpa"))
+    rename { "sherpa-onnx-2.0.4.jar" }
+}
+val descargarSherpaLinux = tasks.register<Exec>("descargarSherpaLinux") {
+    outputs.file("libs/linux-x64/.sherpa-2.0.4")
+    commandLine(rootProject.file("scripts/descargar_sherpa_linux.sh").path)
+}
+
+// «R» de escritorio (fase E3): el código compartido de Android usa R.string.x / R.plurals.x (enteros). Se genera un R con
+// el mismo nombre de paquete y una tabla de enteros a recursos de Compose (TablaR), para compilar ese código sin copiarlo.
+val generarR = tasks.register("generarR") {
+    val entradas = listOf(rootProject.file("app/src/main/res/values/strings.xml"), file("textos/strings_escritorio.xml"))
+    val salida = layout.buildDirectory.dir("generado/r")
+    inputs.files(entradas)
+    outputs.dir(salida)
+    doLast {
+        val nombres = linkedMapOf("string" to sortedSetOf<String>(), "plurals" to sortedSetOf<String>(), "array" to sortedSetOf<String>())
+        val patron = Regex("""<(string|plurals|string-array)\s+name="([A-Za-z0-9_]+)"""")
+        entradas.forEach { f -> patron.findAll(f.readText()).forEach { m ->
+            nombres.getValue(if (m.groupValues[1] == "string-array") "array" else m.groupValues[1]) += m.groupValues[2] } }
+        val dir = salida.get().asFile.apply { deleteRecursively(); mkdirs() }
+        File(dir, "R.kt").writeText(buildString {
+            appendLine("// Generado por la tarea generarR de escritorio/build.gradle.kts. No editar.")
+            appendLine("package com.vozclara.app\n")
+            appendLine("object R {")
+            nombres.forEach { (tipo, lista) ->
+                appendLine("    object $tipo {")
+                lista.forEachIndexed { i, n -> appendLine("        const val $n = $i") }
+                appendLine("    }")
+            }
+            appendLine("}")
+        })
+        File(dir, "TablaR.kt").writeText(buildString {
+            appendLine("// Generado por la tarea generarR de escritorio/build.gradle.kts. No editar.")
+            appendLine("package com.vozclara.escritorio.recursos\n")
+            appendLine("import org.jetbrains.compose.resources.PluralStringResource")
+            appendLine("import org.jetbrains.compose.resources.StringArrayResource")
+            appendLine("import org.jetbrains.compose.resources.StringResource\n")
+            appendLine("/** De los enteros de R (código compartido de Android) a los recursos de Compose. */")
+            appendLine("internal object TablaR {")
+            fun tabla(nombre: String, tipo: String, acc: String, lista: Collection<String>) {
+                val trozos = lista.chunked(400)
+                trozos.forEachIndexed { k, t ->
+                    appendLine("    private fun ${nombre}$k(): List<$tipo> = listOf(")
+                    t.forEach { appendLine("        Res.$acc.$it,") }
+                    appendLine("    )")
+                }
+                appendLine("    val $nombre: List<$tipo> by lazy { " + (if (trozos.isEmpty()) "emptyList()" else trozos.indices.joinToString(" + ") { "${nombre}$it()" }) + " }")
+            }
+            tabla("string", "StringResource", "string", nombres.getValue("string"))
+            tabla("plurals", "PluralStringResource", "plurals", nombres.getValue("plurals"))
+            tabla("array", "StringArrayResource", "array", nombres.getValue("array"))
+            appendLine("}")
+        })
+    }
+}
+kotlin.sourceSets["main"].kotlin.srcDir(generarR)
+
 compose.resources {
     packageOfResClass = "com.vozclara.escritorio.recursos"
     publicResClass = false
@@ -95,6 +169,8 @@ compose.resources {
 room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
+    implementation(files(clasesSherpa.map { it.destinationDir.resolve("sherpa-onnx-2.0.4.jar") }).builtBy(clasesSherpa))
+    implementation(libs.androidx.annotation.jvm)
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
@@ -114,7 +190,8 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.vozclara.escritorio.MainKt"
-        jvmArgs += listOf("-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED")
+        // $APPDIR lo sustituye el lanzador (jpackage); allí quedan las .so de recursos-app/linux-x64 (sherpa-onnx las busca así).
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED", "-Djava.library.path=\$APPDIR/resources")
         nativeDistributions {
             targetFormats(TargetFormat.AppImage)
             packageName = "VozClara"

@@ -18,3 +18,4 @@ app/libs/moonshine-voice-*.aar
 
 # Cachés de Python de los scripts de estudio
 __pycache__/
+escritorio/libs/

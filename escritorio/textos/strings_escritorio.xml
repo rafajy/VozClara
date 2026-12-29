@@ -23,4 +23,17 @@
     <string name="esc_version_desarrollo">de desarrollo</string>
     <string name="esc_ya_abierta">VozClara ya está abierta en este equipo. Usa esa ventana.</string>
     <string name="esc_bd_incompatible">La base de datos de VozClara no es de esta versión. Se ha apartado como «%1$s» y se ha empezado una nueva.</string>
+    <string name="esc_importar_desc">Audios o vídeos de tu PC. Puedes elegir varios a la vez o arrastrarlos a la ventana.</string>
+    <string name="esc_ffmpeg_falta">Falta ffmpeg, que VozClara usa para leer y guardar audio. Instálalo con el gestor de paquetes (paquete «ffmpeg») y vuelve a abrir VozClara.</string>
+    <string name="esc_dispositivo">Dispositivo de captura</string>
+    <string name="esc_dispositivo_sistema">El del sistema (recomendado)</string>
+    <string name="esc_soltar_para_importar">Suelta aquí para importar</string>
+    <string name="esc_hacerlo_todo_pronto">«Hacerlo todo» llega en la fase E8: entonces mejorará, transcribirá y resumirá en cadena.</string>
+    <string name="esc_bits_valor">%1$d bits</string>
+    <string name="esc_cerrar_guardando">VozClara se cerrará en cuanto la grabación quede guardada.</string>
+    <string name="esc_khz">%1$s kHz</string>
+    <string name="esc_detalle_audio">%1$s · %2$s · %3$s</string>
+    <string name="esc_dispositivo_detalle">%1$s — %2$s</string>
+    <string name="esc_grabando_lateral">Grabando</string>
+    <string name="esc_accion_grabar">Grabar</string>
 </resources>

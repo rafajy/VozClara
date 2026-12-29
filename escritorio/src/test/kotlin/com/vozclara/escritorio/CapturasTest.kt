@@ -35,5 +35,12 @@ class CapturasTest {
 
     @Test fun inicioClaro() = capturar("inicio_claro", TemaApp.CLARO)
     @Test fun inicioOscuro() = capturar("inicio_oscuro", TemaApp.OSCURO)
+    @Test fun grabarAvanzado() {
+        val app = EstadoApp()
+        app.cambiarModo(com.vozclara.app.comun.ModoUso.AVANZADO)
+        app.cerrar()
+        capturar("grabar_avanzado", TemaApp.CLARO, destino = DestinoEscritorio.GRABAR)
+        val app2 = EstadoApp(); app2.cambiarModo(com.vozclara.app.comun.ModoUso.SIMPLE); app2.cerrar()
+    }
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
 }

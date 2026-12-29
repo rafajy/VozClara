@@ -10,3 +10,8 @@ Categories=AudioVideo;Audio;Office;
 MimeType=audio/mpeg;audio/x-wav;audio/wav;audio/ogg;audio/flac;audio/mp4;audio/aac;audio/x-m4a;audio/webm;video/mp4;
 Keywords=voz;transcribir;transcripción;audio;resumen;whisper;
 StartupWMClass=com-vozclara-escritorio-MainKt
+Actions=Grabar;
+
+[Desktop Action Grabar]
+Name=Grabar
+Exec=VozClara --grabar

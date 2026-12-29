@@ -7,6 +7,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import com.vozclara.app.datos.ajustes.AjustesGenerales
+import com.vozclara.escritorio.captura.AjustesGrabacionEscritorio
+import kotlinx.serialization.json.Json
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vozclara.app.comun.ModoUso
 import com.vozclara.app.comun.TemaApp
@@ -23,6 +27,9 @@ data class AjustesEscritorio(
     val tema: TemaApp = TemaApp.SISTEMA,
     val apariencia: AjustesApariencia = AjustesApariencia(),
     val bienvenidaVista: Boolean = false,
+    val audioActivoId: Long? = null,
+    val grabacion: AjustesGrabacionEscritorio = AjustesGrabacionEscritorio(),
+    val generales: AjustesGenerales = AjustesGenerales(),
 )
 
 /** Ajustes guardados con DataStore (Preferences) en ~/.config/VozClara/ajustes.preferences_pb. */
@@ -37,7 +44,31 @@ class RepositorioAjustesEscritorio(archivo: File, ambito: CoroutineScope) {
             tema = p[TEMA]?.let { n -> TemaApp.entries.firstOrNull { it.name == n } } ?: TemaApp.SISTEMA,
             apariencia = apariencia(p),
             bienvenidaVista = p[BIENVENIDA] ?: false,
+            audioActivoId = p[AUDIO_ACTIVO],
+            grabacion = p[GRABACION]?.let { runCatching { json.decodeFromString(AjustesGrabacionEscritorio.serializer(), it) }.getOrNull() }
+                ?: AjustesGrabacionEscritorio(),
+            generales = p[GENERALES]?.let { runCatching { json.decodeFromString(AjustesGenerales.serializer(), it) }.getOrNull() }
+                ?: AjustesGenerales(),
         )
+    }
+
+    suspend fun cambiarAudioActivo(id: Long?) { almacen.edit { if (id == null) it.remove(AUDIO_ACTIVO) else it[AUDIO_ACTIVO] = id } }
+
+    /** Cambios atómicos de bloques guardados como JSON (como en Android). */
+    suspend fun cambiarGrabacion(cambio: (AjustesGrabacionEscritorio) -> AjustesGrabacionEscritorio) {
+        almacen.edit {
+            val actual = it[GRABACION]?.let { t -> runCatching { json.decodeFromString(AjustesGrabacionEscritorio.serializer(), t) }.getOrNull() }
+                ?: AjustesGrabacionEscritorio()
+            it[GRABACION] = json.encodeToString(AjustesGrabacionEscritorio.serializer(), cambio(actual))
+        }
+    }
+
+    suspend fun cambiarGenerales(cambio: (AjustesGenerales) -> AjustesGenerales) {
+        almacen.edit {
+            val actual = it[GENERALES]?.let { t -> runCatching { json.decodeFromString(AjustesGenerales.serializer(), t) }.getOrNull() }
+                ?: AjustesGenerales()
+            it[GENERALES] = json.encodeToString(AjustesGenerales.serializer(), cambio(actual))
+        }
     }
 
     private fun apariencia(p: Preferences) = AjustesApariencia(
@@ -69,5 +100,9 @@ class RepositorioAjustesEscritorio(archivo: File, ambito: CoroutineScope) {
         val REDUCIR_ANIMACIONES = booleanPreferencesKey("reducir_animaciones")
         val ALTO_CONTRASTE = booleanPreferencesKey("alto_contraste")
         val BIENVENIDA = booleanPreferencesKey("bienvenida_vista")
+        val AUDIO_ACTIVO = longPreferencesKey("audio_activo")
+        val GRABACION = stringPreferencesKey("grabacion")
+        val GENERALES = stringPreferencesKey("generales")
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     }
 }
