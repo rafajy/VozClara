@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
  */
 class CapturasTest {
     private fun capturar(
-        nombre: String, tema: TemaApp, ancho: Int = 1200, destino: DestinoEscritorio = DestinoEscritorio.INICIO,
+        nombre: String, tema: TemaApp, ancho: Int = 1200, destino: DestinoEscritorio = DestinoEscritorio.INICIO, alto: Int = 800,
         seccion: com.vozclara.app.ajustes.SeccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA,
         secundaria: com.vozclara.escritorio.ui.Secundaria? = null,
         /** Tras el primer cuadro (los ViewModels de la pantalla ya existen). */
@@ -30,7 +30,7 @@ class CapturasTest {
     ) {
         val app = EstadoApp()
         kotlinx.coroutines.runBlocking { preparar(app) }
-        ImageComposeScene(ancho, 800, Density(1f)) {
+        ImageComposeScene(ancho, alto, Density(1f)) {
             TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino, seccionInicial = seccion, secundariaInicial = secundaria) }
         }.use { escena ->
             var imagen = escena.render(0)
@@ -137,6 +137,27 @@ class CapturasTest {
             assertTrue(com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada, "la ventana queda tapada")
         } finally {
             kotlinx.coroutines.runBlocking { runCatching { EstadoApp().let { a -> try { repo().cambiarPrivacidad { it.copy(bloqueo = false) } } finally { a.cerrar() } } } }
+        }
+    }
+    /** Fase E9: laboratorio de transcripción en el PC con resultados reales (whisper base y Parakeet, matriz y fusión). */
+    @Test fun laboratorioTranscripcion() {
+        val whisper = File("../build/modelos/ggml-base-q5_1.bin"); val parakeet = File("../build/pc_parakeet")
+        org.junit.Assume.assumeTrue(whisper.isFile && parakeet.isDirectory)
+        capturar("laboratorio_transcripcion", TemaApp.CLARO, destino = DestinoEscritorio.AJUSTES, alto = 2600,
+            seccion = com.vozclara.app.ajustes.SeccionAjustes.EVALUACION_MODELOS) { app ->
+            val gestor = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.modelos.GestorModelos::class.java)
+            for ((id, o) in listOf("ggml-base-q5_1" to whisper, "parakeet-tdt-0.6b-v3-int8" to parakeet)) {
+                val d = gestor.archivo(id)
+                val pares = if (o.isDirectory) o.listFiles()!!.map { it to File(d, it.name) } else listOf(o to d)
+                pares.forEach { (a, b) -> b.parentFile.mkdirs(); if (!b.exists()) java.nio.file.Files.createLink(b.toPath(), a.toPath()) }
+            }
+            gestor.refrescar()
+            val id = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+            app.cambiarAudioActivo(id)
+            val audio = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.AudioDao::class.java).obtener(id)!!
+            val lab = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.laboratorio.LaboratorioModelos::class.java)
+            lab.empezar(com.vozclara.app.motores.laboratorio.PeticionLab(audio, 30, listOf("ggml-base-q5_1", "parakeet-tdt-0.6b-v3-int8"), emptyList(), matriz = true, fusion = true))
+            kotlinx.coroutines.withTimeout(300_000) { lab.estado.first { it.enCurso }; lab.estado.first { !it.enCurso } }
         }
     }
     /** Fase E8: Gestión con varios audios (filtros, estados, favoritos). */

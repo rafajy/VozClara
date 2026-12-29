@@ -410,3 +410,10 @@ E7	fase	3	Verificación interna (compilar, tests)	dev	10	2.2
 E7	fase	4	AppImage	dev	5	0.3
 E7	fase	5	Prueba en este PC	dev	10	0.4
 E7	fase	6	Revisión del verificador e informe	revision	10	0.0
+E8	fase	1	Planificación de la fase	dev	5	0.0
+E8	fase	2.1	«Hacerlo todo» en el PC	dev	15	1.6
+E8	fase	2.5	Capturas y pruebas	dev	10	1.9
+E8	fase	3	Verificación interna (compilar, tests)	dev	10	2.7
+E8	fase	4	AppImage	dev	5	0.3
+E8	fase	5	Prueba en este PC	dev	10	0.4
+E8	fase	6	Revisión del verificador e informe	revision	10	17.6
