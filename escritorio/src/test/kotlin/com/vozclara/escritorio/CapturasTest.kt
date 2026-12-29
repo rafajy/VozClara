@@ -85,6 +85,45 @@ class CapturasTest {
         })
         dao.activar(t, audio, 8_000)
     }
+    /** Audio activo con transcripción (para Resumir y Chat). */
+    private suspend fun audioConTexto(app: EstadoApp): Pair<Long, Long> {
+        app.cambiarModo(com.vozclara.app.comun.ModoUso.MEDIO)
+        val audio = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+        val dao = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.TranscripcionDao::class.java)
+        val t = dao.insertar(com.vozclara.app.datos.bd.Transcripcion(audioId = audio, motor = "prueba", modelo = "prueba"))
+        dao.insertarSegmentos(listOf("Se acuerda un estand de diez mil euros.", "Luis preparará los folletos; la próxima reunión es el lunes.").mapIndexed { i, x ->
+            com.vozclara.app.datos.bd.Segmento(transcripcionId = t, inicioMs = i * 6_000L, finMs = i * 6_000L + 5_500, texto = x)
+        })
+        dao.activar(t, audio, 12_000)
+        app.cambiarAudioActivo(audio)
+        kotlinx.coroutines.withTimeout(5_000) { app.ajustes.first { it.audioActivoId == audio } }
+        return audio to t
+    }
+
+    /** Fase E7: Resumir con un resumen hecho (Markdown con títulos, listas y marcas de tiempo). */
+    @Test fun resumir() = capturar("resumir", TemaApp.CLARO, destino = DestinoEscritorio.RESUMIR) { app ->
+        val (audio, t) = audioConTexto(app)
+        com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.ResumenDao::class.java).insertar(
+            com.vozclara.app.datos.bd.Resumen(audioId = audio, transcripcionId = t, lote = 1, plantilla = "auto", tipo = "IDEAS", extension = "MEDIO",
+                motor = "local", modelo = "gemma-4-E2B-it", estado = com.vozclara.app.datos.bd.Resumen.HECHO,
+                contenidoMd = "**Tipo de grabación:** Reunión\n\n## Ideas principales\n* Estand de **10.000 €** para la feria.\n* Luis prepara los folletos.\n\n## Puntos clave\n* [00:00] Se acuerda el presupuesto.\n* [00:06] Próxima reunión: el lunes."),
+        )
+    }
+
+    /** Fase E7: Chat con el audio (pregunta y respuesta con cita). */
+    @Test fun chat() = capturar("chat", TemaApp.CLARO, secundaria = com.vozclara.escritorio.ui.Secundaria.CHAT) { app ->
+        val (audio, _) = audioConTexto(app)
+        val dao = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.ChatDao::class.java)
+        dao.insertar(com.vozclara.app.datos.bd.MensajeChat(audioId = audio, rol = com.vozclara.app.datos.bd.MensajeChat.USUARIO, texto = "¿Quién prepara los folletos?"))
+        dao.insertar(com.vozclara.app.datos.bd.MensajeChat(audioId = audio, rol = com.vozclara.app.datos.bd.MensajeChat.IA,
+            texto = "Los prepara **Luis** [00:06]. La próxima reunión es el lunes.", motor = "local", modelo = "gemma-4-E2B-it"))
+    }
+    /** Fase E8: el PIN de VozClara al activar el bloqueo (diálogo de crear PIN sobre Ajustes › Privacidad). */
+    @Test fun crearPin() = capturar("crear_pin", TemaApp.CLARO, destino = DestinoEscritorio.AJUSTES,
+        seccion = com.vozclara.app.ajustes.SeccionAjustes.entries.first { it.name.contains("PRIVACIDAD") }) { _ ->
+        File(com.vozclara.escritorio.datos.Carpetas.datos, ".pin_bloqueo").delete()
+        com.vozclara.escritorio.sistema.BloqueoEscritorio.pedir("Desbloquear VozClara", "", {})
+    }
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
     /** Fase E5: Texto de Android con hablantes (la conversación de 3 voces transcrita por la cola, modo Avanzado). */
     @Test fun textoHablantes() {

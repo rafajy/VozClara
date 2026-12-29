@@ -91,7 +91,8 @@ internal fun SeccionPrivacidad(a: Ajustes, vm: SistemaViewModel = hiltViewModel(
                 p.minutosBloqueo,
             ) { m -> vm.cambiarPrivacidad { it.copy(minutosBloqueo = m) } }
         }
-        FilaInterruptor(stringResource(R.string.priv_ocultar), stringResource(R.string.priv_ocultar_desc), p.ocultarContenido) { v ->
+        // En el PC no hay «Recientes» ni bloqueo de capturas por ventana.
+        if (!com.vozclara.app.comun.Plataforma.PC) FilaInterruptor(stringResource(R.string.priv_ocultar), stringResource(R.string.priv_ocultar_desc), p.ocultarContenido) { v ->
             vm.cambiarPrivacidad { it.copy(ocultarContenido = v) }
         }
         Cabecera(stringResource(R.string.priv_nube))

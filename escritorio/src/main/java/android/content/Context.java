@@ -44,6 +44,7 @@ public class Context {
     public <T> T getSystemService(Class<T> clase) {
         if (clase == android.app.ActivityManager.class) return clase.cast(new android.app.ActivityManager());
         if (clase == android.app.KeyguardManager.class) return clase.cast(new android.app.KeyguardManager());
+        if (clase == android.net.ConnectivityManager.class) return clase.cast(new android.net.ConnectivityManager());
         return null;
     }
     public static final String ACTIVITY_SERVICE = "activity";

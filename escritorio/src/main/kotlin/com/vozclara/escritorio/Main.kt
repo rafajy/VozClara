@@ -15,6 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vozclara.escritorio.recursos.esc_cerrar_trabajos_titulo
+import com.vozclara.escritorio.recursos.esc_cerrar_trabajos
+import com.vozclara.escritorio.recursos.esc_cerrar_igualmente
+import com.vozclara.escritorio.recursos.esc_cancelar
 import com.vozclara.escritorio.recursos.esc_cerrar_guardando
 import com.vozclara.escritorio.recursos.grabar_guardando
 import com.vozclara.escritorio.recursos.Res
@@ -44,7 +48,10 @@ fun main(args: Array<String>) {
     val grabarAlAbrir = "--grabar" in args
     application {
         var cerrando by remember { mutableStateOf(false) }
-        val cerrar: () -> Unit = {
+        // Trabajos en curso (transcribir, resumir…): al cerrar se paran; se pide confirmación antes.
+        val activos by remember { app.trabajosActivos() }.collectAsState(emptyList())
+        var confirmarCierre by remember { mutableStateOf(false) }
+        val cerrarYa: () -> Unit = {
             if (!cerrando) {
                 cerrando = true
                 // Fuera del hilo de la interfaz: si se está guardando una grabación, la ventana sigue respondiendo y avisa.
@@ -54,7 +61,7 @@ fun main(args: Array<String>) {
         val ajustes by app.ajustes.collectAsState()
         val estado = rememberWindowState(size = DpSize(1200.dp, 800.dp), position = WindowPosition.PlatformDefault)
         Window(
-            onCloseRequest = cerrar,
+            onCloseRequest = { if (activos.isNotEmpty() && !cerrando) confirmarCierre = true else cerrarYa() },
             title = stringResource(Res.string.esc_titulo_ventana),
             state = estado,
             icon = remember { Arranque.icono() },
@@ -67,12 +74,30 @@ fun main(args: Array<String>) {
             // deshace su propio texto con Ctrl+Z y no llega aquí).
             onKeyEvent = { e ->
                 e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.isCtrlPressed &&
+                    !com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada &&
                     com.vozclara.app.comun.ui.Atajos.manejar(e.key, ctrl = true, mayus = e.isShiftPressed)
             },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)
             TemaEscritorio(ajustes.tema, ajustes.apariencia, ajustes.colorDinamico) {
                 ContenidoVentana(app, grabarAlAbrir = grabarAlAbrir)
+                if (confirmarCierre) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirmarCierre = false },
+                        title = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_trabajos_titulo)) },
+                        text = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_trabajos, activos.size)) },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { confirmarCierre = false; cerrarYa() }) {
+                                androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_igualmente))
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { confirmarCierre = false }) {
+                                androidx.compose.material3.Text(stringResource(Res.string.esc_cancelar))
+                            }
+                        },
+                    )
+                }
                 if (cerrando && app.grabacionOcupada()) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = {},

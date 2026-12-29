@@ -18,4 +18,13 @@
     <string name="diag_android">Sistema</string>
     <string name="proceso_sonido">Sonido en el aviso del escritorio</string>
     <string name="ajustes_rendimiento_config_desc">Hilos, aceleración y trabajos a la vez</string>
+    <string name="priv_bloqueo_desc">Al abrir la app y al volver a ella, con un PIN propio de VozClara.</string>
+    <string name="bloqueo_subtitulo">Escribe el PIN de VozClara</string>
+    <string name="bloqueo_pantalla_desc">Desbloquéala con el PIN de VozClara.</string>
+    <string name="priv_bloqueo_activar">Bloquear con PIN</string>
+    <string name="rend_acel_auto">Automática (CPU; la más fiable en el PC)</string>
+    <string name="rend_acel_cpu">Solo CPU</string>
+    <string name="rend_acel_gpu">Solo GPU (más rápida en algunos PC; en máquinas virtuales puede cerrar la app)</string>
+    <string name="nube_sin_red">No hay conexión a internet. Usa «En el PC» o vuelve a intentarlo.</string>
+    <string name="resumen_nube_sin_red">No hay conexión a internet. Elige «En el PC» o inténtalo de nuevo.</string>
 </resources>

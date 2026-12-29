@@ -245,6 +245,25 @@ fun ContenidoVentana(
     }
     // Avisos de la grabación y diálogo «Grabación guardada» en cualquier pantalla (se puede grabar y navegar).
     CompositionLocalProvider(LocalAvisos provides avisar) { AvisosGrabacion(app) { nav.destino = it } }
+    // Bloqueo con el PIN de VozClara (Ajustes › Privacidad): al abrir y al volver a la ventana tras el tiempo elegido.
+    val global = remember { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.comun.EstadoGlobal::class.java) }
+    val priv = global.ajustes.collectAsState().value?.privacidad
+    var bloqueada by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(priv != null) { if (bloqueada == null && priv != null) bloqueada = priv.bloqueo && !grabarAlAbrir }
+    val enfocada = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    var fueraDesde by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(enfocada) {
+        if (!enfocada) fueraDesde = System.currentTimeMillis()
+        else fueraDesde?.let { desde ->
+            fueraDesde = null
+            if (priv != null && com.vozclara.app.comun.Bloqueo.debeBloquear(priv.bloqueo, priv.minutosBloqueo, System.currentTimeMillis() - desde)) bloqueada = true
+        }
+    }
+    SideEffect { com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada = bloqueada == true }
+    CompositionLocalProvider(androidx.activity.compose.LocalActivity provides actividad) {
+        if (bloqueada == true) com.vozclara.app.comun.PantallaBloqueo(alDesbloquear = { bloqueada = false }, alSalir = {})
+    }
+    com.vozclara.escritorio.sistema.BloqueoEscritorio.peticion.collectAsState().value?.let { DialogoPin(it) }
     // Base de datos de otra versión apartada al abrir (BaseDatosEscritorio): se avisa una vez, con su nombre.
     val apartada = com.vozclara.escritorio.datos.BaseDatosEscritorio.apartada
     val textoApartada = apartada?.let { stringResource(Res.string.esc_bd_incompatible, it.name) }

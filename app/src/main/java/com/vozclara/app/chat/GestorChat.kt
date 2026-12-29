@@ -107,6 +107,9 @@ class GestorChat @Inject constructor(
 
     fun cancelar(audioId: Long) { synchronized(trabajos) { trabajos[audioId] }?.cancel() }
 
+    /** Para todas las respuestas en curso y espera a que terminen (al cerrar la app en el PC). */
+    suspend fun cancelarTodas() { synchronized(trabajos) { trabajos.values.toList() }.forEach { it.cancelAndJoin() } }
+
     /** Borra la conversación después de que pare la respuesta en curso (si no, podría quedar una a medias). */
     fun vaciar(audioId: Long) {
         val job = synchronized(trabajos) { trabajos[audioId] }

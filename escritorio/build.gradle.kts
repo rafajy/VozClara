@@ -231,6 +231,7 @@ val java25 = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersio
 
 tasks.withType<Test>().configureEach {
     javaLauncher.set(java25)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     dependsOn(compilarNativo, descargarSherpaLinux, prepararMoonshineLinux)
     // sherpa-onnx hace System.loadLibrary("sherpa-onnx-jni"): se busca en java.library.path.
     systemProperty("java.library.path", file("libs/linux-x64").path)
@@ -447,7 +448,8 @@ compose.desktop {
             description = "Grabación, transcripción y resumen de voz con IA local"
             vendor = "rafajy"
             licenseFile.set(rootProject.file("LICENSE"))
-            modules("java.sql", "java.naming", "jdk.unsupported", "java.net.http", "jdk.crypto.ec")
+            // jdk.localedata: formatos de España (números «12.345,67», fechas «1 ene 2026»); sin él, en inglés.
+            modules("java.sql", "java.naming", "jdk.unsupported", "java.net.http", "jdk.crypto.ec", "jdk.localedata")
             appResourcesRootDir.set(layout.buildDirectory.dir("recursos-app"))
             linux { iconFile.set(project.file("empaquetado/vozclara.png")) }
         }

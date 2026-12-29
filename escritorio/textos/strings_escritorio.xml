@@ -44,4 +44,18 @@
     <string name="esc_vivo_error_guardar">La grabación se guardó, pero no se pudo guardar el texto en vivo.</string>
     <string name="esc_compartir_carpeta">Se ha abierto la carpeta con el archivo: arrástralo a donde quieras compartirlo.</string>
     <string name="esc_compartir_copiado">Texto copiado: pégalo donde quieras compartirlo.</string>
+    <string name="esc_pin_crear_titulo">Crea un PIN para VozClara</string>
+    <string name="esc_pin_crear_desc">De 4 a 12 cifras. Se pedirá al abrir la app y al volver a ella. Si lo olvidas, borra el archivo .pin_bloqueo de la carpeta de datos de VozClara.</string>
+    <string name="esc_pin">PIN</string>
+    <string name="esc_pin_repetir">Repite el PIN</string>
+    <string name="esc_pin_no_coincide">Los dos PIN no coinciden.</string>
+    <string name="esc_pin_formato">El PIN debe tener de 4 a 12 cifras.</string>
+    <string name="esc_pin_incorrecto">PIN incorrecto.</string>
+    <string name="esc_pin_espera">Demasiados intentos. Espera %1$d s.</string>
+    <string name="esc_aceptar">Aceptar</string>
+    <string name="esc_cancelar">Cancelar</string>
+    <string name="esc_mostrar_pin">Mostrar el PIN</string>
+    <string name="esc_cerrar_trabajos_titulo">¿Cerrar VozClara?</string>
+    <string name="esc_cerrar_trabajos">Hay %1$d trabajos en marcha (transcribir, resumir…). Si cierras, se detienen y tendrás que volver a lanzarlos; lo ya hecho de un resumen largo se aprovecha.</string>
+    <string name="esc_cerrar_igualmente">Cerrar igualmente</string>
 </resources>

@@ -128,7 +128,9 @@ class EstadoApp {
 
     init {
         // Temporales de importaciones o grabaciones cortadas por un cierre anterior.
-        val arranque = System.currentTimeMillis()
+        // Solo las de antes de abrir, con margen: Linux fecha los archivos con un reloj menos preciso (unos ms por
+        // detrás), y una importación que empieza justo al abrir (audio pasado al AppImage) perdería su carpeta.
+        val arranque = System.currentTimeMillis() - 10_000
         ambito.launch(Dispatchers.IO) { runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) } }
         // Ajustes › Información de procesamiento para los avisos de los trabajos (sonido al terminar).
         ambito.launch { repoAjustes.android.ajustes.collect { com.vozclara.app.trabajos.Notificaciones.proceso = it.proceso } }
@@ -159,10 +161,20 @@ class EstadoApp {
     fun cambiarApariencia(cambio: (AjustesApariencia) -> AjustesApariencia) = escribir { repoAjustes.cambiarApariencia(cambio) }
 
     /** Espera (como mucho 3 s) a que se guarden los ajustes, cierra la base de datos si se abrió y para DataStore. */
+    /** Trabajos de la cola en curso o esperando (para avisar al cerrar). */
+    fun trabajosActivos() = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.TrabajoDao::class.java).observarActivos()
+
     fun cerrar() {
         runCatching { almacenViewModels.clear() }
         reproductor.parar()
         androidx.work.GestorTrabajosEscritorio.unico.cerrar()
+        // Respuestas del chat (fuera de la cola) y el modelo local cargado: antes de cerrar la base de datos.
+        runBlocking(Dispatchers.IO) {
+            withTimeoutOrNull(10_000) {
+                runCatching { com.vozclara.escritorio.di.Inyector.siExiste(com.vozclara.app.chat.GestorChat::class.java)?.cancelarTodas() }
+                runCatching { com.vozclara.escritorio.di.Inyector.siExiste(com.vozclara.app.motores.llm.MotorLlmLocal::class.java)?.liberar() }
+            }
+        }
         // Sin límite: cerrar la base de datos mientras se guarda perdería la grabación (Main lo hace fuera de la interfaz
         // y con el aviso «Guardando la grabación…»).
         if (grabacionOcupada()) { grabador.detener(); grabador.esperar() }

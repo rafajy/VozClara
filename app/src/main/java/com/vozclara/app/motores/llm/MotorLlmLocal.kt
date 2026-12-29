@@ -268,7 +268,10 @@ class MotorLlmLocal @Inject constructor(
         val intentos = if (soloCpu) listOf("CPU" to Backend.CPU()) else when (com.vozclara.app.trabajos.Condiciones.rendimiento.aceleracion) {
             com.vozclara.app.datos.ajustes.Aceleracion.CPU -> listOf("CPU" to Backend.CPU())
             com.vozclara.app.datos.ajustes.Aceleracion.GPU -> listOf("GPU" to Backend.GPU())
-            com.vozclara.app.datos.ajustes.Aceleracion.AUTO -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+            // En el PC, Automático = CPU: con la GPU por software (máquinas virtuales, PC sin controlador; Mesa llvmpipe)
+            // LiteRT-LM carga pero el proceso muere al generar, y la CPU del PC es igual de rápida o más (medido).
+            com.vozclara.app.datos.ajustes.Aceleracion.AUTO ->
+                if (com.vozclara.app.comun.Plataforma.PC) listOf("CPU" to Backend.CPU()) else listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         }
         var ultimo: Throwable? = null
         // Con más de 8k, primero se prueba cada aceleración con ese tamaño y después con 8k (antes de pasar a la CPU).

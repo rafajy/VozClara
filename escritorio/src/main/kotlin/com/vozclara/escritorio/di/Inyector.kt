@@ -23,6 +23,8 @@ object Inyector {
     inline fun <reified T : Any> obtener(): T = obtener(T::class.java)
 
     /** Olvida todo (pruebas). */
+    /** El único ya creado de [clase], sin crearlo si no existe. */
+    fun <T : Any> siExiste(clase: Class<T>): T? = synchronized(this) { unicos[clase]?.let { clase.cast(it) } }
     fun reiniciar() = synchronized(this) { unicos.clear(); proveedores.clear(); creando.clear() }
 
     @Suppress("UNCHECKED_CAST")
