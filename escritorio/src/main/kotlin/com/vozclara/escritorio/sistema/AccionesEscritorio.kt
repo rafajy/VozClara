@@ -1,5 +1,8 @@
 package com.vozclara.escritorio.sistema
 
+import com.vozclara.escritorio.recursos.Res
+import com.vozclara.escritorio.recursos.esc_compartir_carpeta
+import com.vozclara.escritorio.recursos.esc_compartir_copiado
 import android.content.Intent
 import android.net.Uri
 import java.awt.Toolkit
@@ -38,21 +41,38 @@ object AccionesEscritorio {
             i.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { if (it !in this) add(it) } }
         }
         val archivos = uris.mapNotNull { it.archivo() }.filter { it.exists() }
+        // En el PC «Compartir» abre la carpeta del archivo (para arrastrarlo al correo, a un chat…) o copia el texto.
         if (archivos.isNotEmpty()) {
-            xdgOpen(archivos.first().parentFile.path)
+            if (mostrarSeleccionados(archivos) || xdgOpen(archivos.first().parentFile.path)) avisar(texto(Res.string.esc_compartir_carpeta))
             return
         }
         val texto = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
         runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(texto), null) }
+            .onSuccess { avisar(texto(Res.string.esc_compartir_copiado)) }
     }
 
-    fun xdgOpen(destino: String) {
-        runCatching {
-            ProcessBuilder("xdg-open", destino).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        }
-    }
+    private fun texto(r: org.jetbrains.compose.resources.StringResource): String =
+        kotlinx.coroutines.runBlocking { org.jetbrains.compose.resources.getString(r) }
+
+    /** Abre [destino] con la aplicación del sistema; false si no se pudo lanzar xdg-open. */
+    fun xdgOpen(destino: String): Boolean = runCatching {
+        ProcessBuilder("xdg-open", destino).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+    }.isSuccess
+
+    /**
+     * Abre el gestor de archivos con [archivos] seleccionados (interfaz org.freedesktop.FileManager1, que entienden
+     * Dolphin, Nautilus, Nemo y Thunar). false si no hay gestor que la atienda en 5 s.
+     */
+    fun mostrarSeleccionados(archivos: List<File>): Boolean = runCatching {
+        val uris = archivos.joinToString(",") { "file://" + it.absoluteFile.toURI().rawPath }
+        val p = ProcessBuilder(
+            "dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+            "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:$uris", "string:",
+        ).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0
+    }.getOrDefault(false)
 
     /** Carpeta de un archivo, para mostrarlo. */
-    fun mostrarEnCarpeta(f: File) = xdgOpen((if (f.isDirectory) f else f.parentFile).path)
+    fun mostrarEnCarpeta(f: File) { if (f.isDirectory || !mostrarSeleccionados(listOf(f))) xdgOpen((if (f.isDirectory) f else f.parentFile).path) }
 }

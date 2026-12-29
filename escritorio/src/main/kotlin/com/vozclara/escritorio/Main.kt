@@ -1,5 +1,7 @@
 package com.vozclara.escritorio
 
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -60,6 +62,12 @@ fun main(args: Array<String>) {
             onPreviewKeyEvent = { e ->
                 e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Escape &&
                     androidx.activity.compose.PilaAtras.atras()
+            },
+            // Atajos (Ctrl+F, Ctrl+Z…): después de que el elemento con el foco tenga su oportunidad (un campo de texto
+            // deshace su propio texto con Ctrl+Z y no llega aquí).
+            onKeyEvent = { e ->
+                e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.isCtrlPressed &&
+                    com.vozclara.app.comun.ui.Atajos.manejar(e.key, ctrl = true, mayus = e.isShiftPressed)
             },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)

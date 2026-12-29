@@ -42,4 +42,6 @@
     <!-- En Android lo define el build (resValue); aquí, el nombre de la app. -->
     <string name="app_name">VozClara</string>
     <string name="esc_vivo_error_guardar">La grabación se guardó, pero no se pudo guardar el texto en vivo.</string>
+    <string name="esc_compartir_carpeta">Se ha abierto la carpeta con el archivo: arrástralo a donde quieras compartirlo.</string>
+    <string name="esc_compartir_copiado">Texto copiado: pégalo donde quieras compartirlo.</string>
 </resources>

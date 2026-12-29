@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -233,6 +234,14 @@ private fun ColumnScope.ContenidoTexto(vm: TextoViewModel, alTranscribir: () -> 
     }
 
     // ── Barra de herramientas ──
+    // Teclado (PC): Ctrl+F buscar, Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z) deshacer y rehacer, Ctrl+E exportar; Escape cierra
+    // la búsqueda o el modo lectura.
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.F, activo = medio && !lectura) { buscando = true }
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.Z, activo = medio && puedeDeshacer) { vm.deshacer() }
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.Y, activo = medio && puedeRehacer) { vm.rehacer() }
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.Z, mayus = true, activo = medio && puedeRehacer) { vm.rehacer() }
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.E, activo = medio) { dialogo = Dialogo.Exportar }
+    androidx.activity.compose.BackHandler(enabled = buscando || lectura) { if (buscando) buscando = false else lectura = false }
     if (!lectura) {
         // Lo que no cabe se desplaza; hablantes y el menú ⋮ quedan siempre visibles a la derecha.
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -465,6 +474,8 @@ private fun BloqueTexto(
             onTextLayout = { disposicion = it },
             modifier = Modifier
                 .fillMaxWidth()
+                // Con ratón (PC): mano sobre las frases, que se pueden pulsar.
+                .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                 .pointerInput(rangos) {
                     detectTapGestures(
                         onTap = { o -> segmentoTocado(o)?.let(tocar) },

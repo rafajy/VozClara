@@ -77,10 +77,13 @@ val LocalAvisos = staticCompositionLocalOf<(String) -> Unit> { {} }
 fun ContenidoVentana(
     app: EstadoApp, inicial: DestinoEscritorio = DestinoEscritorio.INICIO, grabarAlAbrir: Boolean = false,
     seccionInicial: com.vozclara.app.ajustes.SeccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA,
+    secundariaInicial: Secundaria? = null,
 ) {
     val ajustes by app.ajustes.collectAsState()
-    val nav = remember { NavEscritorio(if (grabarAlAbrir) DestinoEscritorio.GRABAR else inicial) }
+    val nav = remember { NavEscritorio(if (grabarAlAbrir) DestinoEscritorio.GRABAR else inicial).apply { secundaria = secundariaInicial } }
     androidx.activity.compose.BackHandler(enabled = nav.secundaria != null) { nav.secundaria = null }
+    // Ctrl+Mayús+F: búsqueda global desde cualquier pantalla.
+    com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.F, mayus = true) { nav.secundaria = Secundaria.BUSQUEDA }
     // Sección de Ajustes abierta en el panel derecho (Transcribir › «Modelos» abre Modelos de voz…).
     var seccionAjustes by remember { mutableStateOf(seccionInicial) }
     var elegirAudio by remember { mutableStateOf(false) }

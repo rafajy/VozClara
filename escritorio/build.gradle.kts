@@ -56,6 +56,7 @@ val fuentesCompartidas = listOf(
     "com/vozclara/app/comun/Bloqueo.kt",
     "com/vozclara/app/comun/tema/Tema.kt",
     "com/vozclara/app/comun/ui/BarraSuperior.kt",
+    "com/vozclara/app/comun/ui/Atajos.kt",
     "com/vozclara/app/comun/ui/Tutorial.kt",
     "com/vozclara/app/datos/copia/CopiaSeguridad.kt",
     "com/vozclara/app/datos/copia/CopiaWorker.kt",
@@ -224,7 +225,12 @@ val recursosApp = tasks.register<Sync>("recursosApp") {
 tasks.matching { it.name in setOf("prepareAppResources", "run", "createDistributable", "packageAppImage") }
     .configureEach { dependsOn(recursosApp) }
 
+// El código se compila para Java 21, pero se ejecuta con Java 25 (pruebas y AppImage): LiteRT-LM para JVM (resúmenes
+// y chat locales) viene compilado para Java 25.
+val java25 = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+
 tasks.withType<Test>().configureEach {
+    javaLauncher.set(java25)
     dependsOn(compilarNativo, descargarSherpaLinux, prepararMoonshineLinux)
     // sherpa-onnx hace System.loadLibrary("sherpa-onnx-jni"): se busca en java.library.path.
     systemProperty("java.library.path", file("libs/linux-x64").path)
@@ -233,6 +239,13 @@ tasks.withType<Test>().configureEach {
     // Las pruebas nunca escriben en ~/.local/share, ~/.config ni ~/.cache.
     environment("VOZCLARA_DATOS", layout.buildDirectory.dir("tmp/datos-pruebas").get().asFile.path)
     environment("VOZCLARA_SIN_AVISOS", "1") // las pruebas no lanzan avisos al escritorio
+    // Cada tanda de pruebas empieza sin audios, base de datos ni ajustes de la anterior (los modelos enlazados se quedan).
+    val datosPruebas = layout.buildDirectory.dir("tmp/datos-pruebas")
+    doFirst {
+        val d = datosPruebas.get().asFile
+        listOf("ajustes", "cache", "datos/audios", "datos/vad").forEach { File(d, it).deleteRecursively() }
+        File(d, "datos").listFiles { f -> f.isFile }?.forEach { it.delete() }
+    }
 }
 
 kotlin {
@@ -260,6 +273,9 @@ val cambiosPc = listOf(
     "Toca «" to "Haz clic en «", "toca «" to "haz clic en «", "Toca otra vez" to "Haz clic otra vez",
     "Mantén pulsada una frase" to "Haz clic derecho en una frase", "mantén pulsada para elegir varias" to "mantén pulsado el botón del ratón para elegir varias",
     "Sigue en marcha aunque salgas de la app." to "Sigue en marcha mientras la app esté abierta.",
+    "tócalo para cambiarlo" to "haz clic en él para cambiarlo", "Desliza un audio a un lado" to "Arrastra un audio a un lado",
+    "Mantén pulsado para seleccionar varios" to "Mantén pulsado el botón del ratón para seleccionar varios",
+    "mantén pulsada la onda y arrastra" to "arrastra sobre la onda", "Mantén pulsada la onda para" to "Arrastra sobre la onda para",
 )
 fun lineaPc(linea: String): String {
     val nombre = Regex("""<string name="([^"]+)"""").find(linea)?.groupValues?.get(1)
@@ -423,6 +439,7 @@ compose.desktop {
         mainClass = "com.vozclara.escritorio.MainKt"
         // $APPDIR lo sustituye el lanzador (jpackage); allí quedan las .so de recursos-app/linux-x64 (sherpa-onnx las busca así).
         jvmArgs += listOf("-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED", "-Djava.library.path=\$APPDIR/resources")
+        javaHome = java25.get().metadata.installationPath.asFile.path
         nativeDistributions {
             targetFormats(TargetFormat.AppImage)
             packageName = "VozClara"

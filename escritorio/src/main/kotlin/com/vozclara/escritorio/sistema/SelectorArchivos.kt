@@ -23,17 +23,29 @@ object SelectorArchivos {
         }
     }
 
-    /** Elegir dónde guardar un archivo (exportar). null si se cancela. */
-    fun guardarComo(titulo: String, nombre: String, carpeta: File = File(System.getProperty("user.home"))): File? {
+    /** Última carpeta donde se guardó (exportar): la siguiente vez el diálogo empieza ahí. */
+    @Volatile private var ultimaCarpeta: File? = null
+
+    /**
+     * Elegir dónde guardar un archivo (exportar). null si se cancela. El diálogo filtra por la extensión de [nombre] y,
+     * si el usuario la borra, se vuelve a poner.
+     */
+    fun guardarComo(titulo: String, nombre: String, carpeta: File = ultimaCarpeta?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))): File? {
         val inicial = File(carpeta, nombre)
-        return when {
-            existe("kdialog") -> ejecutar(listOf("kdialog", "--title", titulo, "--getsavefilename", inicial.path), existentes = false).firstOrNull()
-            existe("zenity") -> ejecutar(listOf("zenity", "--file-selection", "--save", "--confirm-overwrite", "--title=$titulo", "--filename=${inicial.path}"), existentes = false).firstOrNull()
+        val ext = nombre.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= 5 && it.all(Char::isLetterOrDigit) }
+        val elegido = when {
+            existe("kdialog") -> ejecutar(listOfNotNull("kdialog", "--title", titulo, "--getsavefilename", inicial.path,
+                ext?.let { "*.$it|${it.uppercase()}" }), existentes = false).firstOrNull()
+            existe("zenity") -> ejecutar(listOfNotNull("zenity", "--file-selection", "--save", "--confirm-overwrite", "--modal", "--title=$titulo",
+                "--filename=${inicial.path}", ext?.let { "--file-filter=${it.uppercase()} | *.$it" }), existentes = false).firstOrNull()
             else -> FileDialog(null as Frame?, titulo, FileDialog.SAVE).run {
                 directory = carpeta.path; file = nombre; isVisible = true
                 if (file == null) null else File(directory, file)
             }
-        }
+        } ?: return null
+        val final = if (ext != null && !elegido.name.endsWith(".$ext", ignoreCase = true)) File(elegido.path + ".$ext") else elegido
+        ultimaCarpeta = final.parentFile
+        return final
     }
 
     /** Elegir una carpeta. null si se cancela. */

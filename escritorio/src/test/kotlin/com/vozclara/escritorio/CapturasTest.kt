@@ -23,14 +23,18 @@ class CapturasTest {
     private fun capturar(
         nombre: String, tema: TemaApp, ancho: Int = 1200, destino: DestinoEscritorio = DestinoEscritorio.INICIO,
         seccion: com.vozclara.app.ajustes.SeccionAjustes = com.vozclara.app.ajustes.SeccionAjustes.APARIENCIA,
+        secundaria: com.vozclara.escritorio.ui.Secundaria? = null,
+        /** Tras el primer cuadro (los ViewModels de la pantalla ya existen). */
+        trasPrimerCuadro: (EstadoApp) -> Unit = {},
         preparar: suspend (EstadoApp) -> Unit = {},
     ) {
         val app = EstadoApp()
         kotlinx.coroutines.runBlocking { preparar(app) }
         ImageComposeScene(ancho, 800, Density(1f)) {
-            TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino, seccionInicial = seccion) }
+            TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino, seccionInicial = seccion, secundariaInicial = secundaria) }
         }.use { escena ->
             var imagen = escena.render(0)
+            trasPrimerCuadro(app)
             for (t in 1..10) { imagen = escena.render(t * 50_000_000L); Thread.sleep(60) } // deja cargar textos y datos
             val png = imagen.encodeToData(EncodedImageFormat.PNG)!!.bytes
             val destino = File("build/capturas/$nombre.png").apply { parentFile.mkdirs(); writeBytes(png) }
@@ -65,6 +69,22 @@ class CapturasTest {
     /** Fase E5: Ajustes › Modelos de hablantes (catálogo, descargas y elección). */
     @Test fun ajustesHablantes() = capturar("ajustes_hablantes", TemaApp.CLARO, destino = DestinoEscritorio.AJUSTES,
         seccion = com.vozclara.app.ajustes.SeccionAjustes.MODELOS_HABLANTES)
+    /** Fase E6: Búsqueda global (sin acentos) con resultados en la transcripción. */
+    @Test fun busqueda() = capturar("busqueda", TemaApp.CLARO, secundaria = com.vozclara.escritorio.ui.Secundaria.BUSQUEDA,
+        trasPrimerCuadro = { app ->
+            @Suppress("RestrictedApi")
+            val vm = app.almacenViewModels["androidx.lifecycle.ViewModelProvider.DefaultKey:" + com.vozclara.app.busqueda.BusquedaViewModel::class.java.canonicalName]
+                as com.vozclara.app.busqueda.BusquedaViewModel
+            vm.escribir("nunez")
+        }) { app ->
+        val audio = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+        val dao = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.TranscripcionDao::class.java)
+        val t = dao.insertar(com.vozclara.app.datos.bd.Transcripcion(audioId = audio, motor = "prueba", modelo = "prueba"))
+        dao.insertarSegmentos(listOf("Bienvenidos a la reunión.", "Señora Núñez, ¿cuándo empezará la campaña?").mapIndexed { i, x ->
+            com.vozclara.app.datos.bd.Segmento(transcripcionId = t, inicioMs = i * 4_000L, finMs = i * 4_000L + 3_500, texto = x)
+        })
+        dao.activar(t, audio, 8_000)
+    }
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
     /** Fase E5: Texto de Android con hablantes (la conversación de 3 voces transcrita por la cola, modo Avanzado). */
     @Test fun textoHablantes() {

@@ -1,5 +1,8 @@
 package com.vozclara.app.texto
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,13 +115,26 @@ internal fun BarraBusqueda(
 
 @Composable
 internal fun DialogoEditarSegmento(s: Segmento, alGuardar: (String) -> Unit, alCerrar: () -> Unit) {
-    var texto by rememberSaveable(s.id) { mutableStateOf(s.texto) }
+    var valor by remember(s.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(s.texto, androidx.compose.ui.text.TextRange(s.texto.length))) }
+    val texto = valor.text
+    val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
     AlertDialog(
         onDismissRequest = alCerrar,
         title = { Text(stringResource(R.string.texto_editar_frase, Formato.duracion(s.inicioMs))) },
         text = {
-            OutlinedTextField(value = texto, onValueChange = { texto = it }, modifier = Modifier.fillMaxWidth(), minLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            // Una frase no lleva saltos de línea: Intro (teclado físico o del PC) guarda; lo pegado con saltos, a espacios.
+            OutlinedTextField(
+                value = valor,
+                onValueChange = { nuevo ->
+                    val intro = nuevo.text.length == valor.text.length + 1 && nuevo.text.replaceFirst("\n", "") == valor.text
+                    if (intro) { if (valor.text.isNotBlank()) alGuardar(valor.text) }
+                    else valor = nuevo.copy(text = nuevo.text.replace('\n', ' '))
+                },
+                modifier = Modifier.fillMaxWidth().focusRequester(foco), minLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (texto.isNotBlank()) alGuardar(texto) }),
+            )
         },
         confirmButton = { TextButton(onClick = { alGuardar(texto) }, enabled = texto.isNotBlank()) { Text(stringResource(R.string.guardar)) } },
         dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },

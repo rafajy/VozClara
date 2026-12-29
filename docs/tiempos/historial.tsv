@@ -387,3 +387,11 @@ E4	fase	3	Verificación interna (compilar, tests)	dev	10	4.9
 E4	fase	4	AppImage	dev	5	0.2
 E4	fase	5	Prueba en este PC	dev	10	0.9
 E4	fase	6	Revisión del verificador e informe	revision	10	10.1
+E5	fase	1	Planificación de la fase	dev	5	0.1
+E5	fase	2.2	Reconocer hablantes en un texto ya hecho	dev	10	0.9
+E5	fase	2.4	Pantalla Texto con hablantes en el PC	dev	15	0.5
+E5	fase	2.5	Ajustes de hablantes y descargas	dev	10	0.8
+E5	fase	3	Verificación interna (compilar, tests)	dev	10	1.9
+E5	fase	4	AppImage	dev	5	0.2
+E5	fase	5	Prueba en este PC	dev	10	15.8
+E5	fase	6	Revisión del verificador e informe	revision	10	0.0
