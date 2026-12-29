@@ -260,7 +260,8 @@ private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
         }
         items(deGrabacion, key = { "g_" + it.id }) { m -> FilaCasilla(m, m.id in elegidosGrab) { if (it) elegidosGrab += m.id else elegidosGrab -= m.id } }
         item {
-            FilaInterruptorEval(stringResource(R.string.eval_kleidiai), stringResource(R.string.eval_kleidiai_desc), kleidiai) { kleidiai = it }
+            // KleidiAI son rutinas para procesadores ARM: en el PC no hay nada que comparar.
+            if (!com.vozclara.app.comun.Plataforma.PC) FilaInterruptorEval(stringResource(R.string.eval_kleidiai), stringResource(R.string.eval_kleidiai_desc), kleidiai) { kleidiai = it }
             if (elegidosGrab.isNotEmpty()) CampoSelectorModelo(
                 stringResource(R.string.eval_referencia_elegir),
                 listOf(OpcionModelo(null, stringResource(R.string.eval_referencia_auto))) +

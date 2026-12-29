@@ -11,6 +11,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,16 @@ fun main(args: Array<String>) {
                 // Fuera del hilo de la interfaz: si se está guardando una grabación, la ventana sigue respondiendo y avisa.
                 Thread({ app.cerrar(); exitApplication() }, "VozClara-cierre").start()
             }
+        }
+        // Ajustes › Privacidad › «Borrar todos los datos»: cerrar (sin preguntar por los trabajos), borrar y salir.
+        DisposableEffect(app) {
+            com.vozclara.escritorio.sistema.AccionesEscritorio.borrarTodo = {
+                if (!cerrando) {
+                    cerrando = true
+                    Thread({ app.cerrar(); com.vozclara.escritorio.datos.Carpetas.borrarTodo(); exitApplication() }, "VozClara-borrar").start()
+                }
+            }
+            onDispose { com.vozclara.escritorio.sistema.AccionesEscritorio.borrarTodo = {} }
         }
         val ajustes by app.ajustes.collectAsState()
         val estado = rememberWindowState(size = DpSize(1200.dp, 800.dp), position = WindowPosition.PlatformDefault)

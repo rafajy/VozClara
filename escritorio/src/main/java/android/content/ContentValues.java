@@ -19,9 +19,15 @@ public final class ContentValues {
     public boolean containsKey(String k) { return valores.containsKey(k); }
     public Object get(String k) { return valores.get(k); }
     public String getAsString(String k) { Object v = valores.get(k); return v == null ? null : v.toString(); }
-    public Long getAsLong(String k) { Object v = valores.get(k); return v instanceof Number ? ((Number) v).longValue() : v == null ? null : Long.valueOf(v.toString()); }
+    public Long getAsLong(String k) {
+        // Sin el operador ?: de Java: «long : Long» desempaquetaría el null y fallaría (NullPointerException).
+        Object v = valores.get(k);
+        if (v == null) return null;
+        if (v instanceof Number) return Long.valueOf(((Number) v).longValue());
+        try { return Long.valueOf(v.toString()); } catch (NumberFormatException e) { return null; }
+    }
     public Integer getAsInteger(String k) { Long v = getAsLong(k); return v == null ? null : v.intValue(); }
-    public Double getAsDouble(String k) { Object v = valores.get(k); return v instanceof Number ? ((Number) v).doubleValue() : null; }
+    public Double getAsDouble(String k) { Object v = valores.get(k); if (v instanceof Number) return Double.valueOf(((Number) v).doubleValue()); return null; }
     public Set<String> keySet() { return valores.keySet(); }
     public Set<Map.Entry<String, Object>> valueSet() { return valores.entrySet(); }
     public int size() { return valores.size(); }

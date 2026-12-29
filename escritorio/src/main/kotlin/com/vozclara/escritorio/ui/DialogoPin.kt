@@ -1,5 +1,6 @@
 package com.vozclara.escritorio.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -57,13 +58,26 @@ fun DialogoPin(p: BloqueoEscritorio.Peticion) {
     val formato = stringResource(Res.string.esc_pin_formato)
     val incorrecto = stringResource(Res.string.esc_pin_incorrecto)
     val espera = stringResource(Res.string.esc_pin_espera, 30)
-    val aceptar = {
+    // La huella PBKDF2 tarda unas décimas: se calcula fuera del hilo de la interfaz.
+    val ambito = androidx.compose.runtime.rememberCoroutineScope()
+    var calculando by remember(p) { mutableStateOf(false) }
+    val aceptar: () -> Unit = {
         when {
+            calculando -> Unit
             p.crear && !BloqueoEscritorio.valido(pin) -> error = formato
             p.crear && pin != repetido -> error = noCoincide
-            p.crear -> BloqueoEscritorio.crear(pin)
-            BloqueoEscritorio.esperaS() > 0 -> error = espera
-            !BloqueoEscritorio.comprobar(pin) -> { error = if (BloqueoEscritorio.esperaS() > 0) espera else incorrecto; pin = "" }
+            BloqueoEscritorio.esperaS() > 0 && !p.crear -> error = espera
+            else -> {
+                calculando = true
+                val intento = pin
+                ambito.launch {
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        if (p.crear) { BloqueoEscritorio.crear(intento); true } else BloqueoEscritorio.comprobar(intento)
+                    }
+                    calculando = false
+                    if (!ok) { error = if (BloqueoEscritorio.esperaS() > 0) espera else incorrecto; pin = "" }
+                }
+            }
         }
     }
     val oculto = if (ver) VisualTransformation.None else PasswordVisualTransformation()

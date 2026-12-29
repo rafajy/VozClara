@@ -28,7 +28,6 @@
     <string name="esc_dispositivo">Dispositivo de captura</string>
     <string name="esc_dispositivo_sistema">El del sistema (recomendado)</string>
     <string name="esc_soltar_para_importar">Suelta aquí para importar</string>
-    <string name="esc_hacerlo_todo_pronto">«Hacerlo todo» llega en la fase E8: entonces mejorará, transcribirá y resumirá en cadena.</string>
     <string name="esc_bits_valor">%1$d bits</string>
     <string name="esc_cerrar_guardando">VozClara se cerrará en cuanto la grabación quede guardada.</string>
     <string name="esc_khz">%1$s kHz</string>

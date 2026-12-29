@@ -71,6 +71,8 @@ class GrabadorEscritorio(
     private val archivos: ArchivosEscritorio,
     /** Texto en vivo (fase E4); null en las pruebas sin vivo. */
     private val vivo: VivoEscritorio? = null,
+    /** Acción automática con la grabación guardada (Ajustes › Generales). */
+    private val trasGuardar: (id: Long) -> Unit = {},
     private val abrirFuente: (ConfigGrabacion) -> FuenteCaptura = { c -> abrirLinea(c).let { (l, f) -> FuenteJavaSound(l, f) } },
 ) {
     private val _estado = MutableStateFlow(EstadoGrabacion())
@@ -229,6 +231,7 @@ class GrabadorEscritorio(
             else -> motivoParada
         }
         _estado.value = EstadoGrabacion(aviso = aviso, guardado = id)
+        if (id != null) runCatching { trasGuardar(id) }
     }
 
     private fun guardar(c: ConfigGrabacion, tmp: File, wav: File, onda: GeneradorOnda, inicio: Long, plantilla: String): Long? {

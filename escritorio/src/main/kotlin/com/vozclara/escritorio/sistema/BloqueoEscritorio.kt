@@ -51,7 +51,7 @@ object BloqueoEscritorio {
     fun esperaS(): Int = ((esperaHasta - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
 
     /** Comprueba el PIN de la petición abierta; true si era correcto (y la cierra). */
-    fun comprobar(pin: String): Boolean {
+    @Synchronized fun comprobar(pin: String): Boolean {
         if (esperaS() > 0) return false
         val ok = runCatching { verificar(pin, archivo.readText().trim()) }.getOrDefault(false)
         if (ok) { fallos = 0; terminar(true) }
@@ -60,7 +60,7 @@ object BloqueoEscritorio {
     }
 
     /** Guarda [pin] como PIN nuevo y cierra la petición abierta como desbloqueada. */
-    fun crear(pin: String) {
+    @Synchronized fun crear(pin: String) {
         require(valido(pin))
         val dir = archivo.parentFile.apply { mkdirs() }
         val tmp = File.createTempFile(".pin", ".tmp", dir)

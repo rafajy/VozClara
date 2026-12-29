@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vozclara.app.comun.ModoUso
+import com.vozclara.escritorio.recursos.inicio_hacerlo_todo_en_marcha
+import com.vozclara.escritorio.recursos.inicio_hacerlo_todo_sin_audio
 import com.vozclara.escritorio.recursos.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,10 +89,27 @@ fun ContenidoVentana(
     // Sección de Ajustes abierta en el panel derecho (Transcribir › «Modelos» abre Modelos de voz…).
     var seccionAjustes by remember { mutableStateOf(seccionInicial) }
     var elegirAudio by remember { mutableStateOf(false) }
-    if (grabarAlAbrir) LaunchedEffect(Unit) {
-        val a = app.ajustes.value
-        app.empezarGrabacion()
+    if (grabarAlAbrir) LaunchedEffect(Unit) { app.empezarGrabacion() }
+    // Bloqueo con el PIN de VozClara (Ajustes › Privacidad): al abrir (también con --grabar: la grabación sigue por
+    // debajo, como en Android) y al volver a la ventana tras el tiempo elegido. Mientras está bloqueada, o aún no se
+    // sabe (ajustes cargando), el contenido no se compone: ni diálogos, ni foco, ni teclas, ni arrastrar archivos.
+    val global = remember { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.comun.EstadoGlobal::class.java) }
+    val priv = global.ajustes.collectAsState().value?.privacidad
+    var bloqueada by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(priv != null) { if (bloqueada == null && priv != null) bloqueada = priv.bloqueo }
+    val enfocada = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    var fueraDesde by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(enfocada) {
+        if (!enfocada) {
+            // Un diálogo de archivos de VozClara (kdialog, zenity) no cuenta como estar fuera.
+            if (com.vozclara.escritorio.sistema.SelectorArchivos.abiertos.get() == 0) fueraDesde = System.currentTimeMillis()
+        } else fueraDesde?.let { desde ->
+            fueraDesde = null
+            if (priv != null && com.vozclara.app.comun.Bloqueo.debeBloquear(priv.bloqueo, priv.minutosBloqueo, System.currentTimeMillis() - desde)) bloqueada = true
+        }
     }
+    val tapada = bloqueada == true || bloqueada == null
+    SideEffect { com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada = tapada }
     val grabacion by app.grabador.estado.collectAsState()
     val enCurso = grabacion.fase == com.vozclara.escritorio.captura.FaseGrabacion.GRABANDO || grabacion.fase == com.vozclara.escritorio.captura.FaseGrabacion.PAUSA
     val snackbar = remember { SnackbarHostState() }
@@ -141,7 +160,7 @@ fun ContenidoVentana(
         androidx.compose.ui.platform.LocalContext provides app.contexto,
         androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides duenoVm,
     ) {
-    Row(Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = destinoSoltar)) {
+    if (!tapada) Row(Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { !tapada }, target = destinoSoltar)) {
         NavigationRail(Modifier.fillMaxHeight()) {
             Spacer(Modifier.height(8.dp))
             DestinoEscritorio.entries.filter { it != DestinoEscritorio.AJUSTES }.forEach { d ->
@@ -244,22 +263,7 @@ fun ContenidoVentana(
     }
     }
     // Avisos de la grabación y diálogo «Grabación guardada» en cualquier pantalla (se puede grabar y navegar).
-    CompositionLocalProvider(LocalAvisos provides avisar) { AvisosGrabacion(app) { nav.destino = it } }
-    // Bloqueo con el PIN de VozClara (Ajustes › Privacidad): al abrir y al volver a la ventana tras el tiempo elegido.
-    val global = remember { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.comun.EstadoGlobal::class.java) }
-    val priv = global.ajustes.collectAsState().value?.privacidad
-    var bloqueada by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(priv != null) { if (bloqueada == null && priv != null) bloqueada = priv.bloqueo && !grabarAlAbrir }
-    val enfocada = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    var fueraDesde by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(enfocada) {
-        if (!enfocada) fueraDesde = System.currentTimeMillis()
-        else fueraDesde?.let { desde ->
-            fueraDesde = null
-            if (priv != null && com.vozclara.app.comun.Bloqueo.debeBloquear(priv.bloqueo, priv.minutosBloqueo, System.currentTimeMillis() - desde)) bloqueada = true
-        }
-    }
-    SideEffect { com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada = bloqueada == true }
+    if (!tapada) CompositionLocalProvider(LocalAvisos provides avisar) { AvisosGrabacion(app) { nav.destino = it } }
     CompositionLocalProvider(androidx.activity.compose.LocalActivity provides actividad) {
         if (bloqueada == true) com.vozclara.app.comun.PantallaBloqueo(alDesbloquear = { bloqueada = false }, alSalir = {})
     }
@@ -268,8 +272,6 @@ fun ContenidoVentana(
     val apartada = com.vozclara.escritorio.datos.BaseDatosEscritorio.apartada
     val textoApartada = apartada?.let { stringResource(Res.string.esc_bd_incompatible, it.name) }
     LaunchedEffect(textoApartada) { if (textoApartada != null) avisar(textoApartada) }
-    // Escape = «atrás»: cierra la pantalla secundaria abierta (Trabajos, Papelera, Chat, Búsqueda). Se registra antes
-    // que las pantallas, así que lo que abran ellas (selección, búsqueda…) se cierra primero.
     // Error del reproductor (archivo que no se puede leer).
     val rep by app.reproductor.estado.collectAsState()
     val textoError = stringResource(Res.string.aviso_no_se_puede_reproducir)
@@ -291,7 +293,10 @@ private fun archivosSoltados(event: DragAndDropEvent): List<java.io.File> {
 private fun PantallaInicioEscritorio(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
     val ajustes by app.ajustes.collectAsState()
     val avisos = LocalAvisos.current
-    val pronto = stringResource(Res.string.esc_hacerlo_todo_pronto)
+    // «Hacerlo todo» sobre el último audio (como en Android).
+    val recientes by remember { app.bd.audioDao().observarRecientes(1) }.collectAsState(emptyList())
+    val sinAudio = stringResource(Res.string.inicio_hacerlo_todo_sin_audio)
+    val enMarcha = stringResource(Res.string.inicio_hacerlo_todo_en_marcha)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(Res.string.inicio_saludo), style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() })
@@ -303,7 +308,10 @@ private fun PantallaInicioEscritorio(app: EstadoApp, alIr: (DestinoEscritorio) -
                 },
                 icon = { Icon(Icons.Rounded.Mic, null) }, text = { Text(stringResource(Res.string.inicio_grabar_ahora)) },
             )
-            OutlinedButton(onClick = { avisos(pronto) }, modifier = Modifier.heightIn(min = 56.dp)) {
+            OutlinedButton(onClick = {
+                val ultimo = recientes.firstOrNull()
+                if (ultimo == null) avisos(sinAudio) else { app.hacerloTodo(ultimo.id); avisos(enMarcha.format(ultimo.nombre)) }
+            }, modifier = Modifier.heightIn(min = 56.dp)) {
                 Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.width(8.dp)); Text(stringResource(Res.string.inicio_hacerlo_todo))
             }
         }

@@ -26,6 +26,7 @@ import com.vozclara.app.motores.audio.AnalizadorAudio
 import com.vozclara.app.motores.audio.Recorte
 import com.vozclara.escritorio.audio.Ffmpeg
 import com.vozclara.escritorio.captura.*
+import com.vozclara.escritorio.recursos.inicio_hacerlo_todo_en_marcha
 import com.vozclara.escritorio.recursos.*
 import com.vozclara.escritorio.sistema.SelectorArchivos
 import kotlinx.coroutines.Dispatchers
@@ -349,7 +350,7 @@ private fun DialogoGuardada(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
     var nombre by remember(id) { mutableStateOf(a.nombre) }
     val ambito = rememberCoroutineScope()
     val avisos = LocalAvisos.current
-    val pronto = stringResource(Res.string.esc_hacerlo_todo_pronto)
+    val enMarcha = stringResource(Res.string.inicio_hacerlo_todo_en_marcha)
     fun guardarY(despues: () -> Unit) {
         ambito.launch {
             val limpio = nombre.trim()
@@ -373,7 +374,7 @@ private fun DialogoGuardada(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
                         label = { Text(stringResource(Res.string.accion_reproducir)) }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) })
                     AssistChip(onClick = { guardarY { alIr(DestinoEscritorio.TRATAR) } }, label = { Text(stringResource(Res.string.destino_tratar)) })
                     AssistChip(onClick = { guardarY { alIr(DestinoEscritorio.TRANSCRIBIR) } }, label = { Text(stringResource(Res.string.destino_transcribir)) })
-                    AssistChip(onClick = { guardarY { avisos(pronto) } }, label = { Text(stringResource(Res.string.inicio_hacerlo_todo)) })
+                    AssistChip(onClick = { guardarY { app.hacerloTodo(id); avisos(enMarcha.format(nombre.trim().ifEmpty { a.nombre })) } }, label = { Text(stringResource(Res.string.inicio_hacerlo_todo)) })
                 }
             }
         },

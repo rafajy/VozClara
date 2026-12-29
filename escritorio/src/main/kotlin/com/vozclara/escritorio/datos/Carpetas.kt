@@ -22,12 +22,32 @@ object Carpetas {
 
     private var bloqueo: java.nio.channels.FileLock? = null
 
+    /** Las tres carpetas, solo para el usuario (0700): audios, textos y ajustes son privados. */
+    fun crearPrivadas() {
+        for (d in listOf(datos, ajustes, cache)) {
+            d.mkdirs()
+            runCatching { java.nio.file.Files.setPosixFilePermissions(d.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")) }
+        }
+    }
+
+    /**
+     * «Borrar todos los datos» (Ajustes › Privacidad): borra las tres carpetas de VozClara. Solo si se llaman VozClara
+     * (o están dentro de la carpeta de pruebas), por si una variable XDG apuntara a otro sitio.
+     */
+    fun borrarTodo() {
+        for (d in listOf(datos, ajustes, cache)) {
+            val c = d.canonicalFile
+            val propia = c.name == "VozClara" || (raizPruebas != null && c.path.startsWith(raizPruebas.canonicalPath + File.separator))
+            if (propia && c.path.count { it == File.separatorChar } >= 3) c.deleteRecursively()
+        }
+    }
+
     /**
      * Una sola VozClara a la vez por usuario (DataStore y la base de datos no admiten dos procesos): bloqueo de archivo
      * en la carpeta de datos. false si otra ya lo tiene. El sistema lo suelta al terminar el proceso.
      */
     fun bloquearInstancia(): Boolean {
-        datos.mkdirs()
+        crearPrivadas()
         val canal = java.io.RandomAccessFile(File(datos, ".bloqueo"), "rw").channel
         bloqueo = runCatching { canal.tryLock() }.getOrNull()
         if (bloqueo == null) canal.close()

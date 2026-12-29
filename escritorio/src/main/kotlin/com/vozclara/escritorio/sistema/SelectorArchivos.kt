@@ -72,7 +72,15 @@ object SelectorArchivos {
      * [existentes]: solo archivos que existen (abrir); al guardar el archivo aún no existe. [carpetas]: el resultado
      * es una carpeta.
      */
-    private fun ejecutar(cmd: List<String>, existentes: Boolean = true, carpetas: Boolean = false): List<File> = runCatching {
+    /** Diálogos de archivo abiertos (kdialog/zenity quitan el foco a la ventana: el bloqueo no cuenta ese tiempo). */
+    val abiertos = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private fun ejecutar(cmd: List<String>, existentes: Boolean = true, carpetas: Boolean = false): List<File> = try {
+        abiertos.incrementAndGet()
+        ejecutarYa(cmd, existentes, carpetas)
+    } finally { abiertos.decrementAndGet() }
+
+    private fun ejecutarYa(cmd: List<String>, existentes: Boolean, carpetas: Boolean): List<File> = runCatching {
         val p = ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val salida = p.inputStream.bufferedReader().readText()
         p.waitFor(1, TimeUnit.HOURS)
@@ -81,6 +89,9 @@ object SelectorArchivos {
     }.getOrDefault(emptyList())
 
     private fun awt(titulo: String, extensiones: Set<String>, carpeta: File, multiple: Boolean): List<File> =
+        try { abiertos.incrementAndGet(); awtYa(titulo, extensiones, carpeta, multiple) } finally { abiertos.decrementAndGet() }
+
+    private fun awtYa(titulo: String, extensiones: Set<String>, carpeta: File, multiple: Boolean): List<File> =
         FileDialog(null as Frame?, titulo, FileDialog.LOAD).run {
             directory = carpeta.path
             isMultipleMode = multiple

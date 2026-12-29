@@ -27,4 +27,9 @@
     <string name="rend_acel_gpu">Solo GPU (más rápida en algunos PC; en máquinas virtuales puede cerrar la app)</string>
     <string name="nube_sin_red">No hay conexión a internet. Usa «En el PC» o vuelve a intentarlo.</string>
     <string name="resumen_nube_sin_red">No hay conexión a internet. Elige «En el PC» o inténtalo de nuevo.</string>
+    <string name="eval_sim_altavoz_aviso">Sonará el audio por los altavoces: deja el PC en silencio alrededor y la app abierta mientras evalúa.</string>
+    <string name="tutorial_2_texto">Con un solo clic, VozClara mejora el sonido, lo convierte en texto, reconoce quién habla y hace un resumen. Te avisa cuando termina; deja la app abierta mientras trabaja.</string>
+    <string name="copia_exportar_desc">Elige dónde guardarla (por ejemplo, una memoria USB o una carpeta sincronizada).</string>
+    <string name="guia_2_texto">Graba desde el micrófono que elijas; puedes pausar y poner marcadores. En Medio eliges formato y calidad; «Transcribir mientras grabo» muestra el texto en vivo. Para importar, usa «Importar», arrastra archivos a la ventana o abre un audio con VozClara. El audio original nunca se modifica.</string>
+    <string name="papelera_dias">Se borran solos a los %1$d días (al abrir la app)</string>
 </resources>

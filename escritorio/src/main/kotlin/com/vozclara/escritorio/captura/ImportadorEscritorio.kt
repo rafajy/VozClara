@@ -33,6 +33,8 @@ class ImportadorEscritorio(
     private val archivos: ArchivosEscritorio,
     private val ambito: CoroutineScope,
     private val alImportar: suspend (ultimoId: Long) -> Unit,
+    /** Acción automática con cada audio importado (Ajustes › Generales: mejorar, transcribir o «Hacerlo todo»). */
+    private val trasImportar: suspend (id: Long) -> Unit = {},
 ) {
     private val _estado = MutableStateFlow(EstadoImportacion())
     val estado: StateFlow<EstadoImportacion> = _estado
@@ -54,7 +56,10 @@ class ImportadorEscritorio(
                         System.err.println("VozClara: no se pudo importar ${f.name}: ${e.message}")
                         null
                     }
-                    if (id != null) { ultimo = id; _estado.update { it.copy(importados = it.importados + 1) } }
+                    if (id != null) {
+                        ultimo = id; _estado.update { it.copy(importados = it.importados + 1) }
+                        runCatching { trasImportar(id) }
+                    }
                     else _estado.update { it.copy(errores = it.errores + f.name) }
                 }
                 ultimo?.let { alImportar(it) }

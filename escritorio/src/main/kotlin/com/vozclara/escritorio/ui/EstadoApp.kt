@@ -23,6 +23,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -92,11 +94,13 @@ class EstadoApp {
         }
     }
     val importador: ImportadorEscritorio by lazy {
-        ImportadorEscritorio(bd.audioDao(), archivos, ambito) { id -> repoAjustes.cambiarAudioActivo(id) }
+        ImportadorEscritorio(bd.audioDao(), archivos, ambito, alImportar = { id -> repoAjustes.cambiarAudioActivo(id) },
+            trasImportar = { id -> flujo.trasNuevoAudio(id) })
     }
     private val grabadorLazy = lazy {
         GrabadorEscritorio(bd.audioDao(), bd.marcadorDao(), archivos,
-            vivo = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.escritorio.captura.VivoEscritorio::class.java))
+            vivo = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.escritorio.captura.VivoEscritorio::class.java),
+            trasGuardar = { id -> if (!cerrandoApp) ambito.launch { runCatching { flujo.trasNuevoAudio(id) } } })
     }
 
     /**
@@ -133,7 +137,43 @@ class EstadoApp {
         val arranque = System.currentTimeMillis() - 10_000
         ambito.launch(Dispatchers.IO) { runCatching { archivos.limpiarTemporalesInterrumpidos(arranque) } }
         // Ajustes › Información de procesamiento para los avisos de los trabajos (sonido al terminar).
-        ambito.launch { repoAjustes.android.ajustes.collect { com.vozclara.app.trabajos.Notificaciones.proceso = it.proceso } }
+        ambito.launch {
+            repoAjustes.android.ajustes.collect {
+                com.vozclara.app.trabajos.Notificaciones.proceso = it.proceso
+                // Ajustes › Rendimiento (aceleración del resumen, MTP, resúmenes a la vez), como VozClaraApp en Android.
+                com.vozclara.app.trabajos.Condiciones.rendimiento = it.rendimiento
+            }
+        }
+        // Papelera: se vacían los audios que llevan en ella más días de los elegidos (Android lo hace al arrancar).
+        ambito.launch(Dispatchers.IO) {
+            runCatching {
+                val dias = repoAjustes.android.ajustes.first().diasPapelera
+                com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.RepositorioAudios::class.java).purgarPapelera(dias)
+            }
+        }
+        // Copia automática: se programa al cambiar su configuración. En el PC el temporizador solo corre con la app
+        // abierta, así que al abrir se hace enseguida si ya tocaba (última copia más antigua que el periodo).
+        ambito.launch {
+            var primera = true
+            repoAjustes.android.ajustes.map { Triple(it.copia.frecuencia, it.copia.carpeta, it.copia.conservar) }.distinctUntilChanged().collect {
+                runCatching {
+                    val c = repoAjustes.android.ajustes.first().copia
+                    com.vozclara.app.datos.copia.CopiaWorker.programar(contexto, c)
+                    val periodo = when (c.frecuencia) {
+                        com.vozclara.app.datos.ajustes.FrecuenciaCopia.DIARIA -> 86_400_000L
+                        com.vozclara.app.datos.ajustes.FrecuenciaCopia.SEMANAL -> 7 * 86_400_000L
+                        else -> 0L
+                    }
+                    if (primera && periodo > 0 && c.carpeta != null && System.currentTimeMillis() - c.ultima >= periodo) {
+                        androidx.work.WorkManager.getInstance(contexto).enqueueUniqueWork("copia_al_abrir", androidx.work.ExistingWorkPolicy.KEEP,
+                            androidx.work.OneTimeWorkRequestBuilder<com.vozclara.app.datos.copia.CopiaWorker>()
+                                .setInputData(androidx.work.workDataOf(com.vozclara.app.datos.copia.CopiaWorker.CLAVE_MODO to com.vozclara.app.datos.copia.CopiaWorker.MODO_AUTO))
+                                .setInitialDelay(60, java.util.concurrent.TimeUnit.SECONDS).build())
+                    }
+                }
+                primera = false
+            }
+        }
         // Trabajos que quedaron a medias al cerrar (o tras un cuelgue): «interrumpido», como en Android al arrancar.
         ambito.launch(Dispatchers.IO) {
             runCatching {
@@ -161,10 +201,22 @@ class EstadoApp {
     fun cambiarApariencia(cambio: (AjustesApariencia) -> AjustesApariencia) = escribir { repoAjustes.cambiarApariencia(cambio) }
 
     /** Espera (como mucho 3 s) a que se guarden los ajustes, cierra la base de datos si se abrió y para DataStore. */
+    /** «Hacerlo todo» de Android: mejorar → transcribir con hablantes → resumir, en cadena por la cola. */
+    private val flujo get() = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.trabajos.FlujoAutomatico::class.java)
+
+    fun hacerloTodo(id: Long) {
+        cambiarAudioActivo(id)
+        ambito.launch { runCatching { flujo.hacerloTodo(id) }.onFailure { System.err.println("VozClara: «Hacerlo todo» no arrancó: ${it.javaClass.name}") } }
+    }
+
     /** Trabajos de la cola en curso o esperando (para avisar al cerrar). */
     fun trabajosActivos() = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.TrabajoDao::class.java).observarActivos()
 
+    /** Al cerrar, la grabación se guarda después de parar la cola: su acción automática ya no se lanza. */
+    @Volatile private var cerrandoApp = false
+
     fun cerrar() {
+        cerrandoApp = true
         runCatching { almacenViewModels.clear() }
         reproductor.parar()
         androidx.work.GestorTrabajosEscritorio.unico.cerrar()

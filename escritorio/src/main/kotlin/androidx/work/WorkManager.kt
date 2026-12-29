@@ -121,6 +121,12 @@ class GestorTrabajosEscritorio internal constructor() : WorkManager() {
         }
     }
 
+    /**
+     * Tratamientos de audio a la vez (ffmpeg y el DSP usan varios núcleos y bastante memoria): importar diez audios con
+     * «Mejorar» no los lanza todos juntos. Las transcripciones ya van de una en una (turno de ASR).
+     */
+    private val turnosTratar = kotlinx.coroutines.sync.Semaphore(2)
+
     /** Ejecuta el worker; null si se canceló. */
     private suspend fun ejecutar(p: WorkRequest, intento: Int, periodico: Boolean = false): ListenableWorker.Result? {
         val params = WorkerParameters(p.id, p.datos, p.tags, intento, this)
@@ -129,7 +135,8 @@ class GestorTrabajosEscritorio internal constructor() : WorkManager() {
             val worker = Inyector.crear(p.clase.java, mapOf(Context::class.java to contexto, WorkerParameters::class.java to params))
             synchronized(cerrojo) { workers[p.id] = worker }
             poner(WorkInfo(p.id, WorkInfo.State.RUNNING, p.tags, runAttemptCount = intento))
-            val r = (worker as CoroutineWorker).doWork()
+            val r = if (p.clase.simpleName == "TratamientoWorker") turnosTratar.withPermitCompat { (worker as CoroutineWorker).doWork() }
+                else (worker as CoroutineWorker).doWork()
             poner(WorkInfo(p.id, when {
                 periodico -> WorkInfo.State.ENQUEUED
                 r is ListenableWorker.Result.Success -> WorkInfo.State.SUCCEEDED
@@ -207,4 +214,9 @@ class GestorTrabajosEscritorio internal constructor() : WorkManager() {
         /** El gestor de la app (uno nuevo tras [cerrar]: en las pruebas se abren y cierran varias apps en el mismo proceso). */
         val unico: GestorTrabajosEscritorio get() = synchronized(this) { instancia ?: GestorTrabajosEscritorio().also { instancia = it } }
     }
+}
+
+private suspend inline fun <T> kotlinx.coroutines.sync.Semaphore.withPermitCompat(accion: () -> T): T {
+    acquire()
+    try { return accion() } finally { release() }
 }

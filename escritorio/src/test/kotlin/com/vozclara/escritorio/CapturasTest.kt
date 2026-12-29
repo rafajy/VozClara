@@ -124,6 +124,28 @@ class CapturasTest {
         File(com.vozclara.escritorio.datos.Carpetas.datos, ".pin_bloqueo").delete()
         com.vozclara.escritorio.sistema.BloqueoEscritorio.pedir("Desbloquear VozClara", "", {})
     }
+    /** Fase E8: con el bloqueo activo, al abrir solo se ve la pantalla de bloqueo (ni Inicio ni sus Recientes). */
+    @Test fun bloqueada() {
+        val repo = { com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.ajustes.RepositorioAjustes::class.java) }
+        try {
+            capturar("bloqueada", TemaApp.CLARO) { app ->
+                app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+                repo().cambiarPrivacidad { it.copy(bloqueo = true) }
+                com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.comun.EstadoGlobal::class.java).ajustes
+                    .first { it?.privacidad?.bloqueo == true }
+            }
+            assertTrue(com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada, "la ventana queda tapada")
+        } finally {
+            kotlinx.coroutines.runBlocking { runCatching { EstadoApp().let { a -> try { repo().cambiarPrivacidad { it.copy(bloqueo = false) } } finally { a.cerrar() } } } }
+        }
+    }
+    /** Fase E8: Gestión con varios audios (filtros, estados, favoritos). */
+    @Test fun gestion() = capturar("gestion", TemaApp.CLARO, destino = DestinoEscritorio.GESTION) { app ->
+        app.cambiarModo(com.vozclara.app.comun.ModoUso.MEDIO)
+        for (f in listOf("monologo.mp3", "conversacion_3voces.wav", "conversacion_ruido.ogg")) {
+            app.importador.importarUno(File("../pruebas/audios/$f"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+        }
+    }
     @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
     /** Fase E5: Texto de Android con hablantes (la conversación de 3 voces transcrita por la cola, modo Avanzado). */
     @Test fun textoHablantes() {
