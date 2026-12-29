@@ -63,6 +63,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -214,6 +217,10 @@ private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
     var modoVivo by rememberSaveable { mutableStateOf(ModoVivoLab.DIRECTO) }
     var repaso by rememberSaveable { mutableStateOf(true) }
     var kleidiai by rememberSaveable { mutableStateOf(false) }
+    // Corrección 16: referencia elegida, matriz de errores y transcripción fusionada.
+    var referencia by rememberSaveable { mutableStateOf<String?>(null) }
+    var matriz by rememberSaveable { mutableStateOf(false) }
+    var fusion by rememberSaveable { mutableStateOf(false) }
     val audio = grabaciones.firstOrNull { it.id == audioId } ?: grabaciones.firstOrNull()
     val lista = rememberLazyListState()
     // c28: al empezar, la lista baja hasta el trozo elegido y los resultados (antes quedaban fuera de la vista y parecía
@@ -254,6 +261,15 @@ private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
         items(deGrabacion, key = { "g_" + it.id }) { m -> FilaCasilla(m, m.id in elegidosGrab) { if (it) elegidosGrab += m.id else elegidosGrab -= m.id } }
         item {
             FilaInterruptorEval(stringResource(R.string.eval_kleidiai), stringResource(R.string.eval_kleidiai_desc), kleidiai) { kleidiai = it }
+            if (elegidosGrab.isNotEmpty()) CampoSelectorModelo(
+                stringResource(R.string.eval_referencia_elegir),
+                listOf(OpcionModelo(null, stringResource(R.string.eval_referencia_auto))) +
+                    deGrabacion.filter { it.id in elegidosGrab }.map { OpcionModelo(it.id, it.nombre, TextosModelo.detalle(it)) },
+                referencia?.takeIf { it in elegidosGrab },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { referencia = it }
+            FilaInterruptorEval(stringResource(R.string.eval_matriz), stringResource(R.string.eval_matriz_desc), matriz) { matriz = it }
+            FilaInterruptorEval(stringResource(R.string.eval_fusion), stringResource(R.string.eval_fusion_desc), fusion) { fusion = it }
             CabeceraEval(stringResource(R.string.eval_modelos_vivo))
             if (deVivo.isEmpty()) Text(stringResource(R.string.eval_sin_modelos), modifier = Modifier.padding(horizontal = 16.dp))
         }
@@ -289,6 +305,7 @@ private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
             }
         }
         items(estado.resultados, key = { "r_${it.modelo}_${it.tipo}" }) { r -> TarjetaResultado(r) }
+        estado.matriz?.let { m -> item(key = "matriz") { TablaMatriz(m) } }
         item { RegistroLabUi(vm::registro, vm::borrarRegistro) }
     }
     // Barra fija: el botón, el paso en curso, el progreso y los errores siempre a la vista.
@@ -296,10 +313,50 @@ private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
         estado = estado,
         puedeEmpezar = audio != null && (elegidosGrab.isNotEmpty() || elegidosVivo.isNotEmpty()),
         alEmpezar = {
-            audio?.let { a -> vm.empezar(PeticionLab(a, duracion, elegidosGrab.toList(), elegidosVivo.toList(), modoVivo, repaso, kleidiai)) }
+            audio?.let { a -> vm.empezar(PeticionLab(a, duracion, elegidosGrab.toList(), elegidosVivo.toList(), modoVivo, repaso, kleidiai,
+                referencia = referencia?.takeIf { it in elegidosGrab }, matriz = matriz, fusion = fusion)) }
         },
         alParar = vm::parar,
     )
+    }
+}
+
+/**
+ * Corrección 16: matriz de errores. Las filas llevan el nombre y su número; las columnas, el número (las tablas anchas
+ * se desplazan de lado). La última fila es el error medio de cada modelo frente a los demás.
+ */
+@Composable
+private fun TablaMatriz(m: com.vozclara.app.motores.laboratorio.MatrizErrores) {
+    val celda = Modifier.width(56.dp).padding(vertical = 4.dp)
+    val medias = m.medias()
+    val sinDato = stringResource(R.string.eval_matriz_sin_dato)
+    val mejor = medias.withIndex().filter { it.value != null }.minByOrNull { it.value!! }?.index
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CabeceraEval(stringResource(R.string.eval_matriz_titulo))
+        Text(stringResource(R.string.eval_matriz_ayuda), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        m.nombres.forEachIndexed { i, n -> Text(stringResource(R.string.eval_matriz_fila, i + 1, n), style = MaterialTheme.typography.bodySmall) }
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+            Column {
+                Row { Text("", modifier = celda); m.nombres.indices.forEach { Text("${it + 1}", modifier = celda, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End) } }
+                m.errores.forEachIndexed { i, fila ->
+                    Row(Modifier.semantics(mergeDescendants = true) {}) {
+                        Text("${i + 1}", modifier = celda, fontFamily = FontFamily.Monospace)
+                        fila.forEach { e ->
+                            Text(e?.let { "%.1f".format(Locale.getDefault(), it * 100) } ?: sinDato, modifier = celda,
+                                fontFamily = FontFamily.Monospace, textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                Row {
+                    Text(stringResource(R.string.eval_matriz_media), modifier = celda, style = MaterialTheme.typography.labelMedium)
+                    medias.forEachIndexed { j, e ->
+                        Text(e?.let { "%.1f".format(Locale.getDefault(), it * 100) } ?: sinDato, modifier = celda,
+                            fontFamily = FontFamily.Monospace, textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium,
+                            color = if (j == mejor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # Progreso
 
-Fase actual: desarrollo terminado (16 de 16, versión final c32) · 32 compilaciones de 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23): quedan 8
+Fase actual: desarrollo terminado (16 de 16, versión final c32) + corrección 16 (c33) · 33 compilaciones de 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23): quedan 7
 
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
@@ -28,6 +28,13 @@ Fase actual: desarrollo terminado (16 de 16, versión final c32) · 32 compilaci
 (Ninguna.)
 
 ## Avisos para el usuario
+
+- **Corrección 16 · tras la versión final (compilación 33, release, 2026-12-29):** pedida en `prb.txt`.
+  - **Laboratorio de modelos:** se puede elegir el modelo de referencia; «Matriz de errores» da el error de cada modelo frente a cada uno de los demás (tabla con fila «Media»); «Transcripción fusionada» añade la fusión de los modelos de grabación como un resultado más.
+  - **Transcribir › Avanzado › Transcripción fusionada:** hasta 3 modelos descargados más; en cada palabra se queda la que dicen más modelos, y las palabras en inglés se cambian por la de otro modelo. Tarda lo que todos los modelos juntos.
+  - **En el móvil (c33):** instalación y prueba de humo correctas, 0 cierres. El laboratorio muestra «Modelo de referencia» (el selector abre con «Automática» y los modelos de grabación), «Matriz de errores» y «Transcripción fusionada»; no se pulsó «Evaluar» para no sustituir la evaluación guardada del usuario. **No se probó la fusión en Transcribir en el móvil:** las grabaciones de prueba ya no estaban y compartir `monologo.wav` desde adb no lo importó (sin permiso sobre el URI); la fusión está cubierta por las pruebas unitarias. Aviso: probarla a mano con un audio corto.
+  - **Arreglos tras la revisión, en el código pero NO en la c33 (entrarán en la próxima compilación):** en un empate entre una palabra y «nada» desempata el modelo principal (antes un solo modelo extra añadía sus palabras sueltas y duplicaba palabras en las fronteras de 30 s); las palabras en inglés que dice la mayoría (préstamos, nombres: «WhatsApp», «web») ya no se quitan; cada modelo de la fusión usa su propio haz automático; si un modelo de la fusión falla se avisa en Trabajos y el nombre «Fusión: …» solo lleva los que entraron; la pantalla Texto también muestra «Fusión: …»; el laboratorio avisa en el registro si la fusión o la matriz no se pueden calcular (menos de 2 modelos); textos de la matriz en `strings.xml` y filas agrupadas para el lector de pantalla. 269 pruebas, 0 fallos; lint 0 errores.
+  - **Pendiente (baja):** con «Reanudar» tras parar el sistema durante los hablantes se repite toda la fusión (tiempo, no datos); un segmento cuyo texto fusionado queda vacío se elimina; si el modelo principal no da texto no se fusiona.
 
 - **Versión final · desarrollo terminado (compilación 32, release, 2026-12-25):** el usuario da por terminado el desarrollo. La c32 incluye los arreglos hechos tras la c31 (Qwen3.5 con contexto de 4k, nombres de modelo visibles en los errores de la nube, «Parar» que responde mientras otro trabajo prepara el mismo audio, aviso propio de fallo de hablantes, Granite sin «más preciso», «1 resultado»). **APK final:** `entregas/VozClara_c32_fase16.apk`.
   - **Probado en el móvil (c32):** instalación y prueba de humo bien; en Modelos de resumen, Qwen3.5 2B, Qwen3.5 4B y Granite 4.2 (ya descargados por el usuario) muestran «Contexto corto (4k)», y Granite sale como «Velocidad 2/5» en vez de «más preciso y más lento». 0 cierres.

@@ -75,7 +75,31 @@ data class PeticionLab(
     val repaso: Boolean = true,
     /** Los modelos Whisper, también sin KleidiAI (para comparar). */
     val compararKleidiai: Boolean = false,
+    /** Corrección 16: modelo de referencia elegido (uno de [grabacion]); null = el más preciso del lote. */
+    val referencia: String? = null,
+    /** Corrección 16: matriz con el error de cada modelo frente a cada uno de los demás. */
+    val matriz: Boolean = false,
+    /** Corrección 16: añadir la transcripción fusionada de los modelos de grabación, evaluada como uno más. */
+    val fusion: Boolean = false,
 )
+
+/**
+ * Corrección 16: error por palabra de cada modelo (columna) frente a cada uno de los demás tomado como referencia
+ * (fila). [errores][i][j] es el error de [nombres][j] frente a [nombres][i]; null en la diagonal.
+ */
+@Serializable
+data class MatrizErrores(val nombres: List<String>, val errores: List<List<Float?>>) {
+    /** Error medio de cada modelo frente a todos los demás (bajo = el que más coincide con el resto). */
+    fun medias(): List<Float?> = nombres.indices.map { j ->
+        errores.indices.filter { it != j }.mapNotNull { errores[it][j] }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+    }
+
+    companion object {
+        fun de(nombres: List<String>, textos: List<String>): MatrizErrores = MatrizErrores(
+            nombres, textos.indices.map { i -> textos.indices.map { j -> if (i == j) null else LogicaLaboratorio.wer(textos[i], textos[j]) } },
+        )
+    }
+}
 
 /** Resultado de un modelo. */
 @Serializable
@@ -118,6 +142,8 @@ data class EstadoLab(
     val textoReferencia: String? = null,
     /** Id del modelo de referencia (su tarjeta también recibe error si se corrige el texto). */
     val referenciaId: String? = null,
+    /** Corrección 16: matriz de errores entre los modelos (si se pidió). */
+    val matriz: MatrizErrores? = null,
 )
 
 /**
@@ -246,9 +272,12 @@ class LaboratorioModelos @Inject constructor(
             val m = modelos.modelo(id)
             if (p.compararKleidiai && m?.esWhisper == true) listOf(id to true, id to false) else listOf(id to null)
         }.map { (id, k) -> Tarea(id, false, k) } + p.vivo.map { Tarea(it, true, null) }
-        // Referencia: el modelo de grabación más preciso del lote.
-        val referencia = p.grabacion.mapNotNull { modelos.modelo(it) }
-            .sortedWith(compareByDescending<ModeloWhisper> { it.precision }.thenBy { if (it.wer > 0f) it.wer else 99f }).firstOrNull()
+        // Referencia: la elegida (corrección 16) o el modelo de grabación más preciso del lote.
+        val referencia = p.referencia?.takeIf { it in p.grabacion }?.let { modelos.modelo(it) }
+            ?: p.grabacion.mapNotNull { modelos.modelo(it) }
+                .sortedWith(compareByDescending<ModeloWhisper> { it.precision }.thenBy { if (it.wer > 0f) it.wer else 99f }).firstOrNull()
+        // Textos de los modelos de grabación para la fusión, con su peso (precisión del catálogo); la referencia primero.
+        val paraFusion = ArrayList<Pair<ResultadoLab, Float>>()
         val resultados = ArrayList<ResultadoLab>()
         var refTexto: String? = null
         val cabecera = "\n=== ${fecha()} · $textoVentana (${ventanaMs / 1000} s) · vivo ${p.modoVivo.name.lowercase(Locale.ROOT)}" +
@@ -271,6 +300,7 @@ class LaboratorioModelos @Inject constructor(
             }
             val esRef = !t.vivo && m.id == referencia?.id && t.kleidiai != false && r.error == null
             if (esRef) refTexto = r.texto
+            if (!t.vivo && t.kleidiai != false && r.error == null && r.texto.isNotBlank()) paraFusion += r to m.precision / 5f
             val conWer = refTexto?.takeIf { !esRef && r.error == null }?.let { ref ->
                 r.copy(wer = LogicaLaboratorio.wer(ref, r.texto), palabrasNuevas = LogicaLaboratorio.palabrasNuevas(ref, r.texto).take(20))
             } ?: r
@@ -278,8 +308,36 @@ class LaboratorioModelos @Inject constructor(
             anotar(conWer, esRef, referencia?.id)
             _estado.update { it.copy(resultados = resultados.toList(), referencia = referencia?.nombre) }
         }
+        // Corrección 16: transcripción fusionada (votación por palabras) de los modelos de grabación, como uno más.
+        if (p.fusion && paraFusion.size >= 2) {
+            coroutineContext.ensureActive()
+            _estado.update { it.copy(paso = contexto.getString(R.string.eval_fusionando), progreso = 0.99f) }
+            val t0 = System.nanoTime()
+            val texto = withContext(Dispatchers.Default) {
+                com.vozclara.app.motores.asr.FusionTranscripciones.fusionarTextos(paraFusion.map { it.first.texto }, paraFusion.map { it.second })
+            }
+            val seg = paraFusion.sumOf { it.first.segundos.toDouble() }.toFloat() + (System.nanoTime() - t0) / 1e9f
+            val audioS = (hasta - desde) / 1000f
+            val r = ResultadoLab(
+                ID_FUSION, contexto.getString(R.string.eval_fusion_nombre, paraFusion.size),
+                contexto.getString(R.string.eval_tipo_fusion, paraFusion.joinToString(" + ") { it.first.nombre }),
+                0, seg, if (seg > 0) audioS / seg else 0f, null, texto, Temperaturas.leer(contexto).texto(),
+            )
+            val conWer = refTexto?.let { ref -> r.copy(wer = LogicaLaboratorio.wer(ref, texto), palabrasNuevas = LogicaLaboratorio.palabrasNuevas(ref, texto).take(20)) } ?: r
+            resultados += conWer
+            anotar(conWer, false, referencia?.id)
+        } else if (p.fusion) escribirDetalle(contexto.getString(R.string.eval_fusion_insuficiente))
+        // Corrección 16: matriz de errores entre todos los resultados sin fallo (también la fusión).
+        val matriz = if (p.matriz) withContext(Dispatchers.Default) {
+            val validos = resultados.filter { it.error == null && it.texto.isNotBlank() }
+            val repetidos = validos.groupingBy { it.nombre }.eachCount()
+            MatrizErrores.de(validos.map { if ((repetidos[it.nombre] ?: 0) > 1) "${it.nombre} (${it.tipo})" else it.nombre }, validos.map { it.texto })
+                .takeIf { it.nombres.size >= 2 }
+        } else null
+        matriz?.let { escribirDetalle(textoMatriz(it)) } ?: if (p.matriz) escribirDetalle(contexto.getString(R.string.eval_matriz_insuficiente)) else Unit
         _estado.update {
-            it.copy(enCurso = false, paso = "", progreso = 1f, referenciaOriginal = refTexto, textoReferencia = refTexto, referenciaId = referencia?.id)
+            it.copy(enCurso = false, paso = "", progreso = 1f, resultados = resultados.toList(), referenciaOriginal = refTexto,
+                textoReferencia = refTexto, referenciaId = referencia?.id, matriz = matriz)
         }
         guardarUltima()
     }
@@ -309,6 +367,18 @@ class LaboratorioModelos @Inject constructor(
     })
 
     private data class Tarea(val id: String, val vivo: Boolean, val kleidiai: Boolean?)
+
+    /** La matriz en el registro: una fila por referencia, columnas numeradas como las filas. */
+    private fun textoMatriz(m: MatrizErrores): String = buildString {
+        append("  matriz de errores (fila = referencia, columna = modelo evaluado, % de error por palabra):\n")
+        m.nombres.forEachIndexed { i, n -> append("   ${i + 1}. $n\n") }
+        append("      ").append(m.nombres.indices.joinToString("") { "%7d".format(Locale.ROOT, it + 1) }).append('\n')
+        m.errores.forEachIndexed { i, fila ->
+            append("%5d ".format(Locale.ROOT, i + 1))
+            append(fila.joinToString("") { e -> e?.let { "%7.1f".format(Locale.ROOT, it * 100) } ?: "      —" }).append('\n')
+        }
+        append(" media ").append(m.medias().joinToString("") { e -> e?.let { "%7.1f".format(Locale.ROOT, it * 100) } ?: "      —" }).append('\n')
+    }
 
     private suspend fun grabacion(m: ModeloWhisper, wav: File, durMs: Long, desde: Long, hasta: Long, kleidiai: Boolean?): ResultadoLab {
         val tipo = tipoGrabacion(kleidiai)
@@ -470,6 +540,8 @@ class LaboratorioModelos @Inject constructor(
         private const val ULTIMA = "laboratorio_ultima.json"
         /** Etapa de las mediciones del laboratorio: no cuentan como transcripciones reales en Rendimiento de voz. */
         const val ETAPA_GRABACION = "Laboratorio · grabación"
+        /** Corrección 16: id del resultado de la transcripción fusionada. */
+        const val ID_FUSION = "fusion"
         private const val ERROR_MICROFONO = "sin_microfono"
         private const val ERROR_SIN_MOTOR = "sin_motor"
         val DURACIONES_S = listOf(30, 60, 120, 300)

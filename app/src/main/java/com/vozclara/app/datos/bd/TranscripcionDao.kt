@@ -21,6 +21,17 @@ interface TranscripcionDao {
     @Query("UPDATE transcripcion SET conHablantes = 1 WHERE id = :id")
     suspend fun marcarConHablantes(id: Long)
 
+    /** Corrección 16: el JSON de opciones (la fusión con los modelos que de verdad se usaron). */
+    @Query("UPDATE transcripcion SET opcionesJson = :json WHERE id = :id")
+    suspend fun cambiarOpciones(id: Long, json: String)
+
+    /** Corrección 16: cambia todos los segmentos (texto fusionado) de una vez. */
+    @Transaction
+    suspend fun reemplazarSegmentos(id: Long, segmentos: List<Segmento>) {
+        borrarSegmentosTras(id, 0)
+        insertarSegmentos(segmentos)
+    }
+
     /**
      * Sustituye los segmentos de [id] por los mismos con hablante (los de la vista previa se guardaron sin él).
      * [segmentos] lleva en `hablanteId` el índice en [hablantes]; aquí se cambia por el id real.

@@ -16,6 +16,7 @@ import com.vozclara.app.motores.asr.EstimacionTiempo
 import com.vozclara.app.motores.modelos.EstadoModelo
 import com.vozclara.app.motores.modelos.GestorModelos
 import com.vozclara.app.motores.modelos.ModeloWhisper
+import com.vozclara.app.R
 import com.vozclara.app.trabajos.ColaTrabajos
 import android.content.Context
 import android.net.ConnectivityManager
@@ -198,8 +199,10 @@ class TranscripcionViewModel @Inject constructor(
             when (e) {
                 is Eleccion.Local -> {
                     // Un audio de horas en el móvil puede tardar mucho: se avisa antes con la estimación (bloque 2).
+                    // Con fusión se transcribe una vez por modelo: el tiempo se suma.
                     val estimado = if (duracionPedida >= EstimacionTiempo.AVISO_DESDE_MS)
-                        EstimacionTiempo.segundos(duracionPedida, modelos.modelo(e.opciones.modelo), a.mediciones) else null
+                        (listOf(e.opciones.modelo) + e.opciones.fusion).sumOf { EstimacionTiempo.segundos(duracionPedida, modelos.modelo(it), a.mediciones) ?: 0L }
+                            .takeIf { it > 0 } else null
                     if (estimado != null && estimado >= AVISO_LARGO_S) {
                         _aviso.value = AvisoTranscribir.Largo(estimado, hayNube, e.opciones, desdeMs, hastaMs, hablantes, id)
                     } else { _aviso.value = null; cola.encolarTranscripcion(id, e.opciones, desdeMs, hastaMs, hablantes) }
@@ -240,8 +243,17 @@ class TranscripcionViewModel @Inject constructor(
     val resumenTecnico: StateFlow<Boolean> = global.ajustes.map { it?.proceso?.resumenTecnico != false }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    fun nombreModelo(t: Transcripcion): String =
-        nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
+    fun nombreModelo(t: Transcripcion): String {
+        val nombre = nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
+        // Corrección 16: la transcripción fusionada lleva en sus opciones los otros modelos.
+        val fusion = runCatching { ColaTrabajos.leerOpciones(t.opcionesJson).fusion }.getOrDefault(emptyList())
+        if (fusion.isEmpty() || nube.proveedor(t.motor) != null) return nombre
+        return contexto.getString(R.string.fusion_nombre, (listOf(nombre) + fusion.map { modelos.modelo(it)?.nombre ?: it }).joinToString(" + "))
+    }
+
+    /** Corrección 16: modelo base de la transcripción en Avanzado (el exacto, o el de la calidad). */
+    fun modeloBase(a: AjustesTranscripcion): String? =
+        a.modelo ?: com.vozclara.app.motores.modelos.CatalogoModelos.paraCalidad(modelos.catalogo, a.calidad)?.id
 
     fun descargar(m: ModeloWhisper) = modelos.descargar(m.id)
     fun estadoModelo(id: String): EstadoModelo = estadosModelos.value[id] ?: EstadoModelo.NoDescargado

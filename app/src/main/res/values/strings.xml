@@ -535,6 +535,16 @@
     <!-- Fase 06 · Nube -->
     <string name="etapa_enviando">Enviando el audio…</string>
     <string name="etapa_nube">Transcribiendo con %1$s…</string>
+    <string name="fusion_titulo">Transcripción fusionada</string>
+    <string name="fusion_desc">Elige hasta %1$d modelos descargados más: el audio se transcribe también con cada uno y, en cada palabra, se queda la que dicen más modelos (si gana una en inglés, la de otro modelo). Los tiempos son los del modelo elegido arriba. Solo en el móvil.</string>
+    <string name="fusion_sin_modelos">Descarga otro modelo de voz para poder fusionar.</string>
+    <plurals name="fusion_aviso_tiempo">
+        <item quantity="one">Se transcribirá %1$d vez: tardará lo que tarde ese modelo.</item>
+        <item quantity="other">Se transcribirá %1$d veces: tardará lo que tarden todos los modelos juntos.</item>
+    </plurals>
+    <string name="fusion_nombre">Fusión: %1$s</string>
+    <string name="etapa_fusion">Fusión: transcribiendo también con %1$s…</string>
+    <string name="etapa_fusion_pct">Fusión: %1$s… %2$d %%</string>
     <string name="etapa_nube_pct">Transcribiendo con %1$s… %2$d %%</string>
     <string name="nube_cambio_titulo">Cambio de servicio de nube</string>
     <string name="nube_motivo_cupo">%1$s ha agotado el cupo de hoy</string>
@@ -663,6 +673,7 @@
     <string name="vivo_retraso">El móvil no da abasto: se ha saltado alguna frase. Prueba un modelo más rápido o la latencia «Más precisa».</string>
     <string name="texto_origen_con_tipo">%1$s · %2$s</string>
     <!-- Fase 08 · hablantes -->
+    <string name="trabajo_fusion_fallos">No se pudo fusionar con: %1$s (se usaron los demás modelos).</string>
     <string name="trabajo_sin_hablantes">Guardada sin hablantes: %1$s</string>
     <string name="trabajo_error_sin_huella">Falta la huella de voz para reconocer hablantes. Descárgala en Transcribir o en Ajustes › Modelos de voz.</string>
     <string name="trabajo_error_hablantes">El reconocimiento de hablantes falló; la transcripción se ha guardado sin ellos.</string>
@@ -1615,6 +1626,22 @@
     <string name="eval_sim_altavoz_aviso">Deja la app abierta mientras evalúa: si sales, Android corta el micrófono.</string>
     <string name="eval_repaso">Repaso con Parakeet en vivo</string>
     <string name="eval_repaso_desc">Como en la app: cada frase se vuelve a transcribir con Parakeet. Desactívalo para medir el modelo en vivo solo.</string>
+    <string name="eval_referencia_elegir">Modelo de referencia</string>
+    <string name="eval_referencia_auto">Automática: el más preciso</string>
+    <string name="eval_matriz">Matriz de errores</string>
+    <string name="eval_matriz_desc">El error de cada modelo frente a cada uno de los demás, en una tabla.</string>
+    <string name="eval_fusion">Transcripción fusionada</string>
+    <string name="eval_fusion_desc">Une los textos de los modelos de grabación (en cada palabra, la que dicen más modelos; si gana una en inglés, la de otro modelo) y la evalúa como uno más.</string>
+    <string name="eval_fusion_insuficiente">Transcripción fusionada: hacen falta al menos 2 modelos de grabación sin error; no se calculó.</string>
+    <string name="eval_matriz_insuficiente">Matriz de errores: hacen falta al menos 2 resultados sin error; no se calculó.</string>
+    <string name="eval_matriz_fila">%1$d. %2$s</string>
+    <string name="eval_matriz_sin_dato">—</string>
+    <string name="eval_fusionando">Fusionando las transcripciones…</string>
+    <string name="eval_fusion_nombre">Fusión de %1$d modelos</string>
+    <string name="eval_tipo_fusion">fusión de %1$s</string>
+    <string name="eval_matriz_titulo">Matriz de errores (%)</string>
+    <string name="eval_matriz_ayuda">Fila: el modelo tomado como referencia. Columna: el modelo evaluado. «Media»: error medio de cada modelo frente a los demás (cuanto más bajo, más coincide con el resto).</string>
+    <string name="eval_matriz_media">Media</string>
     <string name="eval_empezar">Evaluar</string>
     <string name="eval_parar">Parar</string>
     <string name="eval_ventana">Trozo: %1$s</string>

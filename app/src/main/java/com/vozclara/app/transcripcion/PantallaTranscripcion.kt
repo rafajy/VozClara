@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -277,6 +278,8 @@ private fun TarjetaProgreso(t: Trabajo, previa: List<Segmento>, nombreProveedor:
                 t.etapa == TranscripcionWorker.ETAPA_HABLANTES -> stringResource(R.string.etapa_hablantes)
                 t.etapa.startsWith(TranscripcionWorker.ETAPA_NUBE) ->
                     stringResource(R.string.etapa_nube, nombreProveedor(t.etapa.removePrefix(TranscripcionWorker.ETAPA_NUBE)))
+                t.etapa.startsWith(TranscripcionWorker.ETAPA_FUSION) ->
+                    stringResource(R.string.etapa_fusion, t.etapa.removePrefix(TranscripcionWorker.ETAPA_FUSION))
                 else -> stringResource(R.string.etapa_transcribiendo)
             }
             Text(etapa, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -432,6 +435,41 @@ private fun OpcionesAvanzadas(a: AjustesTranscripcion, vm: TranscripcionViewMode
     Deslizador(stringResource(R.string.opcion_max_segmento), if (a.maxLongitudSegmento == 0) stringResource(R.string.sin_limite) else a.maxLongitudSegmento.toString(),
         a.maxLongitudSegmento.toFloat(), 0f..200f, 19) { v -> vm.cambiar { it.copy(maxLongitudSegmento = (v / 10).roundToInt() * 10) } }
     Text(stringResource(R.string.vad_pronto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OpcionesFusion(a, vm, estados)
+}
+
+/**
+ * Corrección 16: transcripción fusionada. Se eligen hasta 3 modelos descargados más: el audio se transcribe con cada uno
+ * y en cada palabra se queda la que dicen más modelos (las palabras en inglés se cambian por la de otro modelo).
+ */
+@Composable
+private fun OpcionesFusion(a: AjustesTranscripcion, vm: TranscripcionViewModel, estados: Map<String, EstadoModelo>) {
+    val base = vm.modeloBase(a)
+    val candidatos = vm.catalogo.filter { estados[it.id] is EstadoModelo.Descargado && it.id != base }
+    val elegidos = a.fusion.filter { id -> candidatos.any { it.id == id } }
+    Titulo(stringResource(R.string.fusion_titulo))
+    Text(stringResource(R.string.fusion_desc, com.vozclara.app.motores.asr.SelectorMotores.MAX_FUSION),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (candidatos.isEmpty()) Text(stringResource(R.string.fusion_sin_modelos), style = MaterialTheme.typography.bodySmall)
+    candidatos.forEach { m ->
+        val marcado = m.id in elegidos
+        val puede = marcado || elegidos.size < com.vozclara.app.motores.asr.SelectorMotores.MAX_FUSION
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(marcado, enabled = puede, role = Role.Checkbox) { si ->
+                vm.cambiar { c -> c.copy(fusion = if (si) (c.fusion + m.id).distinct() else c.fusion - m.id) }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Checkbox(checked = marcado, onCheckedChange = null, enabled = puede)
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(m.nombre, style = MaterialTheme.typography.bodyLarge)
+                Text(com.vozclara.app.comun.TextosModelo.detalle(m), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (elegidos.isNotEmpty()) Text(pluralStringResource(R.plurals.fusion_aviso_tiempo, elegidos.size + 1, elegidos.size + 1),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
 }
 
 @Composable

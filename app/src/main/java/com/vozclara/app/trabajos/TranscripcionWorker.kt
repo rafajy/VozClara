@@ -21,6 +21,8 @@ import com.vozclara.app.tratamiento.DatosTratar
 import com.vozclara.app.tratamiento.MapaCadena
 import com.vozclara.app.motores.asr.AudioPcm
 import com.vozclara.app.motores.asr.ErrorTranscripcion
+import com.vozclara.app.motores.asr.FusionTranscripciones
+import com.vozclara.app.motores.asr.OpcionesAsr
 import com.vozclara.app.motores.asr.MotorWhisperLocal
 import com.vozclara.app.motores.asr.PalabraAsr
 import com.vozclara.app.motores.asr.SegmentoAsr
@@ -77,6 +79,7 @@ class TranscripcionWorker @AssistedInject constructor(
     private val flujo: FlujoAutomatico,
     private val llm: com.vozclara.app.motores.llm.MotorLlmLocal,
     private val tratamiento: TratamientoDao,
+    private val gestorModelos: com.vozclara.app.motores.modelos.GestorModelos,
 ) : CoroutineWorker(contexto, parametros) {
 
     private val idTrabajo = id.toString()
@@ -196,8 +199,11 @@ class TranscripcionWorker @AssistedInject constructor(
 
             val inicioAsr = System.currentTimeMillis()
             val finAsr = if (opcionesHablantes != null) 1f - PESO_HABLANTES else 1f
+            // Corrección 16: con fusión, el modelo base es una de [partes] pasadas (el progreso se reparte entre ellas).
+            val fusion = if (enNube) emptyList() else opciones.fusion
+            val partes = 1 + fusion.size
             val idT = transcripcionId
-            val p0 = reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, 0f) } ?: 0f
+            val p0 = (reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, 0f) } ?: 0f) / partes
             val resultado = if (reanudarDesde != null && reanudarDesde >= hasta) {
                 // Ya estaba todo transcrito: solo faltaban los hablantes.
                 com.vozclara.app.motores.asr.ResultadoAsr(motor.id, opciones.modelo, emptyList())
@@ -233,13 +239,13 @@ class TranscripcionWorker @AssistedInject constructor(
                 fun avance(p: Float, etapa: String) {
                     // Al reanudar, el motor cuenta solo lo que falta: se pasa a progreso del total, y el tiempo restante
                     // se calcula con el ritmo de esta ejecución.
-                    val pt = reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, p) } ?: p
+                    val pt = (reanudarDesde?.let { PuntoAsr.progreso(desde, hasta, it, p) } ?: p) / partes
                     val total = PESO_PREPARAR + pt * (finAsr - PESO_PREPARAR)
                     val transcurrido = System.currentTimeMillis() - inicioAsr
                     val hecho = pt - p0
                     val restante = if (hecho > 0.03f) ((transcurrido / hecho) * (1 - pt) / 1000).toLong() else null
                     // Al final (p = 1) también, por si el progreso saltó sin pasar por «quedan ≤ 20 s».
-                    if (opcionesHablantes == null) quizaPrecargar(if (p >= 0.999f) 0L else restante)
+                    if (opcionesHablantes == null && partes == 1) quizaPrecargar(if (p >= 0.999f) 0L else restante)
                     actualizar(etapa, total, restante)
                 }
                 try {
@@ -259,6 +265,18 @@ class TranscripcionWorker @AssistedInject constructor(
             }
             if (resultado.cancelado) throw CancellationException()
             if (enNube) transcripciones.cambiarMotor(transcripcionId, resultado.motor, resultado.modelo)
+            var avisoFusion: String? = null
+            if (fusion.isNotEmpty()) {
+                val fallidos = fusionar(transcripcionId, AudioPcm(wav, duracion, desde, hasta), opciones, fusion, mapa, finAsr, inicioAsr)
+                if (fallidos.isNotEmpty()) {
+                    avisoFusion = texto(R.string.trabajo_fusion_fallos, fallidos.joinToString(", "))
+                    // El nombre («Fusión: A + B») solo con los modelos que sí entraron.
+                    val usados = fusion.filter { id -> gestorModelos.modelo(id)?.nombre.let { it != null && it !in fallidos } }
+                    withContext(NonCancellable) {
+                        transcripciones.cambiarOpciones(transcripcionId, ColaTrabajos.escribirOpciones(opciones.copy(fusion = usados)))
+                    }
+                }
+            }
             if (opcionesHablantes != null) {
                 val pcm = AudioPcm(wav, duracion, desde, hasta)
                 // Los hablantes se buscan en el audio transcrito (el tratado), así que los tiempos vuelven a su línea.
@@ -275,7 +293,7 @@ class TranscripcionWorker @AssistedInject constructor(
                     texto(R.string.trabajo_error_hablantes)
                 }
             }
-            terminarBien(transcripcionId, audio.id, inicio, avisoHablantes)
+            terminarBien(transcripcionId, audio.id, inicio, avisoHablantes, avisoFusion)
             Result.success()
         } catch (e: CancellationException) {
             marcarParada(transcripcionId, audio.id)
@@ -310,13 +328,59 @@ class TranscripcionWorker @AssistedInject constructor(
         }
     }
 
+    /**
+     * Corrección 16: transcribe el mismo tramo con cada modelo de [fusion] y cambia el texto de los segmentos guardados
+     * (los del modelo base, con sus tiempos) por el fusionado. Peso de cada modelo: su precisión en el catálogo; el
+     * base, además, desempata frente a «nada». Si un modelo falla, se fusiona con los demás (y si fallan todos, queda el
+     * base). Devuelve los nombres de los modelos que fallaron o faltan, para avisar.
+     */
+    private suspend fun fusionar(
+        id: Long, pcm: AudioPcm, o: OpcionesAsr, fusion: List<String>, mapa: MapaCadena?, finAsr: Float, inicioAsr: Long,
+    ): List<String> {
+        val fallidos = ArrayList<String>()
+        val partes = 1 + fusion.size
+        val otros = ArrayList<Pair<List<SegmentoAsr>, Float>>()
+        for ((k, mid) in fusion.withIndex()) {
+            coroutineContext.ensureActive()
+            val m = gestorModelos.modelo(mid) ?: run { fallidos += mid; null } ?: continue
+            val etapa = ETAPA_FUSION + m.nombre
+            actualizar(etapa, PESO_PREPARAR + (k + 1f) / partes * (finAsr - PESO_PREPARAR), null)
+            try {
+                val r = motor.transcribir(pcm, o.copy(modelo = mid, fusion = emptyList(),
+                    haz = if (o.hazManual) o.haz else com.vozclara.app.motores.asr.SelectorMotores.hazAuto(m.calidad, pcm.duracionMs)), { p, _ ->
+                    val pt = (k + 1 + p) / partes
+                    val transcurrido = System.currentTimeMillis() - inicioAsr
+                    val restante = if (pt > 0.03f) ((transcurrido / pt) * (1 - pt) / 1000).toLong() else null
+                    actualizar(etapa, PESO_PREPARAR + pt * (finAsr - PESO_PREPARAR), restante)
+                }, {}) {}
+                if (r.cancelado) throw CancellationException()
+                otros += r.segmentos.map { aOriginal(it, mapa) } to m.precision / 5f
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (e: Exception) {
+                com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Fusión ($mid)", e); fallidos += m.nombre
+            } catch (e: OutOfMemoryError) {
+                com.vozclara.app.comun.RegistroErrores.anotar(applicationContext, "Fusión ($mid)", e); fallidos += m.nombre
+            }
+        }
+        if (otros.isEmpty()) return fallidos
+        val base = transcripciones.segmentos(id)
+        val pesoBase = (gestorModelos.modelo(o.modelo)?.precision ?: 3) / 5f
+        val fusionados = withContext(Dispatchers.Default) { FusionTranscripciones.fusionarSegmentos(base.map(::aAsr), pesoBase, otros) }
+        withContext(NonCancellable) { transcripciones.reemplazarSegmentos(id, fusionados.map { aEntidad(id, it) }) }
+        return fallidos
+    }
+
     /** [aviso]: la transcripción se guardó, pero sin hablantes (motivo); se muestra en Trabajos y en la notificación. */
-    private suspend fun terminarBien(transcripcionId: Long, audioId: Long, inicio: Long, aviso: String? = null) {
+
+    private suspend fun terminarBien(transcripcionId: Long, audioId: Long, inicio: Long, aviso: String? = null, avisoFusion: String? = null) {
         publicador.cerrar()
         transcripciones.activar(transcripcionId, audioId, System.currentTimeMillis() - inicio)
         PuntoAsr.archivo(archivos.carpeta(audioId), transcripcionId).delete()
         trabajos.actualizar(idTrabajo, Trabajo.EN_CURSO, 1f, ETAPA_TRANSCRIBIENDO, 0)
-        val nota = aviso?.let { texto(R.string.trabajo_sin_hablantes, it) }
+        val nota = listOfNotNull(avisoFusion, aviso?.let { texto(R.string.trabajo_sin_hablantes, it) }).joinToString("\n").ifEmpty { null }
         trabajos.terminar(idTrabajo, Trabajo.HECHO, nota, transcripcionId)
         Notificaciones.avisar(applicationContext, idAviso, texto(R.string.notif_transcripcion_lista), nota ?: nombreAudio,
             R.drawable.ic_notif_transcribir, MainActivity.ACCION_ABRIR_TEXTO)
@@ -519,6 +583,7 @@ class TranscripcionWorker @AssistedInject constructor(
             etapa == ETAPA_PREPARANDO -> texto(R.string.etapa_preparando)
             etapa == ETAPA_HABLANTES -> texto(R.string.etapa_hablantes_pct, (progreso * 100).toInt())
             etapa.startsWith(ETAPA_NUBE) -> texto(R.string.etapa_nube_pct, nube.nombre(etapa.removePrefix(ETAPA_NUBE)), (progreso * 100).toInt())
+            etapa.startsWith(ETAPA_FUSION) -> texto(R.string.etapa_fusion_pct, etapa.removePrefix(ETAPA_FUSION), (progreso * 100).toInt())
             else -> texto(R.string.etapa_transcribiendo_pct, (progreso * 100).toInt())
         }
         runCatching { kotlinx.coroutines.runBlocking { setForeground(primerPlano(progreso, conRestante(applicationContext, textoEtapa, restante))) } }
@@ -550,6 +615,8 @@ class TranscripcionWorker @AssistedInject constructor(
         const val ETAPA_TRANSCRIBIENDO = "transcribiendo"
         /** Seguido del id del proveedor: «nube:groq». */
         const val ETAPA_NUBE = "nube:"
+        /** Corrección 16: seguido del nombre del modelo con el que se transcribe para fusionar. */
+        const val ETAPA_FUSION = "fusion:"
         private const val PESO_PREPARAR = 0.1f
         private val json = Json { encodeDefaults = true }
 

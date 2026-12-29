@@ -2,7 +2,7 @@
 
 Límite: 40 (16 planificadas + 4 de reserva; el usuario lo levantó de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23). Lo actualizan `scripts/compilar.sh` (contador) y `scripts/instalar_y_probar.sh` (resultado en el móvil).
 
-CONTADOR=32
+CONTADOR=33
 
 | Nº | Fecha | Fase | Título | APK | Instalado | Prueba de humo |
 |---|---|---|---|---|---|---|
@@ -38,3 +38,4 @@ CONTADOR=32
 | 30 | 2026-12-23 13:56 | 16 | Corrección 14: laboratorios en primer plano, de hablantes y de resúmenes; más modelos — RESERVA: corrección 14: evaluación en primer plano, laboratorio de hablantes y de resúmenes, huellas y modelos de lenguaje nuevos | VozClara_c30_fase16.apk | sí | OK |
 | 31 | 2026-12-24 12:24 | 16 | Corrección 15: auditoría, primer plano del laboratorio y 3 modelos de resumen — RESERVA: Corrección 15: auditoría del código, primer plano del laboratorio (pendiente de c30) y modelos de resumen nuevos | VozClara_c31_fase16.apk | sí | OK |
 | 32 | 2026-12-25 18:58 | 16 | Versión final: arreglos tras c31 — RESERVA: Versión final pedida por el usuario: arreglos de la revisión de la corrección 15 | VozClara_c32_fase16.apk | sí | OK |
+| 33 | 2026-12-29 17:02 | 16 | Corrección 16: referencia y matriz de errores en el laboratorio, transcripción fusionada — RESERVA: Corrección 16 pedida por el usuario (prb.txt): laboratorio con referencia elegible y matriz, fusión de transcripciones | VozClara_c33_fase16.apk | sí | OK |

@@ -32,6 +32,13 @@ data class OpcionesAsr(
     val usarTratado: Boolean = true,
     /** Saltar los silencios con el VAD de whisper.cpp (solo en local; el vivo tiene su propio VAD). */
     val vad: Boolean = true,
+    /**
+     * Corrección 16 (solo local, Avanzado): otros modelos con los que se vuelve a transcribir para fusionar los textos
+     * por votación de palabras ([FusionTranscripciones]); [modelo] es el base (tiempos y desempates).
+     */
+    val fusion: List<String> = emptyList(),
+    /** Corrección 16: el haz lo eligió el usuario (Avanzado); si no, cada modelo de la fusión usa su haz automático. */
+    val hazManual: Boolean = false,
     /** Corrección 11 (laboratorio): núcleos KleidiAI en whisper sí/no; null = el ajuste de rendimiento. No se guarda. */
     @kotlinx.serialization.Transient val kleidiai: Boolean? = null,
     /** Corrección 11: etapa con la que se anota en el registro de rendimiento. No se guarda. */

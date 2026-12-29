@@ -74,8 +74,14 @@ class TextoViewModel @Inject constructor(
     val modo: StateFlow<ModoUso> = global.modoUso
 
     /** «Whisper Large v3 Turbo (q5_0)» en local; «Groq · whisper-large-v3-turbo» en la nube. */
-    fun nombreModelo(t: Transcripcion): String =
-        nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
+    fun nombreModelo(t: Transcripcion): String {
+        val nombre = nube.proveedor(t.motor)?.let { "${it.nombre} · ${t.modelo}" } ?: modelos.modelo(t.modelo)?.nombre ?: t.modelo
+        // Corrección 16: la transcripción fusionada lleva en sus opciones los otros modelos.
+        val fusion = runCatching { com.vozclara.app.trabajos.ColaTrabajos.leerOpciones(t.opcionesJson).fusion }.getOrDefault(emptyList())
+        if (fusion.isEmpty() || nube.proveedor(t.motor) != null) return nombre
+        return contexto.getString(com.vozclara.app.R.string.fusion_nombre,
+            (listOf(nombre) + fusion.map { modelos.modelo(it)?.nombre ?: it }).joinToString(" + "))
+    }
 
     private val audioId = global.ajustes.map { it?.audioActivoId }.distinctUntilChanged()
 

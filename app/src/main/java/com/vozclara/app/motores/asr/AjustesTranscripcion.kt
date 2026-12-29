@@ -32,6 +32,8 @@ data class AjustesTranscripcion(
     val hilos: Int = 0,
     /** Longitud máxima de segmento en caracteres (0 = sin límite). */
     val maxLongitudSegmento: Int = 0,
+    /** Corrección 16: modelos con los que fusionar la transcripción (Avanzado, en el móvil; como mucho 3). */
+    val fusion: List<String> = emptyList(),
     /** Opciones de hablantes (fase 08). */
     val hablantes: com.vozclara.app.motores.hablantes.AjustesHablantes = com.vozclara.app.motores.hablantes.AjustesHablantes(),
 )

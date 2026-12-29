@@ -106,6 +106,16 @@ object SelectorMotores {
     /** Desde esta duración, «Equilibrado» transcribe con haz 1 (búsqueda codiciosa): más rápido, casi igual de preciso. */
     const val HAZ_1_DESDE_MS = 30 * 60_000L
 
+    /** Corrección 16: modelos que se pueden fusionar con el elegido (4 en total: el tiempo se suma). */
+    const val MAX_FUSION = 3
+
+    /** Haz automático según la calidad del modelo (también para cada modelo de la fusión). */
+    fun hazAuto(calidad: CalidadAsr, duracionMs: Long): Int = when (calidad) {
+        CalidadAsr.RAPIDO -> 1
+        CalidadAsr.EQUILIBRADO -> if (duracionMs > HAZ_1_DESDE_MS) 1 else 3
+        CalidadAsr.PRECISO -> 5
+    }
+
     private fun elegirLocal(
         modo: ModoUso, a: AjustesTranscripcion, catalogo: Catalogo, instalado: (String) -> Boolean, hilosAuto: Int, duracionMs: Long,
     ): Eleccion {
@@ -140,20 +150,20 @@ object SelectorMotores {
         }
         if (!instalado(modelo)) return Eleccion.FaltaModelo(modelo)
         val calidad = catalogo.whisper.firstOrNull { it.id == modelo }?.calidad ?: CalidadAsr.EQUILIBRADO
-        val hazAuto = when (calidad) {
-            CalidadAsr.RAPIDO -> 1
-            CalidadAsr.EQUILIBRADO -> if (duracionMs > HAZ_1_DESDE_MS) 1 else 3
-            CalidadAsr.PRECISO -> 5
-        }
+        val hazAuto = hazAuto(calidad, duracionMs)
         val avanzado = modo == ModoUso.AVANZADO
         return Eleccion.Local(
             opcionesComunes(modo, a).copy(
                 modelo = modelo,
                 haz = if (avanzado && a.haz > 0) a.haz.coerceIn(1, 8) else hazAuto,
+                hazManual = avanzado && a.haz > 0,
                 temperatura = if (avanzado) a.temperatura.coerceIn(0f, 1f) else 0f,
                 umbralNoVoz = if (avanzado) a.umbralNoVoz.coerceIn(0f, 1f) else 0.6f,
                 hilos = if (a.hilos > 0) a.hilos.coerceIn(1, 16) else hilosAuto, // Ajustes › Rendimiento (todos los modos)
                 maxLongitudSegmento = if (avanzado) a.maxLongitudSegmento.coerceIn(0, 500) else 0,
+                // Corrección 16: fusión solo en Avanzado, con modelos de grabación descargados distintos del base.
+                fusion = if (avanzado) a.fusion.distinct().filter { id -> id != modelo && instalado(id) && catalogo.whisper.any { it.id == id } }
+                    .take(MAX_FUSION) else emptyList(),
             ),
         )
     }
