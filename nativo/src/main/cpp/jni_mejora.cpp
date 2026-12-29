@@ -1,5 +1,5 @@
 // Puente JNI de la mejora de voz por IA nativa (DPDFNet con pesos compartidos, corrección 9).
-#include <android/log.h>
+#include "registro.h"
 #include <jni.h>
 
 #include <exception>

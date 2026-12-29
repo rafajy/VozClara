@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "VozClara"
 include(":app", ":nativo")
+// VozClara para Linux (fases E1–E10): ver escritorio/README.md.
+include(":escritorio")

@@ -127,3 +127,73 @@
 16	5	Instalación y prueba de humo	3	movil
 16	6	Pruebas funcionales en el móvil	7	movil
 16	7	Revisión del verificador e informe	10	revision
+E1	0	Escritorio: base, motores nativos, ventana y AppImage	0	titulo
+E1	1	Planificación de la fase	5	dev
+E1	2	Implementación	200	dev
+E1	3	Verificación interna (compilar, tests)	10	dev
+E1	4	AppImage	5	dev
+E1	5	Prueba en este PC	10	dev
+E1	6	Revisión del verificador e informe	10	revision
+E2	0	Escritorio: grabar, importar y reproductor	0	titulo
+E2	1	Planificación de la fase	5	dev
+E2	2	Implementación	120	dev
+E2	3	Verificación interna (compilar, tests)	10	dev
+E2	4	AppImage	5	dev
+E2	5	Prueba en este PC	10	dev
+E2	6	Revisión del verificador e informe	10	revision
+E3	0	Escritorio: tratar el audio	0	titulo
+E3	1	Planificación de la fase	5	dev
+E3	2	Implementación	120	dev
+E3	3	Verificación interna (compilar, tests)	10	dev
+E3	4	AppImage	5	dev
+E3	5	Prueba en este PC	10	dev
+E3	6	Revisión del verificador e informe	10	revision
+E4	0	Escritorio: transcribir (local, en vivo, cola, fusión)	0	titulo
+E4	1	Planificación de la fase	5	dev
+E4	2	Implementación	250	dev
+E4	3	Verificación interna (compilar, tests)	10	dev
+E4	4	AppImage	5	dev
+E4	5	Prueba en este PC	10	dev
+E4	6	Revisión del verificador e informe	10	revision
+E5	0	Escritorio: hablantes	0	titulo
+E5	1	Planificación de la fase	5	dev
+E5	2	Implementación	120	dev
+E5	3	Verificación interna (compilar, tests)	10	dev
+E5	4	AppImage	5	dev
+E5	5	Prueba en este PC	10	dev
+E5	6	Revisión del verificador e informe	10	revision
+E6	0	Escritorio: texto, exportar y búsqueda	0	titulo
+E6	1	Planificación de la fase	5	dev
+E6	2	Implementación	150	dev
+E6	3	Verificación interna (compilar, tests)	10	dev
+E6	4	AppImage	5	dev
+E6	5	Prueba en este PC	10	dev
+E6	6	Revisión del verificador e informe	10	revision
+E7	0	Escritorio: resúmenes, chat y nube	0	titulo
+E7	1	Planificación de la fase	5	dev
+E7	2	Implementación	180	dev
+E7	3	Verificación interna (compilar, tests)	10	dev
+E7	4	AppImage	5	dev
+E7	5	Prueba en este PC	10	dev
+E7	6	Revisión del verificador e informe	10	revision
+E8	0	Escritorio: gestión, Hacerlo todo, modos y privacidad	0	titulo
+E8	1	Planificación de la fase	5	dev
+E8	2	Implementación	150	dev
+E8	3	Verificación interna (compilar, tests)	10	dev
+E8	4	AppImage	5	dev
+E8	5	Prueba en este PC	10	dev
+E8	6	Revisión del verificador e informe	10	revision
+E9	0	Escritorio: laboratorios	0	titulo
+E9	1	Planificación de la fase	5	dev
+E9	2	Implementación	150	dev
+E9	3	Verificación interna (compilar, tests)	10	dev
+E9	4	AppImage	5	dev
+E9	5	Prueba en este PC	10	dev
+E9	6	Revisión del verificador e informe	10	revision
+E10	0	Escritorio: pulido, AppImage final y prueba completa	0	titulo
+E10	1	Planificación de la fase	5	dev
+E10	2	Implementación	80	dev
+E10	3	Verificación interna (compilar, tests)	10	dev
+E10	4	AppImage	5	dev
+E10	5	Prueba en este PC	10	dev
+E10	6	Revisión del verificador e informe	10	revision

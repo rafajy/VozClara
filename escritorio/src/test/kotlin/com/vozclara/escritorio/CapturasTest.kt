@@ -1,0 +1,39 @@
+package com.vozclara.escritorio
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
+import com.vozclara.app.comun.TemaApp
+import com.vozclara.app.datos.ajustes.AjustesApariencia
+import com.vozclara.escritorio.ui.ContenidoVentana
+import com.vozclara.escritorio.ui.DestinoEscritorio
+import com.vozclara.escritorio.ui.EstadoApp
+import com.vozclara.escritorio.ui.TemaEscritorio
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Pinta la ventana sin pantalla (Skia en memoria) y guarda capturas en build/capturas: así se revisa la interfaz
+ * sin hacer capturas del escritorio del usuario. VOZCLARA_DATOS apunta a una carpeta temporal (build.gradle.kts).
+ */
+class CapturasTest {
+    private fun capturar(nombre: String, tema: TemaApp, ancho: Int = 1200, destino: DestinoEscritorio = DestinoEscritorio.INICIO) {
+        val app = EstadoApp()
+        ImageComposeScene(ancho, 800, Density(1f)) {
+            TemaEscritorio(tema, AjustesApariencia()) { ContenidoVentana(app, destino) }
+        }.use { escena ->
+            var imagen = escena.render(0)
+            for (t in 1..10) imagen = escena.render(t * 50_000_000L) // deja cargar los textos
+            val png = imagen.encodeToData(EncodedImageFormat.PNG)!!.bytes
+            val destino = File("build/capturas/$nombre.png").apply { parentFile.mkdirs(); writeBytes(png) }
+            assertTrue(destino.length() > 10_000, "captura vacía: $nombre")
+        }
+        app.cerrar()
+    }
+
+    @Test fun inicioClaro() = capturar("inicio_claro", TemaApp.CLARO)
+    @Test fun inicioOscuro() = capturar("inicio_oscuro", TemaApp.OSCURO)
+    @Test fun ajustesVentanaMinima() = capturar("ajustes_800", TemaApp.CLARO, ancho = 800, destino = DestinoEscritorio.AJUSTES)
+}

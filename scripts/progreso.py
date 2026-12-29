@@ -95,6 +95,14 @@ def contador():
     except Exception:
         return 0
 
+def es_escritorio(fase):
+    return fase.upper().startswith("E")
+
+def siguiente(fase):
+    if es_escritorio(fase):
+        return "E" + str(int(fase[1:]) + 1)
+    return str(int(fase) + 1).zfill(2)
+
 def clave(pid):
     return [int(x) for x in pid.split(".")]
 
@@ -128,12 +136,19 @@ def anunciar_inicio(a):
     dev, mov, rev = restantes(a, 0, f)
     tipo = "CORRECCIONES DE LA FASE" if a["ciclo"] != "fase" else "FASE"
     print(f"\n════════ {tipo} {a['fase']} · {a['titulo']} ════════")
-    print(f"Duración estimada: ≈{dur(dev)} de desarrollo  +  ≈{dur(mov)} con el móvil conectado  +  ≈{dur(rev)} de revisión")
+    movil = f"  +  ≈{dur(mov)} con el móvil conectado" if mov > 0 else ""
+    print(f"Duración estimada: ≈{dur(dev)} de desarrollo{movil}  +  ≈{dur(rev)} de revisión")
     if f["dev"] != 1.0 or f["movil"] != 1.0:
         print(f"(Estimaciones ajustadas a tu ritmo real: desarrollo ×{f['dev']:.2f}, móvil ×{f['movil']:.2f})")
     tabla(a, f)
-    print(f"Hora estimada en la que te pediré conectar el móvil: ≈{hora(dev)}")
-    print(f"Compilaciones usadas: {contador()}/{LIMITE} · este ciclo usará 1")
+    if mov > 0:
+        print(f"Hora estimada en la que te pediré conectar el móvil: ≈{hora(dev)}")
+    else:
+        print(f"Hora estimada de fin: ≈{hora(dev + rev)}")
+    if es_escritorio(a["fase"]):
+        print("Fase de escritorio (Linux): se prueba en este PC y no usa compilaciones del móvil.")
+    else:
+        print(f"Compilaciones usadas: {contador()}/{LIMITE} · este ciclo usará 1")
     print("(Las duraciones son estimaciones y se recalculan al empezar cada paso.)\n")
 
 def cmd_iniciar(fase):
@@ -301,14 +316,14 @@ def cmd_fin():
     f = factores()
     if a.get("esperas_total"):
         print(f"Además se esperó {dur(a['esperas_total'] / 60)} por límites de uso de Claude (no incluido arriba).")
-    print(f"Ritmo real respecto a lo estimado: desarrollo ×{f['dev']:.2f}, móvil ×{f['movil']:.2f}. Compilaciones usadas: {contador()}/{LIMITE}.")
-    sig = str(int(a["fase"]) + 1).zfill(2)
+    print(f"Ritmo real respecto a lo estimado: desarrollo ×{f['dev']:.2f}, móvil ×{f['movil']:.2f}." + ("" if es_escritorio(a["fase"]) else f" Compilaciones usadas: {contador()}/{LIMITE}."))
+    sig = siguiente(a["fase"])
     e = estimaciones()
     if a["ciclo"] == "fase" and sig in e:
         ps = e[sig]["pasos"]
         dv = sum(ajustado(p, f) for p in ps if p["tipo"] in ("dev",))
         mv = sum(ajustado(p, f) for p in ps if p["tipo"] == "movil")
-        print(f"Siguiente: fase {sig} · {e[sig]['titulo']} · ≈{dur(dv)} de desarrollo + ≈{dur(mv)} con el móvil.")
+        print(f"Siguiente: fase {sig} · {e[sig]['titulo']} · ≈{dur(dv)} de desarrollo" + (f" + ≈{dur(mv)} con el móvil." if mv else "."))
     os.remove(ACTUAL)
     avisar("VozClara: fase terminada", f"Fase {a['fase']} terminada. Prueba la app y dime correcciones o «siguiente fase».")
 

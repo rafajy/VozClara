@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos solo del escritorio (Linux). El resto viene de app/src/main/res/values/strings.xml. -->
+<resources>
+    <string name="esc_titulo_ventana">VozClara</string>
+    <string name="esc_proximamente_titulo">Llega en la fase %1$s</string>
+    <string name="esc_proximamente_e2">Grabar desde el micrófono, importar audios (también arrastrándolos a la ventana) y el reproductor.</string>
+    <string name="esc_proximamente_e3">Quitar ruido, mejorar la voz con IA y los demás tratamientos del audio.</string>
+    <string name="esc_proximamente_e4">Transcripción con modelos locales, en vivo y fusionada, con la cola de trabajos.</string>
+    <string name="esc_proximamente_e6">Leer, editar y exportar la transcripción, y la búsqueda en todos los audios.</string>
+    <string name="esc_proximamente_e7">Resúmenes, preguntas al audio y servicios de nube.</string>
+    <string name="esc_proximamente_e8">Gestión de audios, papelera, etiquetas y «Hacerlo todo».</string>
+    <string name="esc_ajustes_acerca">Acerca de VozClara para Linux</string>
+    <string name="esc_version">Versión %1$s</string>
+    <string name="esc_motor_nativo">Motor nativo: %1$s</string>
+    <string name="esc_motor_nativo_no">Motor nativo: no se pudo cargar (%1$s)</string>
+    <string name="esc_carpeta_datos">Datos: %1$s</string>
+    <plurals name="esc_base_datos">
+        <item quantity="one">Base de datos: %1$d audio</item>
+        <item quantity="other">Base de datos: %1$d audios</item>
+    </plurals>
+    <string name="esc_modo_uso_desc">Cambia qué controles ves en cada pantalla.</string>
+    <string name="esc_modo_chip">Modo de uso: %1$s</string>
+    <string name="esc_version_desarrollo">de desarrollo</string>
+    <string name="esc_ya_abierta">VozClara ya está abierta en este equipo. Usa esa ventana.</string>
+    <string name="esc_bd_incompatible">La base de datos de VozClara no es de esta versión. Se ha apartado como «%1$s» y se ha empezado una nueva.</string>
+</resources>

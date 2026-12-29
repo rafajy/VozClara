@@ -1,5 +1,10 @@
 # Catálogo de versiones de VozClara. Últimas estables verificadas en Google Maven / Maven Central (2026-12-15).
 [versions]
+# Escritorio (Linux, fases E): Compose Multiplatform y bibliotecas JVM.
+composeMultiplatform = "1.13.0"
+sqliteBundled = "2.7.1"
+coroutinesSwing = "1.11.0"
+javaxInject = "1"
 vosk = "0.3.75"
 jna = "5.18.1"
 commonsCompress = "1.28.0"
@@ -27,6 +32,12 @@ okhttp = "5.5.1"
 litertlm = "0.21.0"
 
 [libraries]
+room-runtime-jvm = { module = "androidx.room:room-runtime-jvm", version.ref = "room" }
+sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqliteBundled" }
+datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutinesSwing" }
+javax-inject = { module = "javax.inject:javax.inject", version.ref = "javaxInject" }
+litertlm-jvm = { module = "com.google.ai.edge.litertlm:litertlm-jvm", version.ref = "litertlm" }
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
@@ -65,6 +76,8 @@ litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", ve
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 [plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

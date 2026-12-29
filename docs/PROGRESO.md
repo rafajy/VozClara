@@ -2,6 +2,13 @@
 
 Fase actual: desarrollo terminado (16 de 16, versión final c32) + corrección 16 (c33) · 33 compilaciones de 40 (el usuario levantó el límite de 20 a 30 el 2026-12-17 y a 40 el 2026-12-23): quedan 7
 
+## VozClara para Linux (escritorio)
+
+Pedida el 2026-12-29: la misma app para MX Linux 25.3 (este PC), con Kotlin + Compose Desktop, todo igual que en Android, como AppImage. Plan en 10 fases (E1–E10): ver `escritorio/README.md`. No usa compilaciones del móvil; se prueba en este PC.
+
+- **E1 · Base (hecha, 2026-12-29):** módulo `:escritorio`; código compartido con `app/` sin copiarlo (`fuentesCompartidas`); motor nativo para x86_64 (whisper.cpp, DSP, hablantes, mejora) desde `nativo/src/main/cpp`; textos de `strings.xml`; paleta de Android (movida a `comun/tema/Paletas.kt`); base de datos Room con SQLite incluido (mismo esquema, v9); carpetas XDG; ajustes (tema, acento, tamaño de texto, contraste, modo de uso); ventana con barra lateral, Inicio, Ajustes y avisos de las fases siguientes; `escritorio/empaquetar.sh` → `entregas/VozClara-1.0.0-x86_64.AppImage` (102 MB, Java incluido). Una sola VozClara abierta a la vez (bloqueo en la carpeta de datos); una base de datos de otra versión se aparta en vez de cerrar la app; appimagetool 1.9.1 fijado con su SHA-256. Pruebas del escritorio: 7 (biblioteca nativa, base de datos con búsqueda sin acentos, mismo esquema que Android, base de otra versión, 3 capturas en memoria). Android sigue en 271 pruebas, 0 fallos.
+
+
 | Fase | Título | Estado | Notas |
 |---|---|---|---|
 | 01 | Esqueleto, tema y navegación | hecha (c01) | Probada en el móvil (2412DPC0AG, Android 16): bienvenida, 6 destinos, Ajustes 12 secciones, tema y modo persistentes, JNI arm64 OK, 0 cierres |

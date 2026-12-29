@@ -1,5 +1,5 @@
 // Puente JNI de la segmentación de hablantes (pyannote con la API C de ONNX Runtime; bloque 3, H1).
-#include <android/log.h>
+#include "registro.h"
 #include <jni.h>
 
 #include <string>

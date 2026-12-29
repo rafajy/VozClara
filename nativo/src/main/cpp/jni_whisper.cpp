@@ -1,5 +1,5 @@
 // Puente JNI con whisper.cpp: cargar modelo, transcribir con progreso, segmentos y cancelación.
-#include <android/log.h>
+#include "registro.h"
 #include <jni.h>
 
 #include <atomic>
