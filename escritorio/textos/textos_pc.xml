@@ -32,4 +32,14 @@
     <string name="copia_exportar_desc">Elige dónde guardarla (por ejemplo, una memoria USB o una carpeta sincronizada).</string>
     <string name="guia_2_texto">Graba desde el micrófono que elijas; puedes pausar y poner marcadores. En Medio eliges formato y calidad; «Transcribir mientras grabo» muestra el texto en vivo. Para importar, usa «Importar», arrastra archivos a la ventana o abre un audio con VozClara. El audio original nunca se modifica.</string>
     <string name="papelera_dias">Se borran solos a los %1$d días (al abrir la app)</string>
+    <string name="ajustes_color_dinamico_no">No disponible en el PC: elige un color de acento.</string>
+    <string name="grabar_sin_permiso">No se puede abrir el micrófono. Comprueba que está conectado, que no lo usa otra app y que está activado en el control de sonido del sistema.</string>
+    <string name="importar_desc">Audios o vídeos de tus carpetas o de una memoria USB. También puedes arrastrarlos a la ventana. Puedes elegir varios a la vez.</string>
+    <string name="diag_registro_cabecera">VozClara %1$s · %2$s · %3$s</string>
+    <string name="rend_largos_desc">En el PC, un trabajo largo va igual de rápido con la ventana minimizada o detrás de otras. Si el PC se suspende, el trabajo se detiene hasta que vuelva. El registro de rendimiento (Diagnóstico) muestra la velocidad real de cada trabajo.</string>
+    <string name="rendvoz_desc">Transcribe los primeros 20 s de un audio (el activo o el más reciente) con cada modelo de voz instalado y mide su velocidad en este PC. Cada transcripción real de más de 2 min también se anota aquí: con el PC caliente o haciendo otras cosas puede ir más lenta que la prueba. El tiempo estimado usa las transcripciones reales cuando las hay.</string>
+    <string name="rendvoz_fila_real">Transcripción de %1$s: %2$s× · %4$s</string>
+    <string name="eval_compartir">Copiar registro</string>
+    <string name="eval_error_otro">fallo inesperado (detalle en el registro del laboratorio)</string>
+    <string name="eval_desc">Se toma un trozo al azar con voz continua (sin silencios de más de 2 s) de la grabación elegida y se transcribe con cada modelo. El error se calcula frente al modelo de referencia (por defecto, el más preciso del lote). Todo queda en el registro, con la temperatura del procesador cuando el PC la da.</string>
 </resources>

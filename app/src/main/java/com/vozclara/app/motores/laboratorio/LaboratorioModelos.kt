@@ -234,6 +234,8 @@ class LaboratorioModelos @Inject constructor(
                 evaluar(p)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 _estado.update { it.copy(enCurso = false, paso = "") }
+                // Lo evaluado hasta «Parar» (o hasta cerrar la app) queda como última evaluación.
+                runCatching { guardarUltima() }
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Fallo del laboratorio", e)

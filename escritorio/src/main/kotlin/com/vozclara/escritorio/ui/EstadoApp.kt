@@ -144,6 +144,8 @@ class EstadoApp {
                 com.vozclara.app.trabajos.Condiciones.rendimiento = it.rendimiento
             }
         }
+        // Micrófono elegido también para el laboratorio «por los altavoces» (AudioRecord de Android).
+        ambito.launch { ajustes.collect { android.media.AudioRecord.dispositivo = it.grabacion.dispositivo } }
         // Papelera: se vacían los audios que llevan en ella más días de los elegidos (Android lo hace al arrancar).
         ambito.launch(Dispatchers.IO) {
             runCatching {
@@ -209,6 +211,11 @@ class EstadoApp {
         ambito.launch { runCatching { flujo.hacerloTodo(id) }.onFailure { System.err.println("VozClara: «Hacerlo todo» no arrancó: ${it.javaClass.name}") } }
     }
 
+    /** Laboratorios en marcha (no son trabajos de la cola): se ven en la barra de la ventana y cuentan al cerrar. */
+    val laboratorios: StateFlow<Map<String, com.vozclara.app.motores.laboratorio.AvanceLaboratorio>> by lazy {
+        com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.laboratorio.RegistroLaboratorios::class.java).activos
+    }
+
     /** Trabajos de la cola en curso o esperando (para avisar al cerrar). */
     fun trabajosActivos() = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.TrabajoDao::class.java).observarActivos()
 
@@ -219,6 +226,15 @@ class EstadoApp {
         cerrandoApp = true
         runCatching { almacenViewModels.clear() }
         reproductor.parar()
+        // Laboratorios en marcha: se paran y se espera a que suelten el modelo (y guarden lo evaluado) antes de seguir.
+        runBlocking(Dispatchers.IO) {
+            com.vozclara.escritorio.di.Inyector.siExiste(com.vozclara.app.motores.laboratorio.RegistroLaboratorios::class.java)?.let { r ->
+                if (r.activos.value.isNotEmpty()) {
+                    r.pararTodos()
+                    withTimeoutOrNull(15_000) { r.activos.first { it.isEmpty() } }
+                }
+            }
+        }
         androidx.work.GestorTrabajosEscritorio.unico.cerrar()
         // Respuestas del chat (fuera de la cola) y el modelo local cargado: antes de cerrar la base de datos.
         runBlocking(Dispatchers.IO) {

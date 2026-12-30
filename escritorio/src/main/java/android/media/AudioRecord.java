@@ -14,6 +14,9 @@ public class AudioRecord {
     public static final int RECORDSTATE_STOPPED = 1, RECORDSTATE_RECORDING = 3;
     public static final int ERROR = -1, ERROR_BAD_VALUE = -2, ERROR_INVALID_OPERATION = -3;
 
+    /** Nombre del mezclador de captura elegido en Ajustes › Grabación (null = el predeterminado). */
+    public static volatile String dispositivo = null;
+
     private TargetDataLine linea;
     private final int canales;
     private int estado = STATE_UNINITIALIZED;
@@ -24,7 +27,11 @@ public class AudioRecord {
         canales = AudioFormat.canales(mascara);
         try {
             javax.sound.sampled.AudioFormat f = new javax.sound.sampled.AudioFormat(frecuencia, 16, canales, true, false);
-            linea = AudioSystem.getTargetDataLine(f);
+            // El micrófono elegido en Ajustes › Grabación (lo fija EstadoApp); si no está, el predeterminado.
+            javax.sound.sampled.Mixer.Info elegido = null;
+            String nombre = dispositivo;
+            if (nombre != null) for (javax.sound.sampled.Mixer.Info i : AudioSystem.getMixerInfo()) if (i.getName().equals(nombre)) { elegido = i; break; }
+            linea = elegido != null ? AudioSystem.getTargetDataLine(f, elegido) : AudioSystem.getTargetDataLine(f);
             linea.open(f, Math.max(bytesBufer / AudioFormat.bytesMuestra(codificacion) * 2, frecuencia * canales * 2 / 5));
             estado = STATE_INITIALIZED;
         } catch (LineUnavailableException | IllegalArgumentException | SecurityException e) {

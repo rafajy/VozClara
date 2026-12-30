@@ -22,6 +22,15 @@ Está pensada para reuniones, clases, entrevistas, notas de voz o cualquier conv
 2. Requisitos: Android 10 o posterior, procesador de 64 bits (arm64). Para los modelos locales de resumen conviene un móvil de gama alta con 8–12 GB de RAM.
 3. Los modelos de IA no van dentro del APK: la app te propone descargarlos la primera vez (Ajustes › Modelos). Las claves de la nube son opcionales y se guardan cifradas en el móvil.
 
+## VozClara para Linux
+
+Hay también una versión de escritorio para Linux (probada en MX Linux 25.3 KDE, Debian 13, x86_64) que hace lo mismo que la app: grabar e importar (también arrastrando archivos a la ventana), tratar el audio, transcribir en el PC (Whisper, Parakeet, Moonshine, Vosk…, también en vivo), hablantes, texto y exportar, resúmenes y chat con Gemma en el PC o con la nube, «Hacerlo todo», gestión, copias de seguridad (mismo formato que el móvil), bloqueo con PIN y los tres laboratorios.
+
+- Es un único archivo **AppImage** (≈200 MB, lleva Java dentro): dale permiso de ejecución (`chmod +x VozClara-1.0.0-x86_64.AppImage`) y ábrelo con doble clic. No necesita instalar nada.
+- Datos en `~/.local/share/VozClara`, ajustes en `~/.config/VozClara`, caché en `~/.cache/VozClara` (solo para tu usuario). Los modelos se descargan desde la app.
+- Se compila con `bash escritorio/empaquetar.sh` (módulo `escritorio/`, Kotlin + Compose Desktop): usa el mismo código de la app Android allí donde no depende de Android.
+- Atajos: Ctrl+F buscar en el texto, Ctrl+Mayús+F buscar en todo, Ctrl+Z/Ctrl+Y deshacer y rehacer, Ctrl+E exportar, Escape atrás; en Gestión, Ctrl+clic y Mayús+clic para elegir varios, clic derecho para el menú, Ctrl+A y Supr.
+
 ## Cómo está hecha
 
 Kotlin y Jetpack Compose (Material 3), Hilt, Room, WorkManager y Media3; **whisper.cpp** y un motor de audio propio en C++ (JNI), **sherpa-onnx** para voz, hablantes y mejora de audio, y **LiteRT-LM** para los modelos de lenguaje locales. La especificación, la arquitectura y todas las decisiones están en [`docs/`](docs/).

@@ -64,6 +64,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -203,6 +207,9 @@ fun PantallaGestion(alGrabarImportar: () -> Unit, alPapelera: () -> Unit, vm: Ge
             )
             return@Column
         }
+        // Teclado de PC: Ctrl+A marca todos los de la lista; Supr lleva los marcados a la papelera.
+        com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.A) { vm.seleccionar(e.visibles.map { it.audio.id }) }
+        com.vozclara.app.comun.ui.Atajos.Registrar(androidx.compose.ui.input.key.Key.Delete, ctrl = false, activo = e.seleccionando) { borrar(e.seleccion) }
         LazyColumn(contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.weight(1f)) {
             items(e.visibles, key = { it.audio.id }) { a ->
                 ElementoAudio(
@@ -474,6 +481,10 @@ private fun ElementoAudio(
     val contexto = LocalContext.current
     val ambito = rememberCoroutineScope()
     val audio = a.audio
+    val menuAbierto = remember { mutableStateOf(false) }
+    val seleccionandoAhora = androidx.compose.runtime.rememberUpdatedState(e.seleccionando)
+    // Ctrl y Mayús del último clic (PC; en el móvil van siempre sueltas).
+    val ctrlMayus = remember { booleanArrayOf(false, false) }
     val esActivo = audio.id == e.activo
     val marcado = audio.id in e.seleccion
     val estadoDeslizar = rememberSwipeToDismissBoxState()
@@ -563,7 +574,7 @@ private fun ElementoAudio(
                     if (esActivo) Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.cd_audio_activo), tint = MaterialTheme.colorScheme.primary)
                     if (!e.seleccionando) {
                         BotonReproducir(audio, vm.reproductor)
-                        MenuAudio(audio.nombre, audio.favorito, alMenu)
+                        MenuAudio(audio.nombre, audio.favorito, menuAbierto, alMenu)
                     }
                 }
             },
@@ -582,11 +593,29 @@ private fun ElementoAudio(
                         )
                     }
                 }
+                // Con ratón (PC): clic derecho = menú ⋮ (o marcar, si ya se está seleccionando).
+                .pointerInput(audio.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (ev.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                                ctrlMayus[0] = ev.keyboardModifiers.isCtrlPressed; ctrlMayus[1] = ev.keyboardModifiers.isShiftPressed
+                            }
+                            if (ev.type == androidx.compose.ui.input.pointer.PointerEventType.Press && ev.buttons.isSecondaryPressed) {
+                                ev.changes.forEach { it.consume() }
+                                if (seleccionandoAhora.value) vm.alternarSeleccion(audio.id) else menuAbierto.value = true
+                            }
+                        }
+                    }
+                }
                 .combinedClickable(
                     onLongClick = { vm.alternarSeleccion(audio.id) },
                     onLongClickLabel = stringResource(R.string.menu_seleccionar),
                 ) {
-                    if (e.seleccionando) {
+                    // Ctrl+clic marca o desmarca; Mayús+clic marca un tramo (teclado de PC; en el móvil no hay).
+                    if (ctrlMayus[0]) vm.alternarSeleccion(audio.id)
+                    else if (ctrlMayus[1]) vm.seleccionarTramo(audio.id, e.visibles.map { it.audio.id })
+                    else if (e.seleccionando) {
                         vm.alternarSeleccion(audio.id)
                     } else {
                         vm.activar(audio.id)
@@ -598,8 +627,8 @@ private fun ElementoAudio(
 }
 
 @Composable
-private fun MenuAudio(nombre: String, favorito: Boolean, alElegir: (OpcionMenu) -> Unit) {
-    var abierto by remember { mutableStateOf(false) }
+private fun MenuAudio(nombre: String, favorito: Boolean, estado: androidx.compose.runtime.MutableState<Boolean>, alElegir: (OpcionMenu) -> Unit) {
+    var abierto by estado
     Box {
         IconButton(onClick = { abierto = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_mas_opciones, nombre)) }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {

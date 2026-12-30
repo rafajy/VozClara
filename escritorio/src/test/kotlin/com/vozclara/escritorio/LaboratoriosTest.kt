@@ -68,6 +68,24 @@ class LaboratoriosTest {
         } finally { app.cerrar() }
     }
 
+    /** Cerrar la app con un laboratorio en marcha: se para, se espera a que suelte el modelo y la barra queda vacía. */
+    @Test fun cerrarConLaboratorioEnMarcha() = runBlocking {
+        org.junit.Assume.assumeTrue("Sin modelos", whisper.isFile && parakeet.isDirectory)
+        val app = EstadoApp()
+        val registro = Inyector.obtener(com.vozclara.app.motores.laboratorio.RegistroLaboratorios::class.java)
+        instalar("ggml-base-q5_1", whisper); instalar("parakeet-tdt-0.6b-v3-int8", parakeet)
+        val id = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, OrigenAudio.IMPORTADO)
+        val audio = Inyector.obtener(AudioDao::class.java).obtener(id)!!
+        val lab = Inyector.obtener(LaboratorioModelos::class.java)
+        lab.empezar(PeticionLab(audio, duracionS = 30, grabacion = listOf("ggml-base-q5_1", "parakeet-tdt-0.6b-v3-int8"), vivo = emptyList()))
+        withTimeout(20_000) { app.laboratorios.first { it.isNotEmpty() } }
+        val inicio = System.currentTimeMillis()
+        app.cerrar()
+        println("Cerrar con el laboratorio en marcha: ${System.currentTimeMillis() - inicio} ms")
+        assertTrue(registro.activos.value.isEmpty(), "el laboratorio sigue apuntado")
+        assertTrue(!lab.estado.value.enCurso, "el laboratorio sigue en curso")
+    }
+
     @Test fun hablantes() = runBlocking {
         org.junit.Assume.assumeTrue("Sin CAM++", campplus.isFile)
         val app = EstadoApp()

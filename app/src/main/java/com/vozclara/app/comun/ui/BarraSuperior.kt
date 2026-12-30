@@ -189,12 +189,12 @@ private fun RowScope.AccionesBarra(
     alAjustes: () -> Unit,
     trabajosActivos: Int,
 ) {
-    IconButton(onClick = alBuscar) {
+    ConAyuda(stringResource(R.string.cd_buscar)) { IconButton(onClick = alBuscar) {
         Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_buscar))
-    }
-    IconButton(onClick = alTrabajos) {
-        val descripcion = if (trabajosActivos == 0) stringResource(R.string.cd_trabajos)
-        else androidx.compose.ui.res.pluralStringResource(R.plurals.cd_trabajos_activos, trabajosActivos, trabajosActivos)
+    } }
+    val descripcion = if (trabajosActivos == 0) stringResource(R.string.cd_trabajos)
+    else androidx.compose.ui.res.pluralStringResource(R.plurals.cd_trabajos_activos, trabajosActivos, trabajosActivos)
+    ConAyuda(descripcion) { IconButton(onClick = alTrabajos) {
         androidx.compose.material3.BadgedBox(badge = {
             if (trabajosActivos > 0) androidx.compose.material3.Badge { Text(trabajosActivos.toString()) }
         }) {
@@ -203,8 +203,8 @@ private fun RowScope.AccionesBarra(
                 contentDescription = descripcion,
             )
         }
-    }
-    IconButton(onClick = { cambiarMenu(true) }) {
+    } }
+    ConAyuda(stringResource(R.string.cd_modo, stringResource(modo.nombreRes()))) { IconButton(onClick = { cambiarMenu(true) }) {
         Icon(
             Icons.Rounded.Tune,
             contentDescription = stringResource(R.string.cd_modo, stringResource(modo.nombreRes())),
@@ -215,10 +215,10 @@ private fun RowScope.AccionesBarra(
             alCerrar = { cambiarMenu(false) },
             alElegir = { cambiarMenu(false); alCambiarModo(it) },
         )
-    }
-    IconButton(onClick = alAjustes) {
+    } }
+    ConAyuda(stringResource(R.string.cd_ajustes)) { IconButton(onClick = alAjustes) {
         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_ajustes))
-    }
+    } }
 }
 
 @Composable

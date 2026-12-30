@@ -204,6 +204,8 @@ fun SeccionEvaluacionModelos() {
  */
 @Composable
 private fun LabTranscripcion(vm: EvaluacionViewModel = hiltViewModel()) {
+    // El trozo deja de sonar al salir del laboratorio (el ViewModel puede seguir vivo, sobre todo en el PC).
+    androidx.compose.runtime.DisposableEffect(vm) { onDispose { vm.soltarReproductor() } }
     val estado by vm.estado.collectAsStateWithLifecycle()
     val sonido by vm.sonido.collectAsStateWithLifecycle()
     var grabaciones by remember { mutableStateOf<List<Audio>>(emptyList()) }
@@ -372,9 +374,12 @@ internal fun ReproductorTrozo(s: EstadoSonido, alAlternar: () -> Unit, alIr: (Lo
         IconButton(onClick = { alIr(s.posicionMs - 5_000) }, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Replay5, contentDescription = stringResource(R.string.eval_atras_5))
         }
+        // Se salta al soltar la barra (no en cada movimiento: cada salto reabre el audio).
+        var arrastre by remember { mutableStateOf<Float?>(null) }
         Slider(
-            value = if (s.duracionMs > 0) s.posicionMs.toFloat() / s.duracionMs else 0f,
-            onValueChange = { alIr((it * s.duracionMs).toLong()) },
+            value = arrastre ?: if (s.duracionMs > 0) s.posicionMs.toFloat() / s.duracionMs else 0f,
+            onValueChange = { arrastre = it },
+            onValueChangeFinished = { arrastre?.let { alIr((it * s.duracionMs).toLong()) }; arrastre = null },
             modifier = Modifier.weight(1f),
         )
         Text("${Formato.duracion(s.posicionMs)} / ${Formato.duracion(s.duracionMs)}", style = MaterialTheme.typography.bodySmall,

@@ -114,7 +114,18 @@ class GestionViewModel @Inject constructor(
     fun ordenar(o: Orden) = global.cambiarOrdenGestion(o.guardar())
 
     // ── Selección múltiple ──
-    fun alternarSeleccion(id: Long) = seleccion.update { if (id in it) it - id else it + id }
+    /** Último audio marcado o desmarcado: el inicio del tramo de Mayús+clic (PC). */
+    private var ancla: Long? = null
+    fun alternarSeleccion(id: Long) { ancla = id; seleccion.update { if (id in it) it - id else it + id } }
+
+    /** Mayús+clic (PC): marca del último audio marcado hasta [id], en el orden de la lista. */
+    fun seleccionarTramo(id: Long, orden: List<Long>) {
+        val desde = ancla?.let(orden::indexOf)?.takeIf { it >= 0 }
+        val hasta = orden.indexOf(id)
+        if (desde == null || hasta < 0) { alternarSeleccion(id); return }
+        seleccion.update { it + orden.subList(minOf(desde, hasta), maxOf(desde, hasta) + 1) }
+        ancla = id
+    }
     fun seleccionar(ids: Collection<Long>) = seleccion.update { it + ids }
     fun salirSeleccion() { seleccion.value = emptySet() }
 

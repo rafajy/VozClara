@@ -57,6 +57,24 @@ data class Temperaturas(
                     val c = if (v > 1000f) v / 1000f else v
                     if (c in 5f..130f) tipo to c else null
                 }.getOrNull()
+            }.ifEmpty { sensoresHwmon() }
+        }.getOrDefault(emptyList())
+
+        /**
+         * PC con AMD (k10temp, zenpower) u otros sin zona térmica de CPU: sensores de /sys/class/hwmon (Tctl/Tdie,
+         * «Package id»). En el móvil no suele haber ninguno legible.
+         */
+        private fun sensoresHwmon(): List<Pair<String, Float>> = runCatching {
+            File("/sys/class/hwmon").listFiles().orEmpty().flatMap { h ->
+                val nombre = runCatching { File(h, "name").readText().trim() }.getOrDefault("")
+                if (nombre !in setOf("k10temp", "zenpower", "coretemp", "cpu_thermal")) return@flatMap emptyList()
+                h.listFiles { f -> f.name.matches(Regex("temp\\d+_input")) }.orEmpty().mapNotNull { f ->
+                    runCatching {
+                        val etiqueta = runCatching { File(h, f.name.replace("_input", "_label")).readText().trim() }.getOrDefault(nombre)
+                        val c = f.readText().trim().toFloat() / 1000f
+                        if (c in 5f..130f) "$nombre $etiqueta" to c else null
+                    }.getOrNull()
+                }
             }
         }.getOrDefault(emptyList())
     }

@@ -1,5 +1,6 @@
 package com.vozclara.escritorio
 
+import kotlin.test.assertEquals
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
@@ -158,6 +159,70 @@ class CapturasTest {
             val lab = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.laboratorio.LaboratorioModelos::class.java)
             lab.empezar(com.vozclara.app.motores.laboratorio.PeticionLab(audio, 30, listOf("ggml-base-q5_1", "parakeet-tdt-0.6b-v3-int8"), emptyList(), matriz = true, fusion = true))
             kotlinx.coroutines.withTimeout(300_000) { lab.estado.first { it.enCurso }; lab.estado.first { !it.enCurso } }
+        }
+    }
+    /** Fase E10: en Gestión, Ctrl+clic marca un audio y Mayús+clic marca el tramo hasta otro (como en un gestor de archivos). */
+    @Test fun gestionCtrlMayusClic() {
+        var vm: com.vozclara.app.gestion.GestionViewModel? = null
+        val app = EstadoApp()
+        kotlinx.coroutines.runBlocking {
+            for (f in listOf("monologo.mp3", "conversacion_3voces.wav", "conversacion_ruido.ogg", "monologo.mp3")) {
+                app.importador.importarUno(File("../pruebas/audios/$f"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+            }
+        }
+        ImageComposeScene(1200, 800, Density(1f)) {
+            TemaEscritorio(TemaApp.CLARO, AjustesApariencia()) { ContenidoVentana(app, DestinoEscritorio.GESTION) }
+        }.use { escena ->
+            for (t in 0..10) { escena.render(t * 50_000_000L); Thread.sleep(60) }
+            vm = app.almacenViewModels["androidx.lifecycle.ViewModelProvider.DefaultKey:" + com.vozclara.app.gestion.GestionViewModel::class.java.canonicalName]
+                as com.vozclara.app.gestion.GestionViewModel
+            val filas = vm!!.estado.value!!.visibles.map { it.audio.id }
+            assertTrue(filas.size >= 4, "audios en la lista: ${filas.size}")
+            // Filas a 83 px desde y≈290 (captura de Gestión): clic en la 1.ª con Ctrl, y en la 3.ª con Mayús.
+            fun clic(y: Float, mods: androidx.compose.ui.input.pointer.PointerKeyboardModifiers) {
+                val p = androidx.compose.ui.geometry.Offset(600f, y)
+                escena.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, p, keyboardModifiers = mods,
+                    buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
+                escena.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, p, keyboardModifiers = mods)
+                for (t in 0..4) { escena.render(); Thread.sleep(40) }
+            }
+            clic(290f, androidx.compose.ui.input.pointer.PointerKeyboardModifiers(isCtrlPressed = true))
+            assertEquals(setOf(filas[0]), vm!!.estado.value!!.seleccion, "Ctrl+clic marca uno")
+            clic(456f, androidx.compose.ui.input.pointer.PointerKeyboardModifiers(isShiftPressed = true))
+            assertEquals(filas.take(3).toSet(), vm!!.estado.value!!.seleccion, "Mayús+clic marca el tramo")
+        }
+        app.cerrar()
+    }
+    /** Fase E10: al pasar el ratón por un icono de la barra superior sale su texto de ayuda. */
+    @Test fun ayudaAlPasarElRaton() {
+        val app = EstadoApp()
+        ImageComposeScene(1200, 800, Density(1f)) {
+            TemaEscritorio(TemaApp.CLARO, AjustesApariencia()) { ContenidoVentana(app, DestinoEscritorio.INICIO) }
+        }.use { escena ->
+            var t = 0L
+            fun cuadros(n: Int) = repeat(n) { t += 50_000_000L; escena.render(t); Thread.sleep(50) }
+            cuadros(8)
+            escena.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Enter, androidx.compose.ui.geometry.Offset(1020f, 28f))
+            escena.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(1027f, 30f))
+            cuadros(40)
+            val img = escena.render(t + 50_000_000L)
+            File("build/capturas/ayuda_raton.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        app.cerrar()
+    }
+    /** Fase E10: un laboratorio en marcha se ve (con «Parar») desde cualquier pantalla. */
+    @Test fun barraLaboratorio() {
+        val whisper = File("../build/modelos/ggml-base-q5_1.bin")
+        org.junit.Assume.assumeTrue(whisper.isFile)
+        capturar("barra_laboratorio", TemaApp.CLARO, destino = DestinoEscritorio.GESTION) { app ->
+            val gestor = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.modelos.GestorModelos::class.java)
+            gestor.archivo("ggml-base-q5_1").let { d -> d.parentFile.mkdirs(); if (!d.exists()) java.nio.file.Files.createLink(d.toPath(), whisper.toPath()) }
+            gestor.refrescar()
+            val id = app.importador.importarUno(File("../pruebas/audios/monologo.mp3"), null, com.vozclara.app.datos.bd.OrigenAudio.IMPORTADO)
+            val audio = com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.datos.bd.AudioDao::class.java).obtener(id)!!
+            com.vozclara.escritorio.di.Inyector.obtener(com.vozclara.app.motores.laboratorio.LaboratorioModelos::class.java)
+                .empezar(com.vozclara.app.motores.laboratorio.PeticionLab(audio, 30, listOf("ggml-base-q5_1"), emptyList()))
+            kotlinx.coroutines.withTimeout(20_000) { app.laboratorios.first { it.isNotEmpty() } }
         }
     }
     /** Fase E8: Gestión con varios audios (filtros, estados, favoritos). */

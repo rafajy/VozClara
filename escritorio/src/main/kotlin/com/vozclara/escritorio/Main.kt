@@ -50,7 +50,9 @@ fun main(args: Array<String>) {
     application {
         var cerrando by remember { mutableStateOf(false) }
         // Trabajos en curso (transcribir, resumir…): al cerrar se paran; se pide confirmación antes.
-        val activos by remember { app.trabajosActivos() }.collectAsState(emptyList())
+        val trabajos by remember { app.trabajosActivos() }.collectAsState(emptyList())
+        val labs by app.laboratorios.collectAsState()
+        val activos = trabajos.size + labs.size
         var confirmarCierre by remember { mutableStateOf(false) }
         val cerrarYa: () -> Unit = {
             if (!cerrando) {
@@ -72,7 +74,7 @@ fun main(args: Array<String>) {
         val ajustes by app.ajustes.collectAsState()
         val estado = rememberWindowState(size = DpSize(1200.dp, 800.dp), position = WindowPosition.PlatformDefault)
         Window(
-            onCloseRequest = { if (activos.isNotEmpty() && !cerrando) confirmarCierre = true else cerrarYa() },
+            onCloseRequest = { if (activos > 0 && !cerrando) confirmarCierre = true else cerrarYa() },
             title = stringResource(Res.string.esc_titulo_ventana),
             state = estado,
             icon = remember { Arranque.icono() },
@@ -84,9 +86,11 @@ fun main(args: Array<String>) {
             // Atajos (Ctrl+F, Ctrl+Z…): después de que el elemento con el foco tenga su oportunidad (un campo de texto
             // deshace su propio texto con Ctrl+Z y no llega aquí).
             onKeyEvent = { e ->
-                e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.isCtrlPressed &&
+                // Con Ctrl, o Supr suelta (un campo de texto con el foco la gasta antes y no llega aquí).
+                e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                    (e.isCtrlPressed || e.key == androidx.compose.ui.input.key.Key.Delete) &&
                     !com.vozclara.escritorio.sistema.BloqueoEscritorio.bloqueada &&
-                    com.vozclara.app.comun.ui.Atajos.manejar(e.key, ctrl = true, mayus = e.isShiftPressed)
+                    com.vozclara.app.comun.ui.Atajos.manejar(e.key, ctrl = e.isCtrlPressed, mayus = e.isShiftPressed)
             },
         ) {
             window.minimumSize = java.awt.Dimension(800, 560)
@@ -96,7 +100,7 @@ fun main(args: Array<String>) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { confirmarCierre = false },
                         title = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_trabajos_titulo)) },
-                        text = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_trabajos, activos.size)) },
+                        text = { androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_trabajos, activos)) },
                         confirmButton = {
                             androidx.compose.material3.TextButton(onClick = { confirmarCierre = false; cerrarYa() }) {
                                 androidx.compose.material3.Text(stringResource(Res.string.esc_cerrar_igualmente))

@@ -45,12 +45,12 @@ fun MiniReproductor(reproductor: ReproductorEscritorio, alAbrirTexto: (Long) -> 
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = descProgreso },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                    IconButton(onClick = { reproductor.saltar(-10_000) }) { Icon(Icons.Rounded.Replay10, stringResource(Res.string.cd_mini_atras10)) }
+                    com.vozclara.app.comun.ui.ConAyuda(stringResource(Res.string.cd_mini_atras10)) { IconButton(onClick = { reproductor.saltar(-10_000) }) { Icon(Icons.Rounded.Replay10, stringResource(Res.string.cd_mini_atras10)) } }
                     FilledIconButton(onClick = { reproductor.alternar() }) {
                         if (e.reproduciendo) Icon(Icons.Rounded.Pause, stringResource(Res.string.cd_mini_pausar))
                         else Icon(Icons.Rounded.PlayArrow, stringResource(Res.string.cd_mini_continuar))
                     }
-                    IconButton(onClick = { reproductor.saltar(10_000) }) { Icon(Icons.Rounded.Forward10, stringResource(Res.string.cd_mini_adelante10)) }
+                    com.vozclara.app.comun.ui.ConAyuda(stringResource(Res.string.cd_mini_adelante10)) { IconButton(onClick = { reproductor.saltar(10_000) }) { Icon(Icons.Rounded.Forward10, stringResource(Res.string.cd_mini_adelante10)) } }
                     var menu by remember { mutableStateOf(false) }
                     val valor = stringResource(Res.string.mini_velocidad_valor, Formato.decimal(e.velocidad.toDouble(), if (e.velocidad * 4 % 2 == 0f) 1 else 2))
                     val descVel = stringResource(Res.string.cd_mini_velocidad, valor)
@@ -65,7 +65,7 @@ fun MiniReproductor(reproductor: ReproductorEscritorio, alAbrirTexto: (Long) -> 
                             }
                         }
                     }
-                    IconButton(onClick = { reproductor.parar() }) { Icon(Icons.Rounded.Close, stringResource(Res.string.cd_mini_parar)) }
+                    com.vozclara.app.comun.ui.ConAyuda(stringResource(Res.string.cd_mini_parar)) { IconButton(onClick = { reproductor.parar() }) { Icon(Icons.Rounded.Close, stringResource(Res.string.cd_mini_parar)) } }
                 }
             }
         }

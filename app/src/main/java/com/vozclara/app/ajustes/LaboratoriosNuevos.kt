@@ -112,6 +112,7 @@ class LabHablantesViewModel @Inject constructor(
 
 @Composable
 internal fun LabHablantes(vm: LabHablantesViewModel = hiltViewModel()) {
+    androidx.compose.runtime.DisposableEffect(vm) { onDispose { vm.reproductor.soltar() } }
     val estado by vm.estado.collectAsStateWithLifecycle()
     val sonido by vm.reproductor.sonido.collectAsStateWithLifecycle()
     var grabaciones by remember { mutableStateOf<List<Audio>>(emptyList()) }
@@ -473,7 +474,10 @@ private fun TarjetaResumen(r: ResultadoResumenLab, puedeValorar: Boolean, alValo
             if (r.error == null) TextButton(onClick = { abierta = !abierta }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(if (abierta) R.string.eval_ocultar_texto else R.string.eval_ver_texto))
             }
-            if (abierta) Text(r.texto.ifBlank { stringResource(R.string.labr_sin_texto) }, style = MaterialTheme.typography.bodyMedium)
+            // Seleccionable: en el PC se puede copiar un trozo del resumen con el ratón.
+            if (abierta) androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(r.texto.ifBlank { stringResource(R.string.labr_sin_texto) }, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

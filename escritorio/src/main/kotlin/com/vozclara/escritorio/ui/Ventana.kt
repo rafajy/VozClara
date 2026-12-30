@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vozclara.app.comun.ModoUso
+import com.vozclara.escritorio.recursos.esc_parar_laboratorio
 import com.vozclara.escritorio.recursos.inicio_hacerlo_todo_en_marcha
 import com.vozclara.escritorio.recursos.inicio_hacerlo_todo_sin_audio
 import com.vozclara.escritorio.recursos.*
@@ -209,7 +210,12 @@ fun ContenidoVentana(
                     trabajosActivos = activos.size,
                 )
             },
-            bottomBar = { MiniReproductor(app.reproductor) { id -> app.cambiarAudioActivo(id); nav.destino = DestinoEscritorio.TEXTO } },
+            bottomBar = {
+                Column {
+                    BarraLaboratorios(app)
+                    MiniReproductor(app.reproductor) { id -> app.cambiarAudioActivo(id); nav.destino = DestinoEscritorio.TEXTO }
+                }
+            },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { relleno ->
             Box(Modifier.padding(relleno).fillMaxSize()) {
@@ -356,3 +362,30 @@ private fun Recientes(app: EstadoApp, alIr: (DestinoEscritorio) -> Unit) {
     }
 }
 
+/**
+ * Laboratorios en marcha, en cualquier pantalla (en Android van en la notificación con «Cancelar»): nombre, paso,
+ * progreso y «Parar».
+ */
+@Composable
+private fun BarraLaboratorios(app: EstadoApp) {
+    val labs by app.laboratorios.collectAsState()
+    if (labs.isEmpty()) return
+    androidx.compose.material3.Surface(tonalElevation = 3.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            labs.values.forEach { l ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Science, null, modifier = Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (l.paso.isBlank()) l.titulo else "${l.titulo} · ${l.paso}", style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        androidx.compose.material3.LinearProgressIndicator(progress = { l.progreso.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
+                    androidx.compose.material3.TextButton(onClick = l.parar, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(Res.string.esc_parar_laboratorio))
+                    }
+                }
+            }
+        }
+    }
+}

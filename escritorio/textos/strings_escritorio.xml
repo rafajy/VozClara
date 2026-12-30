@@ -55,6 +55,7 @@
     <string name="esc_cancelar">Cancelar</string>
     <string name="esc_mostrar_pin">Mostrar el PIN</string>
     <string name="esc_cerrar_trabajos_titulo">¿Cerrar VozClara?</string>
-    <string name="esc_cerrar_trabajos">Hay %1$d trabajos en marcha (transcribir, resumir…). Si cierras, se detienen y tendrás que volver a lanzarlos; lo ya hecho de un resumen largo se aprovecha.</string>
+    <string name="esc_cerrar_trabajos">Hay %1$d trabajos en marcha (transcribir, resumir, laboratorios…). Si cierras, se detienen y tendrás que volver a lanzarlos; lo ya hecho de un resumen largo se aprovecha.</string>
     <string name="esc_cerrar_igualmente">Cerrar igualmente</string>
+    <string name="esc_parar_laboratorio">Parar</string>
 </resources>
